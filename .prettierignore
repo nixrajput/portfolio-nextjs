@@ -2,5 +2,5 @@ node_modules
 .next
 out
 next-env.d.ts
-bun.lockb
+pnpm-lock.yaml
 drizzle

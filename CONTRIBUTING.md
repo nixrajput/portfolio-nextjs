@@ -15,10 +15,10 @@ Please read and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
    cd portfolio-nextjs
    ```
 
-2. Install dependencies with **Bun** (the only supported package manager):
+2. Install dependencies with **pnpm** (the only supported package manager):
 
    ```bash
-   bun install
+   pnpm install
    ```
 
 3. Follow the [Local setup](README.md#local-setup) section in the README to configure your `.env.local` and database.
@@ -70,28 +70,25 @@ Closes #42
 Run the full local gate and make sure everything is green:
 
 ```bash
-bun run lint           # must be 0 errors
-bun run format:check   # or run `bun run format` to fix
-bun run check:spell    # add new words to cspell.json
-bun run typecheck      # must be clean
-bun run test           # all unit tests must pass
-bun run test:e2e       # optional but encouraged for UI changes
+pnpm lint           # must be 0 errors
+pnpm format:check   # or run `pnpm format` to fix
+pnpm check:spell    # add new words to cspell.json
+pnpm typecheck      # must be clean
+pnpm test           # all unit tests must pass
+pnpm test:e2e       # optional but encouraged for UI changes
 ```
 
-The first five are exactly what `.githooks/pre-push` runs, so a push does this for you once
-hooks are enabled (step 4 of the README setup).
+The first five are exactly what `.githooks/pre-push` runs, so a push does this for you once hooks are enabled (step 4 of the README setup).
 
 CI runs the same checks plus the production build and two checks that need a running server:
 
 ```bash
-bun run build && bun run start
-bun run check:routes   # asserts routes serve the right content, not just a 200
-bun run check:vitals   # per-route JS payload and TTFB budgets
+pnpm build && pnpm start
+pnpm check:routes   # asserts routes serve the right content, not just a 200
+pnpm check:vitals   # per-route JS payload and TTFB budgets
 ```
 
-The build is deliberately left out of the pre-push hook: it is a webpack build that also
-needs a reachable, seeded database, and a minute-plus gate teaches people to reach for
-`--no-verify`.
+The build is deliberately left out of the pre-push hook: it is a webpack build that also needs a reachable, seeded database, and a minute-plus gate teaches people to reach for `--no-verify`.
 
 A failing CI gate will block merge. Every PR must also bump the `version` in `package.json`, unless it changes only `.github/`, `.nvmrc`, `.claude/`, `AGENTS.md` or `CLAUDE.md`. The `package.json version bumped` check enforces it.
 

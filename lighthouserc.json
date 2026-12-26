@@ -1,7 +1,7 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "bun run start",
+      "startServerCommand": "pnpm start",
       "startServerReadyPattern": "ready",
       "url": ["http://localhost:3000/"],
       "numberOfRuns": 3

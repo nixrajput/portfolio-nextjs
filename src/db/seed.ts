@@ -1,4 +1,5 @@
-import { db } from "./client";
+// Node runs this file directly, so its relative imports need the .ts extension and cannot use "@/".
+import { db } from "./client.ts";
 import {
   profile,
   projects,
@@ -10,8 +11,8 @@ import {
   taglines,
   faqs,
   testimonials,
-} from "./schema";
-import { isLocalDatabaseUrl, requireEnv } from "@/lib/env";
+} from "./schema.ts";
+import { isLocalDatabaseUrl, requireEnv } from "../lib/env.ts";
 
 // Inserted only on a fresh (empty) database. Later content changes are made in the admin
 // panel, not by re-running the seed.
@@ -529,7 +530,7 @@ async function seed() {
 
 /**
  * Seed demo testimonials for LOCAL UI testing only. These are fabricated, so
- * they must never reach production. `bun run` leaves NODE_ENV unset, so the
+ * they must never reach production. The seed command leaves NODE_ENV unset, so the
  * database host decides: anything but localhost is skipped.
  * Seeds only when the table is empty so real submissions are never wiped.
  */

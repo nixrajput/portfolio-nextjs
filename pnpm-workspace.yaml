@@ -1,0 +1,15 @@
+# Only the root package. Without this list, pnpm 10.4 stops before it can switch to the version pinned in package.json.
+packages:
+  - .
+
+# esbuild's install script only checks its binary, and nothing here needs that.
+allowBuilds:
+  esbuild: false
+
+overrides:
+  # Tailwind Typography pins 6.0.10, which has a known advisory.
+  postcss-selector-parser: 6.1.6
+  # @vercel/cli-config pins zod 4.1.11. This keeps one copy.
+  "@vercel/cli-config>zod": 4.6.7
+  # drizzle-kit lists this loader but never loads it, and it brings an old esbuild with an advisory.
+  "drizzle-kit>@esbuild-kit/esm-loader": "-"

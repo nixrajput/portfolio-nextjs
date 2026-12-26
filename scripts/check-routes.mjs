@@ -1,4 +1,4 @@
-// Route check against a running server; defaults to port 3000 (`bun run start`).
+// Route check against a running server; defaults to port 3000 (`pnpm start`).
 // Asserts RESPONSE CONTENT, never a status code alone: /admin is a protected 200, which a status
 // check reads as working and a naive security check reads as leaking. Both are wrong.
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -11,7 +11,7 @@ globalThis.fetch = async (...args) => {
     return await originalFetch(...args);
   } catch {
     console.error(`FAIL: nothing is listening at ${base}`);
-    console.error("Start the site first:  bun run start   (or BASE_URL=... bun run check:routes)");
+    console.error("Start the site first:  pnpm start   (or BASE_URL=... pnpm check:routes)");
     process.exit(1);
   }
 };

@@ -1,4 +1,4 @@
-// Payload and TTFB budgets per route, measured against `bun run start`. Not Lighthouse: no
+// Payload and TTFB budgets per route, measured against `pnpm start`. Not Lighthouse: no
 // browser, so it is stable enough to gate a PR (Lighthouse CI covers real LCP/CLS separately).
 // Budgets come from measuring a production build - re-measure deliberately, do not nudge.
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -8,7 +8,7 @@ async function get(url) {
     return await fetch(url);
   } catch {
     console.error(`FAIL: nothing is listening at ${base}`);
-    console.error("Start the site first:  bun run start   (or BASE_URL=... bun run check:vitals)");
+    console.error("Start the site first:  pnpm start   (or BASE_URL=... pnpm check:vitals)");
     process.exit(1);
   }
 }
@@ -27,12 +27,12 @@ const BUDGETS = [
 const identity = await (await get(`${base}/`)).text();
 if (!identity.includes("Nikhil Rajput")) {
   console.error(`FAIL: ${base} is serving a different site`);
-  console.error("Point BASE_URL at this site's `bun run start`, not another server on that port.");
+  console.error("Point BASE_URL at this site's `pnpm start`, not another server on that port.");
   process.exit(1);
 }
 if (identity.includes("next-devtools")) {
   console.error(`FAIL: ${base} is a dev server, so these numbers would be meaningless`);
-  console.error("Measure a production build:  bun run build && bun run start");
+  console.error("Measure a production build:  pnpm build && pnpm start");
   process.exit(1);
 }
 

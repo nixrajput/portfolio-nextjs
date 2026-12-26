@@ -9,9 +9,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16.16@sha256:3950ad7c3148ca2175ef1b6c36c9efbf78957ae8fbe8b3a5d7c35af50500382f
@@ -35,42 +40,42 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
+      # Installs the pnpm version that package.json pins.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: pnpm
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Lint
-        run: bunx eslint .
+        run: pnpm lint
 
       - name: Format check
-        run: bunx prettier --check "src/**/*.{ts,tsx,css}"
+        run: pnpm format:check
 
       - name: Spell check
-        run: bun run check:spell
+        run: pnpm check:spell
 
       - name: Typecheck
-        run: bunx tsc --noEmit
+        run: pnpm typecheck
 
       - name: Unit & component tests
-        run: bunx vitest run
+        run: pnpm test
 
       # The homepage uses ISR, so it is prerendered at build time and needs a
       # reachable database. Migrate + seed before building.
       - name: Run DB migrations
-        run: bunx drizzle-kit migrate
+        run: pnpm db:migrate
 
       - name: Seed database
-        run: bun run db:seed
+        run: pnpm db:seed
 
       - name: Build
-        run: bun run build
+        run: pnpm build
 
       # Routes and budgets share one server: starting `next start` twice would double
       # the slowest step in the job for no extra signal. Both are content-asserting
@@ -79,15 +84,15 @@ jobs:
       - name: Check routes and budgets
         run: |
           set +e
-          bun run start &
+          pnpm start &
           SERVER_PID=$!
           for _ in $(seq 1 30); do
             curl -sf http://localhost:3000/ >/dev/null && break
             sleep 1
           done
-          bun run check:routes
+          pnpm check:routes
           ROUTES=$?
-          bun run check:vitals
+          pnpm check:vitals
           VITALS=$?
           kill $SERVER_PID
           [ $ROUTES -eq 0 ] && [ $VITALS -eq 0 ]
@@ -96,6 +101,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: build
     services:
       postgres:
@@ -117,42 +123,42 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
+      # Installs the pnpm version that package.json pins.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: pnpm
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       # Migrate + seed before building: the ISR homepage is prerendered at
       # build time and queries the database.
       - name: Run DB migrations
-        run: bunx drizzle-kit migrate
+        run: pnpm db:migrate
         env:
           DATABASE_URL: postgres://e2e:e2e@localhost:5432/portfolio_e2e
 
       - name: Seed database
-        run: bun run db:seed
+        run: pnpm db:seed
         env:
           DATABASE_URL: postgres://e2e:e2e@localhost:5432/portfolio_e2e
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
 
       - name: Build
-        run: bun run build
+        run: pnpm build
         env:
           DATABASE_URL: postgres://e2e:e2e@localhost:5432/portfolio_e2e
           AUTH_SECRET: ci-dummy-secret
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
 
       - name: Install Playwright browsers
-        run: bunx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: Run e2e tests
-        run: bunx playwright test
+        run: pnpm test:e2e
         env:
           DATABASE_URL: postgres://e2e:e2e@localhost:5432/portfolio_e2e
           AUTH_SECRET: ci-dummy-secret

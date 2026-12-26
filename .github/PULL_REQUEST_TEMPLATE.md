@@ -25,12 +25,12 @@ Closes #<!-- issue number -->
 
 ## Verification checklist
 
-- [ ] `bun run lint` - 0 errors
-- [ ] `bun run format:check` - clean
-- [ ] `bun run check:spell` - clean
-- [ ] `bun run typecheck` - clean
-- [ ] `bun run test` - all tests pass
-- [ ] Build succeeds (`bun run build`)
+- [ ] `pnpm lint` - 0 errors
+- [ ] `pnpm format:check` - clean
+- [ ] `pnpm check:spell` - clean
+- [ ] `pnpm typecheck` - clean
+- [ ] `pnpm test` - all tests pass
+- [ ] Build succeeds (`pnpm build`)
 - [ ] `version` bumped in `package.json` (required by CI)
 - [ ] Docs updated where applicable (README, CHANGELOG, inline comments)
 - [ ] No unrelated changes included in this PR

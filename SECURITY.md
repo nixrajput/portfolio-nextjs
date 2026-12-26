@@ -13,13 +13,13 @@ Only the latest release on the `master` branch receives security fixes.
 
 **Please do not open a public GitHub issue for security vulnerabilities.**
 
-### Option 1 — GitHub private advisory (preferred)
+### Option 1 - GitHub private advisory (preferred)
 
 Use GitHub's private vulnerability reporting:
 
 [https://github.com/nixrajput/portfolio-nextjs/security/advisories/new](https://github.com/nixrajput/portfolio-nextjs/security/advisories/new)
 
-### Option 2 — Email
+### Option 2 - Email
 
 Send a description of the vulnerability to **nikhil@starapps.studio**. Include:
 
