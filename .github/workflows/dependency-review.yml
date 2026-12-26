@@ -1,8 +1,7 @@
 name: Dependency Review
 
 # Fails a PR that introduces a dependency with a known vulnerability or a
-# disallowed licence. With CodeQL and Dependabot update PRs deliberately absent
-# fleet-wide, this is the supply-chain gate.
+# disallowed licence. It also checks the update PRs of Dependabot.
 on:
   pull_request:
     branches: [master, v2]
@@ -10,10 +9,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dependency-review:
     name: dependency review
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

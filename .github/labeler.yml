@@ -23,7 +23,7 @@ ci:
       - any-glob-to-any-file: [".github/**", ".githooks/**", "scripts/**"]
 dependencies:
   - changed-files:
-      - any-glob-to-any-file: ["package.json", "bun.lockb"]
+      - any-glob-to-any-file: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
 documentation:
   - changed-files:
       - any-glob-to-any-file: ["*.md"]

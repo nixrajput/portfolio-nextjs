@@ -11,7 +11,7 @@ import {
   timestamp,
   primaryKey,
 } from "drizzle-orm/pg-core";
-import type { AdapterAccountType } from "@auth/core/adapters";
+import type { AdapterAccountType } from "next-auth/adapters";
 
 // profile — single-row table (id = 1 by convention)
 export const profile = pgTable("profile", {

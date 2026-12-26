@@ -70,7 +70,7 @@
 | File storage    | [Vercel Blob](https://vercel.com/docs/storage/vercel-blob)          |
 | Email           | [Resend](https://resend.com/)                                       |
 | Analytics       | [Vercel Analytics](https://vercel.com/analytics) + Google Analytics |
-| Package manager | [Bun](https://bun.sh/)                                              |
+| Package manager | [pnpm](https://pnpm.io/)                                            |
 | Unit tests      | [Vitest](https://vitest.dev/) + Testing Library                     |
 | E2E tests       | [Playwright](https://playwright.dev/)                               |
 | Deployment      | [Vercel](https://vercel.com/)                                       |
@@ -79,7 +79,7 @@
 
 ## Architecture overview
 
-- **DB-driven content** - profile, projects, experiences, skills, services, social links, taglines, and FAQs are stored in PostgreSQL and seeded via `bun run db:seed`. The admin panel allows live CRUD editing. The profile drives the hero (name, editable role marquee, "Currently" tagline, avatar) and the About section.
+- **DB-driven content** - profile, projects, experiences, skills, services, social links, taglines, and FAQs are stored in PostgreSQL and seeded via `pnpm db:seed`. The admin panel allows live CRUD editing. The profile drives the hero (name, editable role marquee, "Currently" tagline, avatar) and the About section.
 - **Image uploads** - the profile avatar, skill icons and project media (cover image plus up to six quick-view screenshots) are uploaded from the admin panel to Vercel Blob and served from the CDN. Icons fit inside a 128px box with SVG stored raw; project media fits inside 1600×1000, since a screenshot squeezed into an icon box is unreadable. Every field also accepts a plain URL, and existing static asset paths keep working.
 - **GitHub cache** - stars, forks, languages, descriptions and a README excerpt per repo, plus account-level followers/stars/repo counts, are cached in Postgres with a **24-hour TTL** and served from the last-known-good row so they never flash blank. A GitHub outage or rate limit falls back to the stale row rather than erroring. Only repos listed in the database are enriched.
 - **Theming and brand palette** - light/dark/system plus five selectable brand palettes (Iris by default), chosen from the appearance menu in the nav and remembered in `localStorage`. `src/lib/brand.ts` is the build-time source of truth for the default; `globals.css` mirrors it as CSS variables and `src/app/globals.theme.test.ts` fails if the two drift. Server-rendered artifacts that cannot be per-visitor (Open Graph image, PWA manifest, notification emails) always use the default.
@@ -91,7 +91,8 @@
 
 ## Prerequisites
 
-- **[Bun](https://bun.sh/) ≥ 1.1** - the only supported package manager and runtime.
+- **[Node.js](https://nodejs.org/) 26** - the version in `.nvmrc`.
+- **[pnpm](https://pnpm.io/)** - the only supported package manager. pnpm 10 or newer switches to the version pinned in `package.json` by itself.
 - **PostgreSQL ≥ 14** - running locally or via a managed service (Neon, Supabase, etc.).
 - A **GitHub OAuth App** for admin login (Settings → Developer settings → OAuth Apps).
 
@@ -104,7 +105,7 @@
 ```bash
 git clone https://github.com/nixrajput/portfolio-nextjs.git
 cd portfolio-nextjs
-bun install
+pnpm install
 ```
 
 ### 2. Environment variables
@@ -139,8 +140,8 @@ cp .env.example .env.local
 Run migrations to create the schema, then seed initial data:
 
 ```bash
-bunx drizzle-kit migrate
-bun run db:seed
+pnpm exec drizzle-kit migrate
+pnpm db:seed
 ```
 
 ### 4. Git hooks
@@ -151,12 +152,12 @@ Enable the pre-push lint + format gate once per clone:
 git config core.hooksPath .githooks
 ```
 
-This runs `bun run lint` and `bun run format:check` before every push. Bypass in an emergency with `git push --no-verify`.
+This runs `pnpm lint` and `pnpm format:check` before every push. Bypass in an emergency with `git push --no-verify`.
 
 ### 5. Run the dev server
 
 ```bash
-bun run dev
+pnpm dev
 ```
 
 The site is available at [http://localhost:4000](http://localhost:4000).
@@ -167,34 +168,34 @@ The site is available at [http://localhost:4000](http://localhost:4000).
 
 | Command                | Description                                                      |
 | ---------------------- | ---------------------------------------------------------------- |
-| `bun run dev`          | Start dev server (Turbopack, port 4000)                          |
-| `bun run build`        | Production build (**webpack**, see the note below)               |
-| `bun run start`        | Start production server (port 3000)                              |
-| `bun run lint`         | Run ESLint                                                       |
-| `bun run lint:fix`     | Run ESLint with auto-fix                                         |
-| `bun run format`       | Format source files with Prettier                                |
-| `bun run format:check` | Check formatting without writing                                 |
-| `bun run check:spell`  | Spell-check source, scripts and root markdown (cspell)           |
-| `bun run typecheck`    | Run `tsc --noEmit`                                               |
-| `bun run test`         | Run Vitest unit tests                                            |
-| `bun run test:watch`   | Run Vitest in watch mode                                         |
-| `bun run test:e2e`     | Run Playwright end-to-end tests                                  |
-| `bun run check:routes` | Assert every route serves the right **content** (needs a server) |
-| `bun run check:vitals` | Per-route JS payload and TTFB budgets (needs a server)           |
-| `bun run db:generate`  | Generate a new Drizzle migration                                 |
-| `bun run db:migrate`   | Apply pending migrations                                         |
-| `bun run db:push`      | Push schema changes directly (dev only)                          |
-| `bun run db:studio`    | Open Drizzle Studio                                              |
-| `bun run db:seed`      | Seed the database with initial data                              |
+| `pnpm dev`             | Start dev server (Turbopack, port 4000)                          |
+| `pnpm build`           | Production build (**webpack**, see the note below)               |
+| `pnpm start`           | Start production server (port 3000)                              |
+| `pnpm lint`            | Run ESLint                                                       |
+| `pnpm lint:fix`        | Run ESLint with auto-fix                                         |
+| `pnpm format`          | Format source files with Prettier                                |
+| `pnpm format:check`    | Check formatting without writing                                 |
+| `pnpm check:spell`     | Spell-check source, scripts and root markdown (cspell)           |
+| `pnpm typecheck`       | Run `tsc --noEmit`                                               |
+| `pnpm test`            | Run Vitest unit tests                                            |
+| `pnpm test:watch`      | Run Vitest in watch mode                                         |
+| `pnpm test:e2e`        | Run Playwright end-to-end tests                                  |
+| `pnpm check:routes`    | Assert every route serves the right **content** (needs a server) |
+| `pnpm check:vitals`    | Per-route JS payload and TTFB budgets (needs a server)           |
+| `pnpm db:generate`     | Generate a new Drizzle migration                                 |
+| `pnpm db:migrate`      | Apply pending migrations                                         |
+| `pnpm db:push`         | Push schema changes directly (dev only)                          |
+| `pnpm db:studio`       | Open Drizzle Studio                                              |
+| `pnpm db:seed`         | Seed the database with initial data                              |
 
-> **The production build uses webpack, not Turbopack, on purpose.** `sharp` is a native addon used server-side for image optimization, and Turbopack rewrites it into a hashed external module that Vercel cannot load at runtime. `bun run dev` still uses Turbopack.
+> **The production build uses webpack, not Turbopack, on purpose.** `sharp` is a native addon used server-side for image optimization, and Turbopack rewrites it into a hashed external module that Vercel cannot load at runtime. `pnpm dev` still uses Turbopack.
 
 `check:routes` and `check:vitals` run against a running server, so build and start first:
 
 ```bash
-bun run build && bun run start
-bun run check:routes    # BASE_URL=http://localhost:4000 to check a dev server instead
-bun run check:vitals    # refuses a dev server: unminified bundles give meaningless numbers
+pnpm build && pnpm start
+pnpm check:routes    # BASE_URL=http://localhost:4000 to check a dev server instead
+pnpm check:vitals    # refuses a dev server: unminified bundles give meaningless numbers
 ```
 
 ---
@@ -223,7 +224,7 @@ The site is deployed on [Vercel](https://vercel.com/). The main branch deploys a
 1. Import the repository in Vercel.
 2. Add all required environment variables in the Vercel project settings.
 3. Provision a PostgreSQL database (Vercel Postgres / Neon) and set `DATABASE_URL` to its **pooled** connection string.
-4. Seed the production database **once** by hand against the production `DATABASE_URL`: `DATABASE_URL=<prod> bun run db:seed`. The seed is guarded (seed-if-empty), so it inserts the initial content only when the database is empty and never overwrites later edits.
+4. Seed the production database **once** by hand against the production `DATABASE_URL`: `DATABASE_URL=<prod> pnpm db:seed`. The seed is guarded (seed-if-empty), so it inserts the initial content only when the database is empty and never overwrites later edits.
 5. Push to `master` - Vercel runs the `vercel-build` script, which applies pending migrations and then builds. It does **not** seed; data seeding is the one-time manual step above, and further content changes are made in the admin panel.
 
 The local `DATABASE_URL` stays pointed at your local Postgres for development; only the Vercel environment uses the production database.

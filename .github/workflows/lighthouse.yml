@@ -7,9 +7,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lighthouse:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16.16@sha256:3950ad7c3148ca2175ef1b6c36c9efbf78957ae8fbe8b3a5d7c35af50500382f
@@ -30,39 +35,39 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
+      # Installs the pnpm version that package.json pins.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: pnpm
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       # Migrate + seed before building: the ISR homepage is prerendered at
       # build time and queries the database.
       - name: Run DB migrations
-        run: bunx drizzle-kit migrate
+        run: pnpm db:migrate
         env:
           DATABASE_URL: postgres://lh:lh@localhost:5432/portfolio_lh
 
       - name: Seed database
-        run: bun run db:seed
+        run: pnpm db:seed
         env:
           DATABASE_URL: postgres://lh:lh@localhost:5432/portfolio_lh
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
 
       - name: Build
-        run: bun run build
+        run: pnpm build
         env:
           DATABASE_URL: postgres://lh:lh@localhost:5432/portfolio_lh
           AUTH_SECRET: ci-dummy-secret
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
 
       - name: Run Lighthouse CI
-        run: bunx @lhci/cli@0.16.1 autorun
+        run: pnpm dlx @lhci/cli@0.16.1 autorun
         env:
           DATABASE_URL: postgres://lh:lh@localhost:5432/portfolio_lh
           AUTH_SECRET: ci-dummy-secret

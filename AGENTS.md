@@ -1,6 +1,6 @@
 # AI Agent Guidelines
 
-Last updated: 2026-11-24
+Last updated: 2026-12-26
 
 The working-discipline and multi-agent-safety rules that used to live here were a verbatim copy of `~/.claude/CLAUDE.md`, which is already loaded into every session. They were deleted rather than maintained in two places. This file now carries only what is true of **this repo** and cannot be derived from reading it quickly.
 
@@ -12,7 +12,7 @@ Personal portfolio and site for Nikhil Rajput, deployed at https://nixrajput.com
 
 | Area          | Detail                                                        |
 | ------------- | ------------------------------------------------------------- |
-| Runtime       | Bun (lockfile `bun.lockb`), TypeScript, ESM                   |
+| Runtime       | Node 26, pnpm (lockfile `pnpm-lock.yaml`), TypeScript, ESM    |
 | Framework     | Next.js 16 (App Router) + React 19                            |
 | Styling       | Tailwind CSS v4 (CSS-first `@theme`, no `tailwind.config.js`) |
 | Data          | Drizzle ORM + Postgres; migrations in `drizzle/`              |
@@ -33,7 +33,7 @@ src/components/home/     homepage sections (Hero, About, Projects, ...)
 src/components/ui/       primitives (Button, Card, Section, dialog, avatar)
 src/components/admin/    admin shell + the generic CRUD page/form machinery
 src/db/schema.ts         Drizzle schema, single source of truth for content types
-src/db/seed.ts           `bun run db:seed`
+src/db/seed.ts           `pnpm db:seed`
 src/lib/queries.ts       the homepage's data reads
 src/lib/projects.ts      merges DB curation rows with cached GitHub stats
 src/lib/github-cache.ts  24h-TTL GitHub cache, never throws
@@ -43,9 +43,9 @@ scripts/                 check-routes and check-vitals
 
 ## Things that will bite you
 
-1. **The build is `next build --webpack`, not Turbopack, and that is deliberate.** `sharp` is a native addon used server-side for image optimisation. Turbopack rewrites it into a hashed external module that Vercel cannot `dlopen`. `next.config.js` also marks it in `serverExternalPackages`. WARNING: Do not "modernise" the build script. Commits `9e79c27` and `fc7bb71` exist because this broke in production twice. `bun run dev` still uses Turbopack, which is fine.
+1. **The build is `next build --webpack`, not Turbopack, and that is deliberate.** `sharp` is a native addon used server-side for image optimisation. Turbopack rewrites it into a hashed external module that Vercel cannot `dlopen`. `next.config.js` also marks it in `serverExternalPackages`. WARNING: Do not "modernise" the build script. Commits `9e79c27` and `fc7bb71` exist because this broke in production twice. `pnpm dev` still uses Turbopack, which is fine.
 
-2. **The homepage is ISR-prerendered at build time, so a build needs a reachable, migrated, seeded database.** `src/app/page.tsx` queries Postgres during prerender. This is why CI starts a Postgres service and runs `drizzle-kit migrate` + `db:seed` **before** `bun run build`. It is also why a build with no `DATABASE_URL` fails in a way that looks unrelated to the database.
+2. **The homepage is ISR-prerendered at build time, so a build needs a reachable, migrated, seeded database.** `src/app/page.tsx` queries Postgres during prerender. This is why CI starts a Postgres service and runs `drizzle-kit migrate` + `db:seed` **before** `pnpm build`. It is also why a build with no `DATABASE_URL` fails in a way that looks unrelated to the database.
 
    **`revalidate = 43200` (12h) is a cost decision, not a freshness one.** Neon bills the wall-clock time that the compute endpoint is *awake*. Any query wakes it for the whole auto-suspend window, so a short window never lets it sleep. At `revalidate = 60`, the endpoint stays up ~730 h/month against a 100 h budget shared across every project. Content freshness does not depend on this timer at all. All ~30 mutations in `src/app/admin/actions.ts` call `revalidatePortfolio()`, which publishes immediately. The timer exists only so that the 24h GitHub cache TTL is noticed on schedule. A 12h value makes the real refresh interval land on 24h, not the ~25h that a 1h window produced. Raising it is nearly free. Lowering it is not.
 
@@ -70,7 +70,7 @@ scripts/                 check-routes and check-vitals
 
 9. **`next dev --turbopack` does not hot-reload `globals.css`. Restart the dev server after editing it.** HMR silently keeps serving the previously compiled stylesheet. So a token change appears to do nothing, and the obvious conclusion (that the CSS is wrong) is wrong. A diff of the served `/_next/static/chunks/*.css` against the source showed this: it still carried the old custom-property names minutes after the edit. To check that a CSS change is actually live, grep the served stylesheet rather than trusting the page. For CSS, "server responds 200" is not a readiness signal.
 
-10. **Every public route ships roughly the same ~1017KB of JS** (decompressed, measured 2026-11-23), because the *root layout* dominates. `ThemeProvider`, `AmbientBackground`, `CustomCursor`, `HashScrollFix` and three analytics scripts are client components on every route, `/login` included. Below-the-fold homepage sections are already split with `next/dynamic`. So a jump in `check:vitals` means that something escaped that split, not that a section grew.
+10. **Every public route ships roughly the same ~1041KB of JS** (decompressed, measured 2026-12-26), because the *root layout* dominates. `ThemeProvider`, `AmbientBackground`, `CustomCursor`, `HashScrollFix` and three analytics scripts are client components on every route, `/login` included. Below-the-fold homepage sections are already split with `next/dynamic`. So a jump in `check:vitals` means that something escaped that split, not that a section grew.
 
 11. **Upload size is chosen per folder, and getting it wrong is invisible until someone looks.** `src/lib/blob.ts` has three entry points: `uploadIcon` fits inside **128px** (skill icons, SVG stored raw), `uploadAvatar` **1024px at quality 90**, `uploadProjectMedia` **1600x1000**. For a while, the profile portrait went through `uploadIcon`. So it was stored at 128px, and About upscaled it roughly 5x. It looked "dull and blurry", with nothing failing anywhere. `src/lib/__tests__/blob-avatar.test.ts` pins the boxes. Note also that a quality other than 75 must be listed in `images.qualities` in `next.config.js`. Next 16 allowlists it and rejects anything else with a 400 from the optimiser.
 
@@ -83,7 +83,7 @@ Visitors pick a palette at runtime, so adding one touches four places and the pi
 1. `src/lib/palettes.ts` - add the id to `PaletteId` and an entry to `PALETTES` with its three-stop ramp.
 2. `src/app/globals.css` - add all three blocks: `[data-palette="<id>"]`, `[data-palette="<id>"]:not(.dark)` and `[data-palette="<id>"].dark`.
 3. `src/app/layout.tsx` - add the id to the allowlist in the palette pre-paint `<script>`, or the choice will not survive a reload. This is the easy one to miss.
-4. `bun run test` - `globals.theme.test.ts` fails if the picker swatch and the CSS disagree.
+4. `pnpm test` - `globals.theme.test.ts` fails if the picker swatch and the CSS disagree.
 
 Check both themes. `multiply` on paper accumulates, where `lighter` on a dark ground falls off fast. So a value that works in one theme can wash out the other.
 
@@ -92,30 +92,30 @@ Changing the **default** palette instead means editing `src/lib/brand.ts` plus i
 ## Commands
 
 ```bash
-bun run dev          # Turbopack dev server on port 4000
-bun run db:seed      # seed the database
-bun run db:studio    # inspect it
+pnpm dev          # Turbopack dev server on port 4000
+pnpm db:seed      # seed the database
+pnpm db:studio    # inspect it
 ```
 
 The gate, run by CI and `.githooks/pre-push` (enable once per clone with `git config core.hooksPath .githooks`):
 
 ```bash
-bun run lint && bun run format:check && bun run check:spell && bun run typecheck && bun run test
+pnpm lint && pnpm format:check && pnpm check:spell && pnpm typecheck && pnpm test
 ```
 
-Plus, in CI only, `bun run build` and two checks that need a running server:
+Plus, in CI only, `pnpm build` and two checks that need a running server:
 
 ```bash
-bun run build && bun run start
-bun run check:routes    # asserts every route serves the right CONTENT, not a 200
-bun run check:vitals    # per-route JS payload and TTFB budgets
+pnpm build && pnpm start
+pnpm check:routes    # asserts every route serves the right CONTENT, not a 200
+pnpm check:vitals    # per-route JS payload and TTFB budgets
 ```
 
-`check:vitals` refuses to measure a dev server or a different site on the port. Both produce believable-but-wrong numbers - a dev server serves unminified bundles. Point `BASE_URL` at a production build. `bun run build` is deliberately **not** in the pre-push hook. It is a webpack build that also needs a live seeded database, and a minute-plus gate teaches people to reach for `--no-verify`.
+`check:vitals` refuses to measure a dev server or a different site on the port. Both produce believable-but-wrong numbers - a dev server serves unminified bundles. Point `BASE_URL` at a production build. `pnpm build` is deliberately **not** in the pre-push hook. It is a webpack build that also needs a live seeded database, and a minute-plus gate teaches people to reach for `--no-verify`.
 
 ## Conventions
 
-- Prettier owns formatting: double quotes, semicolons, trailing commas, 100-column lines, 2-space indent. Do not hand-format. Run `bun run format`.
+- Prettier owns formatting: double quotes, semicolons, trailing commas, 100-column lines, 2-space indent. Do not hand-format. Run `pnpm format`.
 - Conventional Commits per the repo's own `.gitmessage`, which is authoritative: imperative subject `<=` 50 chars, no trailing period, body bullets starting `- ` wrapped at 72. It says explicitly **never** to add `Generated with Claude Code`, `Co-Authored-By`, or author trailers, and no commit in this repo's history has one. `.claude/settings.json` sets `includeCoAuthoredBy: false` to match.
 - **Never use em-dashes.** Use a hyphen instead. This applies to code comments, commit messages, and prose.
 - Markdown prose is never hard-wrapped: one line per paragraph and per list item. Do not re-wrap these files to a column.
@@ -131,10 +131,28 @@ Every PR must bump `version` in `package.json`, unless it changes only `.github/
 `src/db/schema.ts` is the source of truth. Adding a content type means adding:
 
 - a table
-- a migration (`bun run db:generate`)
+- a migration (`pnpm db:generate`)
 - an admin page under `src/app/admin/` (the `AdminCrudPage` + `AdminField` machinery covers text, textarea, number, url, select, checkbox and image fields)
 - server actions in `src/app/admin/actions.ts`
 - a read in `src/lib/queries.ts`
 - a `revalidatePortfolio()` call, so the ISR homepage picks it up
 
 Image fields upload to Vercel Blob through `src/app/api/admin/upload`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -5,7 +5,6 @@
   "words": [
     "apos",
     "Applebot",
-    "bunx",
     "cspell",
     "dlopen",
     "drizzle",
@@ -90,7 +89,7 @@
     "drizzle/**",
     "src/db/seed.ts",
     "public/**",
-    "bun.lockb",
+    "pnpm-lock.yaml",
     "package-lock.json",
     "playwright-report/**",
     "test-results/**",

@@ -2,8 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
@@ -17,9 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Featured showcase and language filter** in the Projects section: leading featured projects get large cells, everything else drops into a filterable grid with per-language counts.
 - **Project media in the admin panel** - a cover image and up to six ordered screenshots, uploaded to Vercel Blob through a new 1600×1000 pipeline (`uploadProjectMedia`) rather than the 128px icon path.
 - **README excerpts** cached per repo (`github_cache.readme_excerpt`), stripped of badge walls, HTML logo blocks and tables of contents.
-- `bun run check:routes` - asserts every route serves the right **content**, not merely a 200. Covers the homepage, metadata routes, icons and the admin auth gate.
-- `bun run check:vitals` - per-route JS payload and TTFB budgets, measured against a production build. Refuses to measure a dev server or a different site.
-- `bun run check:spell` - cspell over source, scripts and root markdown.
+- `pnpm check:routes` - asserts every route serves the right **content**, not merely a 200. Covers the homepage, metadata routes, icons and the admin auth gate.
+- `pnpm check:vitals` - per-route JS payload and TTFB budgets, measured against a production build. Refuses to measure a dev server or a different site.
+- `pnpm check:spell` - cspell over source, scripts and root markdown.
 - `dependency-review`, `scorecard`, `stale` and `labeler` workflows, matching the rest of the fleet.
 - Removed `public/screenshots/` and `scripts/populate-cache.ts`: the first became unreferenced when the README's screenshots section went, and the second was an undocumented cache warmer that the self-healing backfill makes unnecessary.
 - Palette and theme fields on the bug-report template, and a palette checklist in the PR template: with five palettes and three theme modes a visual report is not reproducible without them.
@@ -36,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extracted a shared `AdminCrudPage` so the eight content sections no longer duplicate their list/dialog scaffold.
 - Service icons load one at a time by lucide icon name (for example `code`), so pages no longer ship every lucide icon.
 - The site runs on Node 26: `.nvmrc` is `26` and `engines.node` is `26.x`, so Vercel builds and serves it on Node 26.
+- pnpm replaces Bun as the only package manager. Run `pnpm install` once after you pull; the command names stay the same.
+- Next.js 16.5.3, which contains the eight security fixes of 16.5.2.
+- `pnpm db:seed` runs on Node directly. Migrations, the seed and the e2e tests read `.env.local`.
 
 ### Fixed
 
@@ -70,8 +72,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a Content-Security-Policy, HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` headers to every response.
 - Admin sign-in checks the GitHub user id in `ADMIN_GITHUB_ID`, not the login, so a renamed account's reused login cannot sign in.
 - JSON-LD escapes `<`, so admin-authored FAQ text cannot close its script tag.
-- `bun run db:seed` writes demo testimonials only to a localhost database, so seeding production never publishes them.
+- `pnpm db:seed` writes demo testimonials only to a localhost database, so seeding production never publishes them.
 - GitHub Actions are pinned by commit SHA, and the version check now compares against the real base version.
+- Updated `cross-spawn`, `minimatch` and `postcss-selector-parser`, and removed an old `esbuild`, which closes six advisories.
+- Dependabot opens security and version updates for npm packages and GitHub Actions.
 
 ---
 

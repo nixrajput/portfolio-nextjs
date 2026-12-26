@@ -1,6 +1,6 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres, { type Sql } from "postgres";
-import * as schema from "./schema";
+import * as schema from "./schema.ts";
 
 // `prepare: false` is required: under pgbouncer transaction pooling a connection is reused
 // across statements, so named prepared statements fail with "does not exist".
