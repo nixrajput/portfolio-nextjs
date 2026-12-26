@@ -124,7 +124,7 @@ pnpm check:vitals    # per-route JS payload and TTFB budgets
 
 ## Versioning and release
 
-Every PR must bump `version` in `package.json`, unless it changes only `.github/`, `.nvmrc`, `.claude/`, `AGENTS.md` or `CLAUDE.md`. `version-check.yml` enforces it as the required check **`package.json version bumped`**. On merge to `master`, `release.yml` reads that version and creates tag `v<version>` plus a GitHub Release, skipping idempotently if the tag already exists. There is no manual tagging step.
+Every PR must bump `version` in `package.json`, unless it changes only `.github/`, `.nvmrc`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md` or `CODE_OF_CONDUCT.md`. `version-check.yml` enforces it as the required check **`package.json version bumped`**. On merge to `master`, `release.yml` reads that version and creates tag `v<version>` plus a GitHub Release, skipping idempotently if the tag already exists. There is no manual tagging step.
 
 ## Content model
 

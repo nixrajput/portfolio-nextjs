@@ -21,7 +21,7 @@ Use GitHub's private vulnerability reporting:
 
 ### Option 2 - Email
 
-Send a description of the vulnerability to **nikhil@starapps.studio**. Include:
+Send a description of the vulnerability to **nkr.nikhil.nkr@gmail.com**. Include:
 
 - A clear description of the issue and its potential impact.
 - Steps to reproduce or a proof-of-concept.
