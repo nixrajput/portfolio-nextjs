@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The Code of Conduct and the sponsor links now come from the shared `nixrajput/.github` repo.
 - **Brand palette consolidated into `src/lib/brand.ts`.** It had been hardcoded across eight files and had already drifted - `manifest.ts` and `global-error.tsx` used `#07070c` as the dark ground while `globals.css` said `#060c0e`. `globals.theme.test.ts` now derives its expectations from `brand.ts`, so the CSS mirror cannot drift silently.
 - Brand tokens renamed to hue-neutral names (`--brand-deep` / `--brand-mid` / `--brand-bright`); the old `violet` / `cyan` / `pink` names had stopped being true at the Glacier rebrand.
 - **Ambient background retuned per theme.** `multiply` on paper accumulates where `lighter` on a near-black ground falls off fast, so one shared alpha could only be right for one of them - light mode had become a full-viewport wash with no focal point. Alphas are now per-theme and blob radii are tighter (0.34–0.42, from 0.46–0.55).

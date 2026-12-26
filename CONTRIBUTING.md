@@ -4,7 +4,7 @@ Thank you for your interest in contributing. This document covers the convention
 
 ## Code of Conduct
 
-Please read and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Please read and follow the [Code of Conduct](https://github.com/nixrajput/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## Getting started
 
