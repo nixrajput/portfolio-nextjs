@@ -37,7 +37,7 @@
     "@vercel/speed-insights": "2.1.1",
     "clsx": "2.1.1",
     "drizzle-orm": "0.45.4",
-    "framer-motion": "14.14.0",
+    "framer-motion": "15.0.3",
     "geist": "1.10.0",
     "lucide-react": "1.94.0",
     "next": "16.5.3",
