@@ -7,10 +7,12 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 2
     commit-message:
       prefix: chore(deps)
     groups:
       npm:
+        patterns: ["*"]
         update-types: [minor, patch]
       npm-security:
         applies-to: security-updates
@@ -22,10 +24,12 @@ updates:
       interval: quarterly
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 2
     commit-message:
       prefix: chore(deps)
     groups:
       actions:
+        patterns: ["*"]
         update-types: [minor, patch]
       actions-security:
         applies-to: security-updates
