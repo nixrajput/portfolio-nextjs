@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SubmitTestimonialForm } from "./SubmitTestimonialForm";
 import { TestimonialSubmitButton, TestimonialThanks } from "./TestimonialParts";
 
@@ -8,6 +8,12 @@ import { TestimonialSubmitButton, TestimonialThanks } from "./TestimonialParts";
 export function SubmitTestimonialPanel() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const thanks = useRef<HTMLHeadingElement>(null);
+
+  // The focused submit button leaves with the form; without this the focus drops to <body>.
+  useEffect(() => {
+    if (submitted) thanks.current?.focus();
+  }, [submitted]);
 
   return (
     <>
@@ -15,7 +21,9 @@ export function SubmitTestimonialPanel() {
       <div role="status">
         {submitted && (
           <>
-            <h2 className="text-center text-xl font-semibold">Thank you - truly</h2>
+            <h2 ref={thanks} tabIndex={-1} className="text-center text-xl font-semibold">
+              Thank you - truly
+            </h2>
             <TestimonialThanks />
           </>
         )}

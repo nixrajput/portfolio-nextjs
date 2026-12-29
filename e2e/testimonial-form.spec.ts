@@ -42,6 +42,7 @@ test("the page submits and thanks the sender", async ({ page }) => {
   await submit.click();
 
   await expect(page.getByRole("status")).toContainText(/thank you/i);
+  await expect(page.getByRole("heading", { name: /thank you/i })).toBeFocused();
   await expect(submit).toHaveCount(0);
   expect(posts).toBe(1);
 });
