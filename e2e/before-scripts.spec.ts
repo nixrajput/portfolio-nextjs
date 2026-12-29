@@ -59,3 +59,18 @@ test("a section below the screen comes in on scroll", async ({ page }) => {
   await page.locator("#contact").scrollIntoViewIfNeeded();
   await expect.poll(() => invisibleText(page, last)).toEqual([]);
 });
+
+test("the bar keeps its background after a reload in mid page", async ({ page }) => {
+  await page.goto("/");
+  const backdrop = page.locator("nav[aria-label=Primary] div[aria-hidden=true]").first();
+
+  // Retried: a scroll before React runs reaches no listener.
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await expect(backdrop).toHaveCSS("opacity", "1", { timeout: 500 });
+  }).toPass();
+
+  await page.reload();
+  await expect(backdrop).toHaveCSS("opacity", "1");
+});

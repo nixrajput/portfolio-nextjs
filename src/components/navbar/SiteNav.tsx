@@ -54,6 +54,8 @@ export function SiteNav({
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
     window.addEventListener("scroll", onScroll, { passive: true });
+    // A reload can restore a mid-page position without a scroll event after mount.
+    onScroll();
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
