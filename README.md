@@ -62,7 +62,7 @@
 | UI library      | [React 19](https://react.dev/)                                      |
 | Language        | TypeScript                                                          |
 | Styling         | [Tailwind CSS v4](https://tailwindcss.com/), Geist font             |
-| Animation       | [Framer Motion](https://www.framer-motion.com/)                     |
+| Animation       | [Framer Motion](https://motion.dev/)                                |
 | Icons           | [Lucide React](https://lucide.dev/)                                 |
 | Database        | PostgreSQL via [postgres-js](https://github.com/porsager/postgres)  |
 | ORM             | [Drizzle ORM](https://orm.drizzle.team/)                            |
