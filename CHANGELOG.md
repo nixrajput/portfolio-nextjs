@@ -42,6 +42,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The page stayed blank until the scripts ran. The first screen and all sections now show in the server HTML.
+- `/testimonials/new` had no submit button. It now sends, shows errors and thanks the sender.
+- A request that never reached the server left the testimonial form stuck on "Submitting…".
+- Visitors who prefer reduced motion got a React hydration error.
+- The top bar had no background after a reload in the middle of the page.
+- The GitHub skill icon was almost invisible, and the Express icon showed inverted colours in light mode.
+- `/favicon.ico` returned 404.
 - Years of experience subtracted calendar years, so a career one month old could report a full extra year. It now counts elapsed months. The live figure is unchanged at 5.
 - The quick view's only close button sat on the cover image with no backdrop, so a light cover in light theme made the dismiss control invisible. The cover now carries a top scrim.
 - README excerpts rendered HTML entities verbatim, so visitors read "&middot;" and "&plusmn;" under "From the README" on the two leading showcase projects. `toExcerpt` now decodes named, numeric and hex entities.

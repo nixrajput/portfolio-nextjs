@@ -1,6 +1,6 @@
 {
   "name": "portfolio-nextjs",
-  "version": "2.5.3",
+  "version": "2.5.4",
   "private": true,
   "engines": {
     "node": "26.x"
