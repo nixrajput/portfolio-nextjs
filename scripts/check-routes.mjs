@@ -1,6 +1,6 @@
 // Route check against a running server; defaults to port 3000 (`pnpm start`).
-// Asserts RESPONSE CONTENT, never a status code alone: /admin is a protected 200, which a status
-// check reads as working and a naive security check reads as leaking. Both are wrong.
+// Asserts RESPONSE CONTENT, never a status code alone. The /admin gate may answer with a 307 or
+// with a 200 that carries the redirect, so it is checked by where it sends the visitor.
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 
 // Without this, a server that is not running fails as an undici stack trace that
@@ -127,12 +127,17 @@ await group("icons and opengraph image serve real bytes of the right type", asyn
   }
 });
 
-// Proven by the redirect directive being present AND no curated data in the payload. Static
-// shell labels stream before the redirect fires and are not a leak.
+// Proven by a redirect to /login AND no curated data in the payload. It is an HTTP redirect when
+// nothing streams before the admin layout, else a directive inside a 200 (static shell labels
+// that stream before it are not a leak).
 await group("/admin redirects anonymous requests and leaks no curated data", async () => {
-  const { body } = await get("/admin");
-  if (!body.includes("NEXT_REDIRECT") || !body.includes("/login")) {
-    fail("/admin did not emit a redirect to /login - the admin auth gate is broken");
+  const res = await fetch(`${base}/admin`, { redirect: "manual" });
+  const body = await res.text();
+  const redirected =
+    (res.status === 307 && res.headers.get("location") === "/login") ||
+    (res.status === 200 && body.includes("NEXT_REDIRECT") && body.includes("/login"));
+  if (!redirected) {
+    fail(`/admin (${res.status}) did not redirect to /login - the admin auth gate is broken`);
   }
   // Curation data only reachable behind the gate. If any of it renders for an
   // unauthenticated request, the gate is leaking regardless of the status code.

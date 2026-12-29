@@ -1,6 +1,6 @@
 # AI Agent Guidelines
 
-Last updated: 2026-12-26
+Last updated: 2026-12-29
 
 The working-discipline and multi-agent-safety rules that used to live here were a verbatim copy of `~/.claude/CLAUDE.md`, which is already loaded into every session. They were deleted rather than maintained in two places. This file now carries only what is true of **this repo** and cannot be derived from reading it quickly.
 
@@ -62,7 +62,9 @@ scripts/                 check-routes and check-vitals
 
    Iris is the default and is represented by the **absence** of `data-palette`, since it lives in `:root`/`.dark`. Adding a `[data-palette="iris"]` block would be a second definition that could disagree with the first. The theme test asserts that it does not exist. Decorative glows must use the `--brand-*-rgb` channel lists (`rgb(var(--brand-deep-rgb)/0.55)`), not literal `rgba()`. Otherwise they silently keep the old palette. Five of them did exactly that, invisible to a hex search because they were written in decimal.
 
-6. **`/admin` serves HTTP 200 while being correctly protected.** `src/app/admin/layout.tsx` calls `redirect("/login")` after the shell streams. So Next cannot send a 3xx. Instead, it embeds `NEXT_REDIRECT` plus a meta-refresh in a 200 response. Never assert the admin gate with a status code in either direction. A status check reads it as "page works", and a naive security check reads it as "unprotected". `scripts/check-routes.mjs` asserts on content, which is the only way to get this right.
+6. **Do not assert the `/admin` gate with a status code.** `src/app/admin/layout.tsx` calls `redirect("/login")`. With no Suspense boundary above the layout, that is a real 307. With one (a `loading.tsx` at the root, as before), the shell streams first and the same gate answers with a 200 that carries `NEXT_REDIRECT`. `scripts/check-routes.mjs` accepts both and checks the destination and the absence of admin data.
+
+   **Never add a `loading.tsx` (or another Suspense boundary) above the public pages.** It puts the whole server HTML in a hidden segment that only a script reveals, so a visitor whose scripts fail sees a spinner. The waiting screen belongs to `src/app/admin/loading.tsx`. `e2e/before-scripts.spec.ts` checks the public pages with JavaScript off.
 
 7. **Every homepage section is behind a `sectionVisibility` toggle** (`profile.sectionVisibility`, edited in `/admin/settings`). A hidden section runs no query and never loads its chunk. Never write a test or check that asserts on section copy like "Projects" - a legitimate admin action would fail it. Anchor on `SITE` in `src/lib/seo/site.ts` instead.
 

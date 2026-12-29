@@ -50,6 +50,34 @@ test.describe("with the scripts held back", () => {
   });
 });
 
+// Unlike the block above, not even React's inline script runs, which swaps streamed content in.
+test.describe("with JavaScript off", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the homepage shows the name, the buttons and the sections", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator("#hero h1 > span > span").first()).toBeInViewport({ ratio: 0.9 });
+    await expect(page.getByRole("link", { name: /view work/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /open menu/i })).toBeVisible();
+
+    const headings = page.locator("main > section h2");
+    await expect.poll(() => headings.count()).toBeGreaterThan(3);
+    for (const heading of await headings.all()) await expect(heading).toBeVisible();
+    await expect.poll(() => invisibleText(page, "main section :is(h2, h3, p, li)")).toEqual([]);
+  });
+
+  test("the testimonial and login pages show their buttons", async ({ page }) => {
+    await page.goto("/testimonials/new");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: /submit testimonial/i })).toBeVisible();
+
+    await page.goto("/login");
+    await expect(page.getByRole("button", { name: /login with github/i })).toBeVisible();
+  });
+});
+
 test("a section below the screen comes in on scroll", async ({ page }) => {
   await page.goto("/");
   // The last reveal on the page is far below the first screen.
