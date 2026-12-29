@@ -42,8 +42,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- The page stayed blank until the scripts ran. The first screen and all sections now show in the server HTML.
-- `/testimonials/new` had no submit button. It now sends, shows errors and thanks the sender.
+- The page stayed blank until the scripts ran, or showed only a spinner without JavaScript. The server HTML now shows everything.
+- Printing before scrolling left the lower sections blank.
+- A signed-out visit to `/admin` now gets a real redirect to `/login`.
+- `/testimonials/new` had no submit button. It now sends, shows errors, thanks the sender and keeps the keyboard focus.
 - A request that never reached the server left the testimonial form stuck on "Submitting…".
 - Visitors who prefer reduced motion got a React hydration error.
 - The top bar had no background after a reload in the middle of the page.
