@@ -34,6 +34,7 @@ export function AnimatedStat({
   return (
     <motion.div
       ref={ref}
+      data-reveal=""
       variants={fadeUpVariants}
       initial={false}
       animate={controls}

@@ -20,6 +20,7 @@ export function Reveal({
   return (
     <motion.div
       ref={ref}
+      data-reveal=""
       className={className}
       variants={fadeUpVariants}
       initial={false}

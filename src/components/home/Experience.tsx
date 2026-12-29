@@ -54,6 +54,7 @@ function TimelineEntry({ exp, index, last }: { exp: ExperienceRow; index: number
   return (
     <motion.li
       ref={ref}
+      data-reveal=""
       variants={slideIn}
       initial={false}
       animate={controls}

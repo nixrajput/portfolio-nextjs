@@ -411,6 +411,14 @@ body {
   }
 }
 
+/* Printing does not scroll, so content that is waiting below the screen must show anyway. */
+@media print {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 /* Hero roles marquee: duplicated track, translate by half for a seamless loop */
 @keyframes marquee-left {
   to {

@@ -60,6 +60,23 @@ test("a section below the screen comes in on scroll", async ({ page }) => {
   await expect.poll(() => invisibleText(page, last)).toEqual([]);
 });
 
+test("printing shows the content that has not come in yet", async ({ page }) => {
+  await page.goto("/");
+  const hidden = page.locator('main [data-reveal][style*="opacity: 0"]');
+  await expect.poll(() => hidden.count()).toBeGreaterThan(0);
+
+  await page.emulateMedia({ media: "print" });
+  await expect.poll(() => invisibleText(page, "main section :is(h2, h3, p, li)")).toEqual([]);
+  // The elements themselves, too: the stats are not in the text selector above.
+  await expect
+    .poll(() =>
+      page
+        .locator("main [data-reveal]")
+        .evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity !== "1").length),
+    )
+    .toBe(0);
+});
+
 test("the bar keeps its background after a reload in mid page", async ({ page }) => {
   await page.goto("/");
   const backdrop = page.locator("nav[aria-label=Primary] div[aria-hidden=true]").first();
