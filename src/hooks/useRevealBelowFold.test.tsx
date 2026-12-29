@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AnimatedStat } from "@/components/home/AnimatedStat";
 import { Reveal } from "@/components/motion/Reveal";
 import { installMatchMedia } from "@/test/matchMedia";
 
@@ -11,6 +12,7 @@ let container: HTMLElement;
 
 // Long enough for the render, the effects and a frame of framer's loop.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+let comeIntoView: () => void;
 
 async function mount(text: string) {
   root.render(<Reveal>{text}</Reveal>);
@@ -26,7 +28,14 @@ beforeEach(() => {
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      observe() {}
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        comeIntoView = () =>
+          this.callback(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+      }
       unobserve() {}
       disconnect() {}
     },
@@ -65,4 +74,30 @@ describe("useRevealBelowFold", () => {
     expect((container.firstChild as HTMLElement).style.opacity).not.toBe("0");
     expect(onRecoverableError).not.toHaveBeenCalled();
   });
+
+  it("counts a stat up from zero to the exact number once it comes into view", async () => {
+    at(window.innerHeight + 100);
+    root.render(<AnimatedStat value={120} label="Repos" />);
+    const number = () => container.querySelector("span")?.textContent;
+    await vi.waitFor(() => expect((container.firstChild as HTMLElement).style.opacity).toBe("0"));
+    expect(number()).toBe("120+");
+
+    const seen: (string | undefined)[] = [];
+    new MutationObserver(() => seen.push(number())).observe(container, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    comeIntoView();
+
+    await vi.waitFor(
+      () => {
+        expect(seen).toContain("0+");
+        expect(number()).toBe("120+");
+      },
+      { timeout: 8000 },
+    );
+    expect(seen[0]).toBe("0+");
+    expect(seen.length).toBeGreaterThan(2);
+  }, 30_000);
 });

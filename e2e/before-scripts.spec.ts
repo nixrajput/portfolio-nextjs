@@ -38,7 +38,7 @@ test.describe("with the scripts held back", () => {
     await page.goto("/");
 
     const text = "main section :is(h2, h3, p, li)";
-    expect(await page.locator(text).count()).toBeGreaterThan(20);
+    await expect.poll(() => page.locator(text).count()).toBeGreaterThan(20);
     await expect.poll(() => invisibleText(page, text)).toEqual([]);
   });
 
@@ -78,14 +78,14 @@ test.describe("with JavaScript off", () => {
   });
 });
 
-test("a section below the screen comes in on scroll", async ({ page }) => {
+test("content below the screen comes in on scroll", async ({ page }) => {
   await page.goto("/");
-  // The last reveal on the page is far below the first screen.
-  const last = "#contact :is(h2, p)";
+  // Not a named section: an admin can switch any of them off.
+  const last = page.locator("main [data-reveal]").last();
 
-  await expect.poll(async () => (await invisibleText(page, last)).length).toBeGreaterThan(0);
-  await page.locator("#contact").scrollIntoViewIfNeeded();
-  await expect.poll(() => invisibleText(page, last)).toEqual([]);
+  await expect(last).toHaveCSS("opacity", "0");
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toHaveCSS("opacity", "1");
 });
 
 test("printing shows the content that has not come in yet", async ({ page }) => {
