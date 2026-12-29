@@ -4,12 +4,18 @@ import { useRef } from "react";
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { MapPin } from "lucide-react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useRevealBelowFold } from "@/hooks/useRevealBelowFold";
 import { Section, SectionHeading } from "@/components/ui/Section";
 import { cn } from "@/utils/cn";
 import type { ExperienceRow } from "@/lib/queries";
 
+const slideIn = {
+  hidden: { opacity: 0, x: 20, transition: { duration: 0 } },
+  visible: { opacity: 1, x: 0 },
+};
+
 function TimelineEntry({ exp, index, last }: { exp: ExperienceRow; index: number; last: boolean }) {
-  const reduce = useReducedMotion();
+  const { ref, controls } = useRevealBelowFold<HTMLLIElement>({ margin: "-60px" });
 
   const inner = (
     <div className="flex gap-6">
@@ -45,15 +51,12 @@ function TimelineEntry({ exp, index, last }: { exp: ExperienceRow; index: number
     </div>
   );
 
-  if (reduce) {
-    return <li>{inner}</li>;
-  }
-
   return (
     <motion.li
-      initial={{ opacity: 0, x: 20 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
+      ref={ref}
+      variants={slideIn}
+      initial={false}
+      animate={controls}
       transition={{ duration: 0.45, delay: index * 0.07, ease: "easeOut" }}
     >
       {inner}
@@ -96,7 +99,7 @@ export function Experience({ experiences }: { experiences: ExperienceRow[] }) {
               <span aria-hidden className="bg-border absolute top-2 bottom-8 left-[5.5px] w-px" />
               <motion.span
                 aria-hidden
-                style={reduce ? { transform: "scaleY(1)" } : { scaleY }}
+                style={{ scaleY: reduce ? 1 : scaleY }}
                 className="absolute top-2 bottom-8 left-[5.5px] w-px origin-top bg-(image:--gradient-brand)"
               />
             </>

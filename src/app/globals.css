@@ -370,6 +370,47 @@ body {
   );
 }
 
+/* First-screen entrances are CSS, not framer-motion: they run before (or without) the scripts.
+   `backwards` holds the start frame through the delay and leaves no transform behind. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--enter-y, 22px));
+  }
+}
+@keyframes mask-up {
+  from {
+    transform: translateY(110%);
+  }
+}
+@keyframes rule-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+.enter-rise,
+.enter-bar {
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
+}
+.enter-bar {
+  --enter-y: -14px;
+  --enter-delay: 0.2s;
+}
+.enter-mask {
+  animation: mask-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
+}
+.enter-rule {
+  animation: rule-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter-rise,
+  .enter-bar,
+  .enter-mask,
+  .enter-rule {
+    animation: none;
+  }
+}
+
 /* Hero roles marquee: duplicated track, translate by half for a seamless loop */
 @keyframes marquee-left {
   to {

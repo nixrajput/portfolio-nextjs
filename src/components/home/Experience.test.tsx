@@ -5,6 +5,8 @@ import type { ExperienceRow } from "@/lib/queries";
 
 // Mock framer-motion to avoid jsdom animation issues
 vi.mock("framer-motion", () => ({
+  inView: () => () => {},
+  useAnimationControls: () => ({ set: () => {}, start: () => Promise.resolve(), stop: () => {} }),
   motion: {
     li: ({
       children,

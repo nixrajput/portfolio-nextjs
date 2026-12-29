@@ -3,6 +3,8 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 
 // Mock framer-motion to avoid jsdom animation/scroll issues
 vi.mock("framer-motion", () => ({
+  inView: () => () => {},
+  useAnimationControls: () => ({ set: () => {}, start: () => Promise.resolve(), stop: () => {} }),
   motion: {
     div: ({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
       <div className={className} {...props}>

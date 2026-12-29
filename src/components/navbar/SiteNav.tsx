@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { cn } from "@/utils/cn";
 import { useScrollSpy } from "@/hooks/useScrollSpy";
-import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { Logo } from "@/components/brand/Logo";
 import { AppearanceMenu } from "./AppearanceMenu";
 import { Magnetic } from "@/components/motion/Magnetic";
@@ -48,7 +46,6 @@ export function SiteNav({
   // ids array changes, and MenuOverlay's keydown trap re-binds on onClose.
   const ids = useMemo(() => visibleSections.map((s) => s.id), [visibleSections]);
   const active = useScrollSpy(ids);
-  const reduce = useReducedMotion();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -62,13 +59,7 @@ export function SiteNav({
 
   return (
     <>
-      <motion.nav
-        aria-label="Primary"
-        initial={reduce ? false : { y: -14, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : 0.9 }}
-        className="fixed inset-x-0 top-0 z-50"
-      >
+      <nav aria-label="Primary" className="enter-bar fixed inset-x-0 top-0 z-50">
         {/* Same gutters as the hero/sections so nav edges align with content */}
         <div className="site-container relative flex h-16 w-full items-center justify-between">
           {/* One opacity-faded layer: the border is always 1px and the blur always mounted,
@@ -119,7 +110,7 @@ export function SiteNav({
             </Magnetic>
           </span>
         </div>
-      </motion.nav>
+      </nav>
 
       <MenuOverlay
         open={menuOpen}

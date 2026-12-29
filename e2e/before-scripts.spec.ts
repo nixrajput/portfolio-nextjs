@@ -1,0 +1,55 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** Text blocks that a visitor cannot see because they, or an ancestor, are transparent. */
+function invisibleText(page: Page, selector: string) {
+  return page.locator(selector).evaluateAll((nodes) =>
+    nodes
+      .filter((node) => {
+        for (let el: Element | null = node; el; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          if (style.opacity === "0" || style.visibility === "hidden") return true;
+        }
+        return false;
+      })
+      .map((node) => node.textContent?.trim().slice(0, 40)),
+  );
+}
+
+test.describe("with the scripts held back", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route(/\.js(\?|$)/, (route) => route.abort());
+  });
+
+  test("name, buttons and bar are visible", async ({ page }) => {
+    await page.goto("/");
+
+    // toBeInViewport honours overflow clipping, which is how the name used to be hidden.
+    const lines = page.locator("#hero h1 > span > span");
+    for (const line of await lines.all()) await expect(line).toBeInViewport({ ratio: 0.9 });
+
+    await expect(page.getByRole("link", { name: /view work/i })).toBeInViewport();
+    await expect(page.getByRole("button", { name: /open menu/i })).toBeInViewport();
+    await expect
+      .poll(() => invisibleText(page, "nav a, nav button, #hero h1, #hero p, #hero a"))
+      .toEqual([]);
+  });
+
+  test("the text of each section is visible", async ({ page }) => {
+    await page.goto("/");
+
+    const text = "main section :is(h2, h3, p, li)";
+    expect(await page.locator(text).count()).toBeGreaterThan(20);
+    await expect.poll(() => invisibleText(page, text)).toEqual([]);
+  });
+
+});
+
+test("a section below the screen comes in on scroll", async ({ page }) => {
+  await page.goto("/");
+  // The last reveal on the page is far below the first screen.
+  const last = "#contact :is(h2, p)";
+
+  await expect.poll(async () => (await invisibleText(page, last)).length).toBeGreaterThan(0);
+  await page.locator("#contact").scrollIntoViewIfNeeded();
+  await expect.poll(() => invisibleText(page, last)).toEqual([]);
+});

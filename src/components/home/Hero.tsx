@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type CSSProperties } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Heart, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -12,16 +12,8 @@ export type HeroProfile = {
   roles: string[];
 };
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-/** Entrance helper: fade-up at a choreographed delay. */
-function fadeUp(reduce: boolean, delay: number) {
-  return {
-    initial: reduce ? false : ({ opacity: 0, y: 22 } as const),
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.8, ease: EASE, delay },
-  };
-}
+/** Entrance delay for the CSS `enter-*` classes. */
+const enterAfter = (seconds: number) => ({ "--enter-delay": `${seconds}s` }) as CSSProperties;
 
 /**
  * Viewport-scale two-line name rising out of overflow masks, over the page-wide
@@ -60,7 +52,7 @@ export function Hero({
         {/* Status chip — a glowing brand dot + the tagline (an AI-era signal,
             not personal data). No label; the pulsing dot reads as "live". */}
         {heroTagline && (
-          <motion.p {...fadeUp(reduce, 0.35)} className="mb-[2.6vh]">
+          <p className="enter-rise mb-[2.6vh]" style={enterAfter(0.1)}>
             <span className="border-border bg-surface text-muted inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[9px] tracking-[0.18em] uppercase backdrop-blur-sm sm:text-[10px]">
               <span
                 aria-hidden
@@ -68,49 +60,37 @@ export function Hero({
               />
               {heroTagline}
             </span>
-          </motion.p>
+          </p>
         )}
 
         {/* Name: two masked lines, solid + stroke */}
         <h1 className="leading-[0.92] font-extrabold tracking-tight uppercase select-none">
           <span className="block overflow-hidden">
-            <motion.span
-              initial={reduce ? false : { y: "110%" }}
-              animate={{ y: 0 }}
-              transition={{ duration: 0.9, ease: EASE, delay: 0.5 }}
-              className="block text-[clamp(44px,16.5vw,90px)] sm:text-[clamp(50px,13.5vw,190px)]"
-            >
+            <span className="enter-mask block text-[clamp(44px,16.5vw,90px)] sm:text-[clamp(50px,13.5vw,190px)]">
               {first}
-            </motion.span>
+            </span>
           </span>
           {last && (
             <span className="block overflow-hidden">
-              <motion.span
-                initial={reduce ? false : { y: "110%" }}
-                animate={{ y: 0 }}
-                transition={{ duration: 0.9, ease: EASE, delay: 0.62 }}
-                className="text-stroke-name block text-[clamp(44px,16.5vw,90px)] sm:text-[clamp(50px,13.5vw,190px)]"
+              <span
+                className="enter-mask text-stroke-name block text-[clamp(44px,16.5vw,90px)] sm:text-[clamp(50px,13.5vw,190px)]"
+                style={enterAfter(0.08)}
               >
                 {last}
-              </motion.span>
+              </span>
             </span>
           )}
         </h1>
 
         {/* Hairline rule drawing in from the left */}
-        <motion.div
-          initial={reduce ? false : { scaleX: 0 }}
-          animate={{ scaleX: 1 }}
-          transition={{ duration: 1, ease: EASE, delay: 1.05 }}
-          className="bg-border mt-[4.2vh] h-px origin-left"
-        />
+        <div className="enter-rule bg-border mt-[4.2vh] h-px origin-left" style={enterAfter(0.3)} />
 
         {/* Roles marquee (decorative; roles appear in page copy elsewhere) */}
-        <motion.div
-          {...fadeUp(reduce, 1.25)}
+        <div
+          style={enterAfter(0.35)}
           aria-hidden="true"
           data-testid="hero-marquee"
-          className="text-muted mt-[2.6vh] overflow-hidden mask-[linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)] font-mono text-[13px] whitespace-nowrap sm:text-[15px]"
+          className="enter-rise text-muted mt-[2.6vh] overflow-hidden mask-[linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)] font-mono text-[13px] whitespace-nowrap sm:text-[15px]"
         >
           <span className={reduce ? "inline-block" : "hero-marquee-track inline-block"}>
             {marqueeItems.map((role, i) => (
@@ -119,10 +99,10 @@ export function Hero({
               </span>
             ))}
           </span>
-        </motion.div>
+        </div>
 
         {/* CTAs */}
-        <motion.div {...fadeUp(reduce, 1.4)} className="mt-[4.4vh] flex flex-wrap gap-4">
+        <div className="enter-rise mt-[4.4vh] flex flex-wrap gap-4" style={enterAfter(0.45)}>
           <Magnetic>
             <Button variant="primary" size="lg" href="#projects">
               View work <ArrowRight className="size-4" aria-hidden />
@@ -142,7 +122,7 @@ export function Hero({
               </Button>
             </Magnetic>
           )}
-        </motion.div>
+        </div>
       </motion.div>
     </section>
   );
