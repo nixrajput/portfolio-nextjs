@@ -70,6 +70,16 @@ describe("SubmitTestimonialForm", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/too many/i));
   });
 
+  it("shows an error and leaves the sending state when the request cannot be sent", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new TypeError("offline"));
+    const onStateChange = vi.fn();
+    const { container } = render(<SubmitTestimonialForm onStateChange={onStateChange} />);
+    fillRequired();
+    fireEvent.submit(container.querySelector("form")!);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/went wrong/i));
+    expect(onStateChange).toHaveBeenLastCalledWith("error");
+  });
+
   it("renders a custom file upload area with visible label", () => {
     render(<SubmitTestimonialForm />);
     // The file input should exist but be visually hidden (sr-only)

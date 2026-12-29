@@ -1,10 +1,10 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { useTheme } from "next-themes";
 import { Sun, Moon, Monitor, Check } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { useMounted } from "@/hooks/useMounted";
 import { usePalette } from "@/hooks/usePalette";
 import { PALETTES } from "@/lib/palettes";
 
@@ -15,13 +15,6 @@ const MODES = [
 ] as const;
 
 type Mode = (typeof MODES)[number]["id"];
-
-// useSyncExternalStore with a no-op subscribe gives false on the server and true on the
-// client, so the trigger icon can stay neutral until the resolved theme is known.
-const subscribe = () => () => {};
-const getClientSnapshot = () => true;
-const getServerSnapshot = () => false;
-const useMounted = () => useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 
 /**
  * Light/dark/system plus the brand palette in one popover. Replaces a cycling button, which hid

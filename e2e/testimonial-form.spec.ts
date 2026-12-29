@@ -23,3 +23,25 @@ test("form has required fields for name, relationship, and content", async ({ pa
   await expect(page.getByLabel(/how do you know me/i)).toBeVisible();
   await expect(page.getByLabel(/your testimonial/i)).toBeVisible();
 });
+
+test("the page submits and thanks the sender", async ({ page }) => {
+  // Stubbed: no testimonial is stored and no mail leaves the machine.
+  let posts = 0;
+  await page.route("**/api/testimonials", (route) => {
+    posts += 1;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/testimonials/new");
+
+  const submit = page.getByRole("button", { name: /submit testimonial/i });
+  await expect(submit).toBeEnabled();
+  await page.getByLabel(/your name/i).fill("Jane Smith");
+  await page.getByLabel(/your email/i).fill("jane@example.test");
+  await page.getByLabel(/how do you know me/i).fill("Colleague");
+  await page.getByLabel(/your testimonial/i).fill("A".repeat(25));
+  await submit.click();
+
+  await expect(page.getByRole("status")).toContainText(/thank you/i);
+  await expect(submit).toHaveCount(0);
+  expect(posts).toBe(1);
+});

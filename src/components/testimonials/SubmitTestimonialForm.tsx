@@ -155,17 +155,17 @@ export function SubmitTestimonialForm({
     const res = await fetch("/api/testimonials", {
       method: "POST",
       body: formData,
-    });
-    if (res.ok) {
+    }).catch(() => null);
+    if (res?.ok) {
       updateState("success");
       onSuccess?.();
       return;
     }
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    fail(body.error ?? "Something went wrong. Please try again.");
+    const body = (await res?.json().catch(() => null)) as { error?: string } | null | undefined;
+    fail(body?.error ?? "Something went wrong. Please try again.");
   }
 
-  // The success view is owned by the modal (a curated confirmation panel that
+  // The success view is owned by the caller (a curated confirmation panel that
   // replaces the whole form + footer), so we render nothing here on success —
   // we only signal it upward via onSuccess/onStateChange.
   if (state === "success") return null;

@@ -42,6 +42,12 @@ test.describe("with the scripts held back", () => {
     await expect.poll(() => invisibleText(page, text)).toEqual([]);
   });
 
+  test("the testimonial page has a submit button that cannot submit yet", async ({ page }) => {
+    await page.goto("/testimonials/new");
+
+    // Disabled until React runs: a native submit would put the email address in the URL.
+    await expect(page.getByRole("button", { name: /submit testimonial/i })).toBeDisabled();
+  });
 });
 
 test("a section below the screen comes in on scroll", async ({ page }) => {

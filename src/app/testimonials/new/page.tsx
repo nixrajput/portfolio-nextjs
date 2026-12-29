@@ -1,4 +1,4 @@
-import { SubmitTestimonialForm } from "@/components/testimonials/SubmitTestimonialForm";
+import { SubmitTestimonialPanel } from "@/components/testimonials/SubmitTestimonialPanel";
 
 export const metadata = {
   title: "Share your experience",
@@ -13,7 +13,7 @@ export default function NewTestimonialPage() {
         Friends, classmates, teachers, and colleagues - share how you know me. Submissions are
         reviewed before they appear.
       </p>
-      <SubmitTestimonialForm />
+      <SubmitTestimonialPanel />
     </section>
   );
 }
