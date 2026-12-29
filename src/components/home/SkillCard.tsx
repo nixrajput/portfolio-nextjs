@@ -6,7 +6,7 @@ import { cn } from "@/utils/cn";
 
 // Icons that are white/monochrome glyphs — invisible on the light-theme
 // surface. Invert them in light mode so they read as dark.
-const INVERT_IN_LIGHT = /nextjs|next-js|next\.|vercel|express|flask|github|apple/i;
+const INVERT_IN_LIGHT = /nextjs|next-js|next\.|vercel|flask|github|apple/i;
 
 export function SkillCard({ name, iconPath }: { name: string; iconPath: string }) {
   const invertLight = INVERT_IN_LIGHT.test(iconPath) || INVERT_IN_LIGHT.test(name);
