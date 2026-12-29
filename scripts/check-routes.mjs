@@ -114,6 +114,7 @@ await group("robots, sitemap, manifest and llms routes serve valid content", asy
 await group("icons and opengraph image serve real bytes of the right type", async () => {
   for (const [path, type, minBytes] of [
     ["/opengraph-image", "image/png", 10_000],
+    ["/favicon.ico", "image/x-icon", 1_000],
     ["/icon.svg", "image/svg+xml", 200],
     ["/apple-icon.png", "image/png", 1_000],
   ]) {
