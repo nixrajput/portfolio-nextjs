@@ -41,7 +41,8 @@ test("the page submits and thanks the sender", async ({ page }) => {
   await page.getByLabel(/your testimonial/i).fill("A".repeat(25));
   await submit.click();
 
-  await expect(page.getByRole("status")).toContainText(/thank you/i);
+  // Filtered: the dev server's "Compiling..." badge is a status too.
+  await expect(page.getByRole("status").filter({ hasText: /thank you/i })).toBeVisible();
   await expect(page.getByRole("heading", { name: /thank you/i })).toBeFocused();
   await expect(submit).toHaveCount(0);
   expect(posts).toBe(1);
