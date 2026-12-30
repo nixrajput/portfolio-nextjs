@@ -271,10 +271,7 @@ test.each([
     "shadow steps",
     `<filter id="f">${"<feDropShadow/>".repeat(30)}</filter><rect filter="url(#f)"/>`,
   ],
-  [
-    "steps that thicken",
-    `<filter id="f">${"<feMorphology/>".repeat(2)}</filter><rect filter="url(#f)"/>`,
-  ],
+  ["steps that thicken", `<filter id="f"><feMorphology/></filter><rect filter="url(#f)"/>`],
   [
     "steps that read the one before twice",
     `<filter id="f">${"<feMerge><feMergeNode/><feMergeNode/></feMerge>".repeat(8)}</filter><rect filter="url(#f)"/>`,

@@ -17,7 +17,7 @@ const COSTS: Record<string, number> = {
   filter: 10, feblend: 20, fecolormatrix: 20, fecomposite: 20, feflood: 20, femerge: 20,
   feoffset: 20, fetile: 20,
   fecomponenttransfer: 70, fediffuselighting: 70, fedisplacementmap: 70, fedropshadow: 70, fegaussianblur: 60, fespecularlighting: 70,
-  feturbulence: 500, femorphology: 500,
+  feturbulence: 500, femorphology: 2000, // Firefox needs more than 4 seconds for one with a large radius.
 };
 const MAX_ATTRIBUTES = 100;
 const MAX_DEPTH = 64;
