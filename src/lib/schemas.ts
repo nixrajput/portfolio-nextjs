@@ -96,7 +96,10 @@ export const serviceInsertSchema = z.object({
 
 export const socialLinkInsertSchema = z.object({
   platform: z.string().min(1),
-  url: z.httpUrl(),
+  url: z.union([
+    z.httpUrl("Enter a link like https://github.com/you or mailto:you@example.com."),
+    z.templateLiteral(["mailto:", z.email()]),
+  ]),
   username: z.string().nullable().optional(),
   order: z.number().int().nonnegative().default(0),
 });
@@ -110,7 +113,7 @@ export const fundingLinkInsertSchema = z.object({
 });
 
 export const taglineInsertSchema = z.object({
-  text: z.string().min(1).max(40, "Use up to 40 characters."),
+  text: z.string().trim().min(1).max(40, "Use up to 40 characters."),
   active: z.boolean().default(true),
   order: z.number().int().nonnegative().default(0),
 });
@@ -131,7 +134,10 @@ export const reorderSchema = z.object({
     .refine((items) => allDiffer(items.map((i) => i.id)), ONE_PLACE),
 });
 
-export const reorderTaglinesSchema = z.array(z.uuid()).min(1).refine(allDiffer, ONE_PLACE);
+export const reorderTaglinesSchema = z
+  .array(z.uuid().toLowerCase())
+  .min(1)
+  .refine(allDiffer, ONE_PLACE);
 
 // ---------- GitHub REST API response ----------
 // https://docs.github.com/en/rest/repos/repos#get-a-repository
