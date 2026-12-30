@@ -226,14 +226,15 @@ describe("getCachedRepoData", () => {
     expect(mockInsert).not.toHaveBeenCalled();
   });
 
-  it("falls back to zero stats when GitHub fails and no cache exists", async () => {
+  it("has no counts when GitHub fails and no cache exists", async () => {
     mockDbSelect([]);
     mockGetRepo.mockRejectedValue(new Error("network error"));
 
     const result = await getCachedRepoData(["nixrajput/ghost-repo"]);
 
     const stats = result.get("nixrajput/ghost-repo");
-    expect(stats?.stars).toBe(0);
+    expect(stats?.stars).toBeNull();
+    expect(stats?.forks).toBeNull();
     expect(stats?.language).toBeNull();
   });
 
