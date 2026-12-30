@@ -43,12 +43,29 @@ const securityHeaders = [
   },
 ];
 
+// /art/:repo answers with SVG of the owner, which can be opened as a page of its own. The sandbox
+// and default-src 'none' keep such a page from running a script or loading anything.
+const artHeaders = [
+  {
+    key: "Content-Security-Policy",
+    value: "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // For one header, the later rule wins.
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/art/:repo", headers: artHeaders },
+    ];
   },
+  // The server reads the drawings at run time (src/lib/art/read.ts). Next matches these keys
+  // anywhere in a route, so a key "/" would name every route too.
+  outputFileTracingIncludes: { "/**": ["./public/art/**/*.svg"] },
   // sharp is a native addon used server-side (testimonial/avatar image
   // optimization in src/lib/blob.ts). Mark it external so Next loads it via a
   // plain require from node_modules at runtime instead of letting Turbopack
