@@ -24,6 +24,11 @@
   .fx-level {
     display: block;
   }
+  /* The hidden copy is for assistive technology. A selection takes the visible letters once. */
+  .fx-letters .vh {
+    -webkit-user-select: none;
+    user-select: none;
+  }
   .wd {
     white-space: nowrap;
   }
@@ -85,17 +90,21 @@
     }
   }
 
+  /* !important: the hidden states are more specific than these. */
   @media print {
-    .num.run > span,
     .live .fx-letters i,
     .live .fx-flow .w {
+      opacity: 1 !important;
+      animation: none !important;
+    }
+    .num.run > span {
       opacity: 1;
     }
     .num.run::after {
       display: none;
     }
     .live .fx-wipe {
-      clip-path: none;
+      clip-path: none !important;
     }
     .live .fx-level.wait {
       color: var(--fg);

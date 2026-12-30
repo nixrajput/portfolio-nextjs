@@ -1,43 +1,58 @@
-type Follower = (y: number) => void;
+/** Reads the layout, and returns the write that follows from it. */
+type Follower = (screen: number, atEnd: boolean, resized: boolean) => (() => void) | void;
 
 const followers = new Set<Follower>();
+let sizes: ResizeObserver | undefined;
 
-// One listener, so that the scroll position is read once and before any write of the frame.
-function scrolled() {
-  const y = window.scrollY;
-  followers.forEach((follower) => follower(y));
+// All followers read before any of them writes, so that no read waits for a new layout.
+function update(resized: boolean) {
+  const screen = window.innerHeight;
+  const atEnd = window.scrollY + screen >= document.documentElement.scrollHeight - 2;
+  Array.from(followers, (follower) => follower(screen, atEnd, resized)).forEach((write) =>
+    write?.(),
+  );
 }
+const scrolled = () => update(false);
+const resized = () => update(true);
 
 /**
  * Calls paint with the place of el on the screen, on each scroll and each change of the page size.
- * measure runs on a size change only, for other sizes that paint needs. When paint returns false,
- * following ends.
+ * atEnd says that the page cannot scroll further. measure runs on a size change only, before any
+ * write, for other sizes that paint needs. When paint returns false, following ends.
  */
 export function followScroll(
   el: HTMLElement,
-  paint: (top: number, height: number, screen: number) => boolean | void,
+  paint: (top: number, height: number, screen: number, atEnd: boolean) => boolean | void,
   measure?: () => void,
 ): () => void {
-  let top = 0;
-  let height = 0;
-  const follow = (y: number) => {
-    if (height && paint(top - y, height, window.innerHeight) === false) end();
+  let measured = false;
+  const follower: Follower = (screen, atEnd, sized) => {
+    if (sized) {
+      measured = true;
+      measure?.();
+    }
+    if (!measured) return;
+    // Read each time: in a sticky column the place in the page does not stay the same.
+    const { top, height } = el.getBoundingClientRect();
+    if (height)
+      return () => {
+        if (paint(top, height, screen, atEnd) === false) end();
+      };
   };
-  const sizes = new ResizeObserver(() => {
-    const y = window.scrollY;
-    const box = el.getBoundingClientRect();
-    top = box.top + y;
-    height = box.height;
-    measure?.();
-    follow(y);
-  });
   const end = () => {
-    sizes.disconnect();
-    followers.delete(follow);
-    if (!followers.size) removeEventListener("scroll", scrolled);
+    followers.delete(follower);
+    if (followers.size) return;
+    removeEventListener("scroll", scrolled);
+    sizes?.disconnect();
+    sizes = undefined;
   };
-  if (!followers.size) addEventListener("scroll", scrolled, { passive: true });
-  followers.add(follow);
-  sizes.observe(document.body);
+  if (!followers.size) {
+    addEventListener("scroll", scrolled, { passive: true });
+    sizes = new ResizeObserver(resized);
+  }
+  followers.add(follower);
+  // Observed anew, so that this follower gets its first call too.
+  sizes!.disconnect();
+  sizes!.observe(document.body);
   return end;
 }

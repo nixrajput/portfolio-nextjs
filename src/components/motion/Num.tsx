@@ -41,11 +41,11 @@ export function Num({ value }: { value: number | string }) {
           if (first) {
             first = false;
             // On the screen at the start, or passed: it keeps its number.
-            if (entry.boundingClientRect.top < window.innerHeight) return leave();
-            show(0);
-            el.classList.add("run");
+            if (entry.boundingClientRect.top < window.innerHeight) leave();
           } else if (entry.isIntersecting) {
             leave();
+            show(0);
+            el.classList.add("run");
             run(count);
           }
         },

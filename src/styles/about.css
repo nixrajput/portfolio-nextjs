@@ -225,7 +225,12 @@
   }
   @media print {
     .live .bio .w {
-      opacity: 1;
+      opacity: 1 !important;
+    }
+    /* Paper has no backgrounds, so ink that is clipped to the text would not print. */
+    .stats .num > span {
+      color: var(--fg) !important;
+      background: none !important;
     }
   }
 }

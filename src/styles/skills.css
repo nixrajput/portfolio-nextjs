@@ -150,6 +150,15 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
+  @media (max-width: 359px) {
+    .dew {
+      width: 58px;
+      height: 58px;
+    }
+    .tray {
+      padding-inline: 10px;
+    }
+  }
   @media (min-width: 700px) {
     .bento {
       grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,13 +1,25 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setMotion } from "@/lib/look";
 import { installMatchMedia } from "@/test/matchMedia";
 import { TextEffect } from "./TextEffect";
 
 let tell: (top: number, isIntersecting?: boolean) => void;
+let resize: () => void = () => {};
 
 beforeEach(() => {
   installMatchMedia();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private call: () => void) {}
+      observe() {
+        resize = this.call;
+      }
+      disconnect() {}
+    },
+  );
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -28,15 +40,30 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   document.documentElement.classList.remove("live");
+  localStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-const heading = (kind: "letters" | "wipe" | "flow") =>
+/** Puts the heading at this place, as the observer of its kind would tell it. */
+const place = (kind: Kind, top: number) => {
+  if (kind !== "level") return act(() => tell(top, top < window.innerHeight));
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+    top,
+    height: 60,
+  } as DOMRect);
+  act(() => resize());
+};
+
+const heading = (kind: Kind) =>
   render(
     <h2>
       <TextEffect kind={kind}>A bit about me</TextEffect>
     </h2>,
   ).container.querySelector("h2")!;
+
+type Kind = "letters" | "level" | "wipe" | "flow";
+const KINDS: Kind[] = ["letters", "level", "wipe", "flow"];
 
 const fx = (h2: HTMLElement) => h2.firstElementChild as HTMLElement;
 
@@ -50,11 +77,25 @@ describe("TextEffect", () => {
     },
   );
 
-  it("leaves a heading that is on the screen at the start alone", () => {
-    const h2 = heading("letters");
-    act(() => tell(100, true));
+  it.each(KINDS)("leaves %s on the screen at the start alone", (kind) => {
+    const h2 = heading(kind);
+    place(kind, 100);
     expect(h2.textContent).toBe("A bit about me");
-    expect(fx(h2)).not.toHaveClass("wait");
+    expect(fx(h2).className).toBe(`fx-${kind}`);
+  });
+
+  it.each(KINDS)("gives %s back when motion is switched off", (kind) => {
+    const h2 = heading(kind);
+    place(kind, window.innerHeight + 100);
+    expect(fx(h2)).toHaveClass("wait");
+
+    act(() => setMotion(false));
+    expect(fx(h2).className).toBe(`fx-${kind}`);
+    expect(fx(h2).childNodes).toHaveLength(1);
+    expect(fx(h2).textContent).toBe("A bit about me");
+    // A call that was already on its way changes nothing.
+    place(kind, 100);
+    expect(fx(h2).className).toBe(`fx-${kind}`);
   });
 
   it("reads a heading in letters once", () => {
@@ -81,7 +122,15 @@ describe("TextEffect", () => {
     expect(h2.textContent).toBe("A bit about me");
   });
 
-  it("hides a wipe only when it starts below the screen", () => {
+  it("fills a level heading as it comes up", () => {
+    const h2 = heading("level");
+    place("level", window.innerHeight + 100);
+    expect(fx(h2).style.getPropertyValue("--p")).toBe("0.000");
+    place("level", 100);
+    expect(fx(h2).style.getPropertyValue("--p")).toBe("1.000");
+  });
+
+  it("hides a wipe when it starts below the screen", () => {
     const h2 = heading("wipe");
     act(() => tell(window.innerHeight + 100));
     expect(fx(h2)).toHaveClass("fx-wipe", "wait");

@@ -1,6 +1,6 @@
 import { Num } from "@/components/motion/Num";
 import { TextEffect } from "@/components/motion/TextEffect";
-import { words } from "@/components/motion/words";
+import { splitWords, words } from "@/components/motion/words";
 import { AboutMotion } from "./AboutMotion";
 import { AvatarPortrait } from "./AvatarPortrait";
 import "@/styles/about.css";
@@ -29,7 +29,7 @@ export function About({ profile }: { profile: AboutProfile }) {
     .filter(Boolean);
   // The words of the whole bio are numbered through, for the ink that follows the scroll.
   const firstWord = paragraphs.map((_, i) =>
-    paragraphs.slice(0, i).reduce((sum, para) => sum + para.split(/\s+/).length, 0),
+    paragraphs.slice(0, i).reduce((sum, para) => sum + splitWords(para).length, 0),
   );
 
   return (

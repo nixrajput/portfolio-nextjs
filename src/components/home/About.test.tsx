@@ -100,3 +100,20 @@ describe("About", () => {
     expect(container.querySelector("#about .bio")).not.toBeNull();
   });
 });
+
+describe("About words", () => {
+  it("does not split at a non-breaking space, and numbers the words through", () => {
+    const { container } = render(
+      <About profile={{ ...profile, bio: "Over 10\u00a0000 users.\n\nAnd more." }} />,
+    );
+    const words = [...container.querySelectorAll<HTMLElement>(".bio .w")];
+    expect(words.map((w) => w.textContent)).toEqual([
+      "Over",
+      "10\u00a0000",
+      "users.",
+      "And",
+      "more.",
+    ]);
+    expect(words.map((w) => w.style.getPropertyValue("--i"))).toEqual(["0", "1", "2", "3", "4"]);
+  });
+});

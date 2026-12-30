@@ -29,9 +29,10 @@ export function ExperienceMotion({ children }: { children: ReactNode }) {
     fill.style.transform = "translateY(-100%)";
     const end = followScroll(
       rail,
-      (top, height, screen) => {
+      (top, height, screen, atEnd) => {
         length = height - 6;
-        level.goal = Math.min(1, Math.max(0, (screen * 0.62 - top - 6) / length));
+        // At the end of the page the last job cannot come higher, so the tube is full.
+        level.goal = atEnd ? 1 : Math.min(1, Math.max(0, (screen * 0.62 - top - 6) / length));
         if (level.goal !== level.at) run(task);
       },
       () => (tops = jobs.map((job) => job.offsetTop + 4)),

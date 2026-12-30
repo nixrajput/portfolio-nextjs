@@ -36,14 +36,15 @@ function skin(size: number, wave: number, phase: number) {
 function inkBio(bio: HTMLElement): () => void {
   const count = bio.querySelectorAll(".w").length;
   let first = true;
-  const end = followScroll(bio, (top, height, screen) => {
+  const end = followScroll(bio, (top, height, screen, atEnd) => {
     if (first) {
       first = false;
       // Text that is on the screen at the start stays as it is.
       if (top < screen) return false;
       bio.classList.add("scrub");
     }
-    const read = clamp((screen * 0.86 - top) / (height + screen * 0.2));
+    // At the end of the page the last words cannot come higher, so they count as read.
+    const read = atEnd ? 1 : clamp((screen * 0.86 - top) / (height + screen * 0.2));
     bio.style.setProperty("--p", (read * (count + 1)).toFixed(2));
   });
   return () => {
@@ -65,6 +66,7 @@ function liveFace(face: HTMLElement): () => void {
   // The light goes to the mouse, and wanders when the mouse rests.
   const P = { x: 0, y: 0, tx: 0, ty: 0, on: -1e9 };
   let size = 0;
+  let width = 0;
   let left = 0;
   let top = 0;
   let last = 0;
@@ -87,8 +89,9 @@ function liveFace(face: HTMLElement): () => void {
 
   const task = (dt: number) => {
     if (!seen || !size) return false;
-    if (root.classList.contains("locked")) return true;
-    const W = root.clientWidth;
+    // Behind the full-size picture or a locked page it rests.
+    if (face.dataset.covered || root.classList.contains("locked")) return true;
+    const W = width;
     const H = window.innerHeight;
     clock += dt;
     const idle = performance.now() - P.on > 3500;
@@ -128,6 +131,7 @@ function liveFace(face: HTMLElement): () => void {
       top = now;
     },
     () => {
+      width = root.clientWidth;
       left = face.getBoundingClientRect().left;
       size = face.offsetWidth;
       if (seen) run(task);

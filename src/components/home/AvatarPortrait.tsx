@@ -14,7 +14,12 @@ export function AvatarPortrait({ src, name }: { src: string; name: string }) {
       <div className="face rise">
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={(e) => {
+            // Safari does not focus a clicked button, and the focus must come back here.
+            e.currentTarget.focus();
+            setOpen(true);
+          }}
+          data-covered={open || undefined}
           aria-haspopup="dialog"
           aria-label={`View portrait of ${name} full size`}
         >

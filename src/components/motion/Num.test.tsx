@@ -73,14 +73,22 @@ describe("Num", () => {
     expect(html).not.toContain("data-now");
   });
 
-  it("keeps the true number in the text before and while it counts", () => {
+  // Its lower part of the screen is outside the margin: a visitor can rest there and read it.
+  it("shows the true number until the count starts", () => {
     const el = mount("548+");
     act(() => tell(below()));
+    expect(el).not.toHaveClass("run");
+    expect(el.dataset.now).toBeUndefined();
+  });
+
+  it("keeps the true number in the text while it counts", () => {
+    const el = mount("548+");
+    act(() => tell(below()));
+    act(() => tell(onScreen()));
     expect(el).toHaveClass("run");
     expect(el.textContent).toBe("548+");
     expect(el.dataset.now).toBe("0+");
 
-    act(() => tell(onScreen()));
     pass(4);
     const half = parseInt(el.dataset.now!, 10);
     expect(half).toBeGreaterThan(0);
@@ -135,6 +143,7 @@ describe("Num", () => {
   it("shows the number as soon as motion is switched off", () => {
     const el = mount(36);
     act(() => tell(below()));
+    act(() => tell(onScreen()));
     act(() => setMotion(false));
     expect(el).not.toHaveClass("run");
     localStorage.clear();
