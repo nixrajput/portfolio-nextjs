@@ -165,6 +165,10 @@ test("the arrows stay inside the card at 320 px", async ({ page }) => {
   await voices(page).scrollIntoViewIfNeeded();
   await expect(voices(page)).not.toHaveClass(/wait/);
   const card = (await voices(page).boundingBox())!;
+  for (const chip of await page.locator("#testimonials .who > .opt").all()) {
+    const { x, width } = (await chip.boundingBox())!;
+    expect(x + width).toBeLessThanOrEqual(card.x + card.width);
+  }
   for (const name of ["Testimonial before", "Next testimonial"]) {
     const arrow = (await page.getByRole("button", { name }).boundingBox())!;
     expect(arrow.x).toBeGreaterThanOrEqual(card.x);
