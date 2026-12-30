@@ -8,6 +8,7 @@ import {
   getSocialLinks,
   getFundingLinks,
   getRandomTagline,
+  getTestimonials,
 } from "@/lib/queries";
 import { Hero } from "@/components/home/Hero";
 import { Drop } from "@/components/home/Drop";
@@ -39,10 +40,8 @@ const Services = nextDynamic(() =>
 const Support = nextDynamic(() =>
   import("@/components/home/Support").then((m) => ({ default: m.Support })),
 );
-const TestimonialsSection = nextDynamic(() =>
-  import("@/components/sections/TestimonialsSection").then((m) => ({
-    default: m.TestimonialsSection,
-  })),
+const Testimonials = nextDynamic(() =>
+  import("@/components/sections/Testimonials").then((m) => ({ default: m.Testimonials })),
 );
 const Contact = nextDynamic(() =>
   import("@/components/home/Contact").then((m) => ({ default: m.Contact })),
@@ -60,15 +59,17 @@ export default async function Home() {
   // Fetch only the data for VISIBLE sections - a hidden section runs no query
   // (and its component chunk never loads via the gated dynamic import below).
   // Socials + funding are shared (nav/footer + hero sponsor), so always load.
-  const [projects, experiences, skills, services, socials, funding, tagline] = await Promise.all([
-    show("projects") ? getProjectsMerged() : Promise.resolve([]),
-    show("experience") ? getExperiences() : Promise.resolve([]),
-    show("skills") ? getSkills() : Promise.resolve([]),
-    show("services") ? getServices() : Promise.resolve([]),
-    getSocialLinks(),
-    getFundingLinks(),
-    getRandomTagline(),
-  ]);
+  const [projects, experiences, skills, services, testimonials, socials, funding, tagline] =
+    await Promise.all([
+      show("projects") ? getProjectsMerged() : Promise.resolve([]),
+      show("experience") ? getExperiences() : Promise.resolve([]),
+      show("skills") ? getSkills() : Promise.resolve([]),
+      show("services") ? getServices() : Promise.resolve([]),
+      show("testimonials") ? getTestimonials() : Promise.resolve([]),
+      getSocialLinks(),
+      getFundingLinks(),
+      getRandomTagline(),
+    ]);
 
   const sponsorUrl = funding.find((f) => f.primary)?.url;
   // Derive contact email from social links (platform = "email") or fall back
@@ -114,7 +115,7 @@ export default async function Home() {
 
       {show("services") && <Services services={services} />}
 
-      {show("testimonials") && <TestimonialsSection />}
+      {show("testimonials") && <Testimonials items={testimonials} />}
 
       {show("support") && <Support funding={funding} />}
 

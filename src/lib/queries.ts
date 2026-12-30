@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import {
@@ -10,12 +10,14 @@ import {
   fundingLinks,
   taglines,
   faqs,
+  testimonials,
 } from "@/db/schema";
 import type { Experience, Skill, Service, Faq } from "@/db/schema";
 import { getProjects } from "@/lib/projects";
 import type { MergedProject } from "@/lib/projects";
 import { getCachedUserStats } from "@/lib/github-cache";
 import { professionalYears } from "@/lib/experience";
+import type { VoiceView } from "@/components/testimonials/Voice";
 
 // Bundled asset shown when the profile has no avatar set yet (e.g. before the
 // admin uploads one). Served from `public/`, so a relative src is correct here.
@@ -109,6 +111,38 @@ export type FaqRow = Faq;
 
 export async function getFaqs(): Promise<FaqRow[]> {
   return db.select().from(faqs).orderBy(asc(faqs.order));
+}
+
+export type TestimonialRow = VoiceView & { id: string };
+
+/** The approved testimonials, the featured ones first. The email address stays on the server. */
+export async function getTestimonials(): Promise<TestimonialRow[]> {
+  const rows = await db
+    .select({
+      id: testimonials.id,
+      name: testimonials.name,
+      relationship: testimonials.relationship,
+      content: testimonials.content,
+      imageUrl: testimonials.imageUrl,
+      linkedin: testimonials.linkedinUrl,
+      github: testimonials.githubUrl,
+      x: testimonials.xUrl,
+      instagram: testimonials.instagramUrl,
+      website: testimonials.websiteUrl,
+    })
+    .from(testimonials)
+    .where(eq(testimonials.status, "approved"))
+    .orderBy(desc(testimonials.featured), asc(testimonials.order));
+  return rows.map(({ id, name, relationship, content, imageUrl, ...urls }) => ({
+    id,
+    name,
+    relationship,
+    content,
+    imageUrl,
+    links: (["linkedin", "github", "x", "instagram", "website"] as const).flatMap((kind) =>
+      urls[kind] ? [{ kind, url: urls[kind] }] : [],
+    ),
+  }));
 }
 
 export async function getSocialLinks(): Promise<SocialRow[]> {

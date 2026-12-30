@@ -514,28 +514,3 @@ html.cursor-hidden * {
   height: 1px;
   background: linear-gradient(90deg, var(--color-brand-mid), transparent);
 }
-
-/* Vertical marquee for the testimonials grid. The track renders its items
-   twice; translating up by 50% creates a seamless loop. Paused on hover and
-   disabled entirely under reduced-motion. */
-@keyframes marquee-up {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    /* -100% = one set's height (the duplicate is out of flow, so the track's
-       own height equals a single set + its trailing gap). */
-    transform: translateY(-100%);
-  }
-}
-.marquee-track {
-  animation: marquee-up linear infinite;
-}
-.marquee-group:hover .marquee-track {
-  animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce) {
-  .marquee-track {
-    animation: none;
-  }
-}
