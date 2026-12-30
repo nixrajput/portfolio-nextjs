@@ -96,10 +96,14 @@ export function Bar({
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const hash = link.getAttribute("href")!;
       const target = document.getElementById(hash.slice(1));
-      if (!target) return;
+      if (!target) {
+        // A section without content renders nothing. Its link still closes the menu.
+        if (isOpen.current) setOpen(false);
+        return;
+      }
       // In the capture phase, so that next/link sees it and leaves the click alone.
       e.preventDefault();
-      history.pushState(null, "", hash);
+      if (location.hash !== hash) history.pushState(null, "", hash);
       const land = () => {
         target.tabIndex = -1;
         target.focus({ preventScroll: true });

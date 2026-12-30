@@ -74,7 +74,29 @@ test("a second click in the middle turns the menu round", async ({ page }) => {
   await page.clock.runFor(250);
   const sheet = page.locator(".menu .paper");
   await expect(sheet).toHaveCSS("clip-path", /^path\(/);
+  // The page is made inert and locked only when the menu stands still.
+  await expect(page.locator("#hero")).not.toHaveAttribute("inert", "");
+  await expect(page.locator("html")).not.toHaveClass(/(^| )locked( |$)/);
+  // The middle of what the drop covers now.
+  const [x, y] = await page.evaluate(() => {
+    let [sx, sy, n] = [0, 0, 0];
+    for (let px = 5; px < innerWidth; px += 10)
+      for (let py = 5; py < innerHeight; py += 10)
+        if (document.elementFromPoint(px, py)?.closest(".menu .paper"))
+          [sx, sy, n] = [sx + px, sy + py, n + 1];
+    return [sx / n, sy / n];
+  });
   await closeButton(page).click();
+
+  // It turns round with the speed it has: it does not vanish and it does not jump.
+  await page.clock.runFor(50);
+  await expect(sheet).toHaveCSS("clip-path", /^path\(/);
+  expect(
+    await page.evaluate(
+      ([px, py]) => !!document.elementFromPoint(px, py)?.closest(".menu .paper"),
+      [x, y],
+    ),
+  ).toBe(true);
 
   for (let i = 0; i < 12; i++) {
     await page.clock.runFor(100);
@@ -215,4 +237,100 @@ test("the logo jumps, then the page goes back to the top", async ({ page }) => {
   await expect.poll(moving).toContain("hop");
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await expect(page.locator("#hero")).toBeFocused();
+});
+
+test("a second choice in the middle of the spread counts, and the panel stays open", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await hydrated(page);
+  const look = page.getByRole("button", { name: "Appearance settings" });
+  await look.click();
+  // The place is read before: during a spread only <html> gets the pointer.
+  const verdant = (await page.getByRole("button", { name: "Verdant" }).boundingBox())!;
+  await page.getByRole("button", { name: "Ember", exact: true }).click();
+  // Held in the middle, so that the load of the machine does not end it first.
+  await page.waitForFunction(() => {
+    const running = document
+      .getAnimations()
+      .filter((a) =>
+        (a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition-new"),
+      );
+    running.forEach((a) => a.pause());
+    return running.length > 0;
+  });
+
+  await page.mouse.click(verdant.x + verdant.width / 2, verdant.y + verdant.height / 2);
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "verdant");
+  await expect(look).toHaveAttribute("aria-expanded", "true");
+  // The new choice spreads too. The first one is still paused, or gone.
+  await page.waitForFunction(() =>
+    document.getAnimations().some((a) => {
+      const pseudo = (a.effect as KeyframeEffect).pseudoElement;
+      return pseudo?.startsWith("::view-transition-new") && a.playState === "running";
+    }),
+  );
+});
+
+test("after a change of the screen size the menu still closes into its button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.clock.install();
+  await page.goto("/");
+  await hydrated(page);
+  await page.clock.pauseAt(new Date(Date.now() + 10_000));
+  await openButton(page).click();
+  await page.clock.runFor(2000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await closeButton(page).click();
+  await page.clock.runFor(34);
+
+  // Below the bar, which lies above the menu.
+  const covered = await page.evaluate(() =>
+    [
+      [2, 200],
+      [innerWidth - 2, 200],
+      [innerWidth / 2, innerHeight - 2],
+      [innerWidth - 2, innerHeight - 2],
+    ].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".menu .wave")),
+  );
+  expect(covered).toEqual([true, true, true, true]);
+});
+
+test("on a short screen the focused link of the menu is on the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await hydrated(page);
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  const from = await page.evaluate(() => scrollY);
+  await openButton(page).focus();
+  await page.keyboard.press("Enter");
+
+  const current = page.locator(".menu .list > [aria-current]");
+  await expect(current).toHaveAttribute("href", "#contact");
+  await expect(current).toBeFocused();
+  await expect(current).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(from);
+});
+
+test("a wheel past the end of the appearance panel does not scroll the page", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await hydrated(page);
+  const look = page.getByRole("button", { name: "Appearance settings" });
+  await look.click();
+  const panel = page.locator("#looks");
+  await panel.hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, 400);
+    const left = await panel.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    expect(left).toBeLessThan(1);
+  }).toPass();
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.wheel(0, 400);
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 250)));
+  }
+  await expect(look).toHaveAttribute("aria-expanded", "true");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });

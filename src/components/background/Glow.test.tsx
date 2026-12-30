@@ -85,6 +85,19 @@ describe("Glow", () => {
     window.scrollY = 0;
   });
 
+  it("shows what a jump has passed, although the observer sends nothing for it", () => {
+    const passed = block(2000);
+    const ahead = block(9000);
+    document.body.append(passed, ahead);
+    render(<Glow />);
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(20000);
+    passed.getBoundingClientRect = () => ({ top: -700, bottom: -660 }) as DOMRect;
+
+    fireEvent.scroll(window);
+    expect(passed).not.toHaveClass("wait");
+    expect(ahead).toHaveClass("wait");
+  });
+
   it("also takes a .rise that arrives later", async () => {
     render(<Glow />);
     const box = document.createElement("div");

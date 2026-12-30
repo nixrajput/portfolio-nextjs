@@ -70,6 +70,12 @@
     gap: 4px;
     margin-right: -10px;
   }
+  /* Both buttons need a script. */
+  @media (scripting: none) {
+    .bar .tools {
+      display: none;
+    }
+  }
   .bar .round {
     width: 44px;
     height: 44px;
@@ -346,6 +352,8 @@
     transform-origin: calc(100% - 130px) 0;
     max-height: calc(100svh - var(--bar) - 16px);
     overflow-y: auto;
+    /* A scroll of the page closes the panel. */
+    overscroll-behavior: contain;
   }
   .live .looks {
     scale: 0.94;
@@ -562,10 +570,8 @@
     overflow: hidden;
   }
 
-  /* A theme change and a long jump spread as a drop (lib/liquid/spread.ts). */
-  ::view-transition {
-    pointer-events: none;
-  }
+  /* A theme change and a long jump spread as a drop (lib/liquid/spread.ts). No "pointer-events:
+     none" here: Firefox then clicks what lies behind the appearance panel. */
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;

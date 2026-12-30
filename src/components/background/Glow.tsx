@@ -162,9 +162,7 @@ function rises(): () => void {
   };
   const seen = new IntersectionObserver(
     (entries) => {
-      // Above the screen counts too: a jump can pass an element in one step.
-      for (const e of entries)
-        if (e.isIntersecting || e.boundingClientRect.bottom < 0) show(e.target);
+      for (const e of entries) if (e.isIntersecting) show(e.target);
     },
     { rootMargin: "0px 0px -7% 0px" },
   );
@@ -194,14 +192,17 @@ function rises(): () => void {
   later.observe(document.body, { childList: true, subtree: true });
   const showAll = () => document.querySelectorAll(".rise.wait").forEach(show);
   const off = onMotion(() => !isLive() && showAll());
-  // At the end of the page, the last element can lie in the strip that the observer leaves out.
-  const ending = () => {
-    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) showAll();
+  // The observer sends nothing for what a jump passes in one step, and at the end of the page
+  // the last element can lie in the strip that the observer leaves out.
+  const scrolled = () => {
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) return showAll();
+    const waiting = Array.from(document.querySelectorAll(".rise.wait"));
+    waiting.filter((el) => el.getBoundingClientRect().bottom < 0).forEach(show);
   };
-  addEventListener("scroll", ending, { passive: true });
+  addEventListener("scroll", scrolled, { passive: true });
   return () => {
     off();
-    removeEventListener("scroll", ending);
+    removeEventListener("scroll", scrolled);
     later.disconnect();
     seen.disconnect();
     document.querySelectorAll(".rise.wait").forEach((el) => el.classList.remove("wait"));

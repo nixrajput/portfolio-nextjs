@@ -34,6 +34,11 @@ export function placeOf(e: { clientX: number; clientY: number }, el: Element): [
 
 const pressed = (box: Element) => box.querySelector(":scope > .opt[aria-pressed=true]");
 
+function under(el: Element, { clientX: x, clientY: y }: globalThis.MouseEvent) {
+  const box = el.getBoundingClientRect();
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+}
+
 /** The button of the bar and its panel: theme, brand palette and the switch for motion. */
 export function AppearanceMenu() {
   const { theme, setTheme } = useTheme();
@@ -59,9 +64,17 @@ export function AppearanceMenu() {
   useEffect(() => {
     if (!open) return;
     const from = window.scrollY;
-    const outside = (e: Event) => {
+    const outside = (e: globalThis.MouseEvent) => {
       const at = e.target as Node;
-      if (!panel.current!.contains(at) && !button.current!.contains(at)) setOpen(false);
+      if (panel.current!.contains(at) || button.current!.contains(at)) return;
+      // While colours spread, every engine gives the pointer to <html>. So the place decides.
+      const own = [panel.current!, button.current!];
+      if (at !== document.documentElement || !own.some((el) => under(el, e))) return setOpen(false);
+      if (e.type !== "click") return;
+      const { clientX, clientY } = e;
+      [...panel.current!.querySelectorAll("button"), button.current!]
+        .find((el) => under(el, e))
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX, clientY }));
     };
     const scrolled = () => Math.abs(window.scrollY - from) > 8 && setOpen(false);
     // Taken in the capture phase, so that the menu below does not close with the same key.
