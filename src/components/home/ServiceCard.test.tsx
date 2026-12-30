@@ -11,6 +11,7 @@ const service = (icon: string | null): ServiceRow => ({
   description: "RESTful and GraphQL APIs.",
   shortDescription: null,
   icon,
+  drawing: null,
   order: 0,
 });
 

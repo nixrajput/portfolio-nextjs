@@ -1,16 +1,27 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-// Hoist mockAuth so it can be referenced inside the vi.mock factory (which is hoisted)
-const { mockAuth } = vi.hoisted(() => ({ mockAuth: vi.fn() }));
+// Hoisted, because the vi.mock factories below are hoisted too
+const { mockAuth, mockSet, mockValues, mockReturning, tx, mockTransaction } = vi.hoisted(() => {
+  const mockReturning = vi.fn();
+  const mockSet = vi.fn(() => ({ where: () => ({ returning: mockReturning }) }));
+  const tx = { update: vi.fn(() => ({ set: mockSet })) };
+  return {
+    mockAuth: vi.fn(),
+    mockSet,
+    mockValues: vi.fn().mockResolvedValue(undefined),
+    mockReturning,
+    tx,
+    mockTransaction: vi.fn((run: (t: typeof tx) => Promise<void>) => run(tx)),
+  };
+});
 
 // Mock DB so no DATABASE_URL is needed
 vi.mock("@/db/client", () => ({
   db: {
-    insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
-    update: vi.fn().mockReturnValue({
-      set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-    }),
-    delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+    insert: vi.fn(() => ({ values: mockValues })),
+    update: vi.fn(() => ({ set: mockSet })),
+    delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
+    transaction: mockTransaction,
   },
 }));
 
@@ -20,11 +31,21 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }
 // Auth mock — default to unauthenticated; individual tests override
 vi.mock("@/auth", () => ({ auth: mockAuth }));
 
+import { db } from "@/db/client";
+import { revalidatePath } from "next/cache";
 import {
   createProject,
   updateProject,
+  updateExperience,
+  updateSkill,
+  updateService,
+  updateSocialLink,
+  updateFundingLink,
+  updateFaq,
   deleteProject,
   reorderProjects,
+  reorderFaqs,
+  reorderTaglines,
   updateProfile,
   createTagline,
   updateTagline,
@@ -37,6 +58,7 @@ function authedSession() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockReturning.mockResolvedValue([{ id: 1 }]);
 });
 
 describe("requireAdmin guard", () => {
@@ -171,7 +193,7 @@ describe("taglines", () => {
 
   it("accepts a valid tagline and updates/deletes by uuid", async () => {
     mockAuth.mockResolvedValue(authedSession());
-    const id = "11111111-1111-1111-1111-111111111111";
+    const id = "11111111-1111-4111-8111-111111111111";
     await expect(
       createTagline({ text: "Rise above limits", active: true, order: 0 }),
     ).resolves.toBeUndefined();
@@ -179,5 +201,130 @@ describe("taglines", () => {
       updateTagline(id, { text: "Ship it", active: false, order: 1 }),
     ).resolves.toBeUndefined();
     await expect(deleteTagline(id)).resolves.toBeUndefined();
+  });
+});
+
+const UUID = "11111111-1111-4111-8111-111111111111";
+const UUID_2 = "22222222-2222-4222-8222-222222222222";
+const project = {
+  repo: "siphon",
+  title: "Siphon",
+  tags: [],
+  featured: false,
+  order: 0,
+  hidden: false,
+  screenshots: [],
+};
+
+describe("reorder", () => {
+  it("reorderFaqs and reorderTaglines need an admin", async () => {
+    mockAuth.mockResolvedValue(null);
+    await expect(reorderFaqs({ items: [{ id: 1, order: 0 }] })).rejects.toThrow("Unauthorized");
+    await expect(reorderTaglines([UUID])).rejects.toThrow("Unauthorized");
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("writes every place in one transaction", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    await reorderFaqs({
+      items: [
+        { id: 7, order: 0 },
+        { id: 3, order: 1 },
+      ],
+    });
+    await reorderTaglines([UUID, UUID_2]);
+    expect(mockTransaction).toHaveBeenCalledTimes(2);
+    expect(tx.update).toHaveBeenCalledTimes(4);
+    expect(db.update).not.toHaveBeenCalled();
+    expect(mockSet.mock.calls).toEqual([
+      [{ order: 0 }],
+      [{ order: 1 }],
+      [{ order: 0 }],
+      [{ order: 1 }],
+    ]);
+  });
+
+  it("a reorder with one unknown id changes nothing", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    mockReturning.mockResolvedValueOnce([{ id: 1 }]).mockResolvedValueOnce([]);
+    const items = [
+      { id: 1, order: 0 },
+      { id: 999, order: 1 },
+    ];
+    // The error leaves the transaction, so Postgres takes the first write back.
+    await expect(reorderProjects({ items })).rejects.toThrow("This entry no longer exists.");
+    await expect(mockTransaction.mock.results[0]!.value).rejects.toThrow();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("refuses a tagline id that is not a uuid", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    await expect(reorderTaglines(["1"])).rejects.toThrow();
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("a deleted record", () => {
+  const link = { url: "https://x.test", order: 0 };
+  it.each([
+    ["project", () => updateProject(1, project)],
+    [
+      "experience",
+      () =>
+        updateExperience(1, {
+          role: "a",
+          org: "b",
+          period: "c",
+          isCurrent: false,
+          description: [],
+          order: 0,
+        }),
+    ],
+    ["skill", () => updateSkill(1, { name: "a", iconPath: "b", category: "c", order: 0 })],
+    ["service", () => updateService(1, { title: "a", description: "b", order: 0 })],
+    ["social link", () => updateSocialLink(1, { platform: "a", ...link })],
+    ["funding link", () => updateFundingLink(1, { label: "a", primary: false, ...link })],
+    ["FAQ", () => updateFaq(1, { question: "a", answer: "b", order: 0 })],
+    ["tagline", () => updateTagline(UUID, { text: "a", active: true, order: 0 })],
+  ])("an update of a deleted %s throws", async (_, update) => {
+    mockAuth.mockResolvedValue(authedSession());
+    mockReturning.mockResolvedValue([]);
+    await expect(update()).rejects.toThrow("This entry no longer exists.");
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("artSvg", () => {
+  const dirty = `<svg viewBox="0 0 9 9" onload="alert(1)"><script>alert(1)</script><rect id="a"/></svg>`;
+
+  it("is cleaned again in updateProject and createProject", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    await updateProject(1, { ...project, artSvg: dirty });
+    await createProject({ ...project, artSvg: dirty });
+    for (const [row] of [...mockSet.mock.calls, ...mockValues.mock.calls] as unknown as [
+      { artSvg: string },
+    ][]) {
+      expect(row.artSvg).toMatch(/^<svg /);
+      expect(row.artSvg).not.toMatch(/script|onload| id="a"/);
+    }
+    expect(mockSet).toHaveBeenCalledOnce();
+    expect(mockValues).toHaveBeenCalledOnce();
+  });
+
+  it("stores nothing when the text is not a drawing", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    await expect(updateProject(1, { ...project, artSvg: "<p>hello</p>" })).rejects.toThrow(
+      "We couldn't read this SVG. Choose another file.",
+    );
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+
+  it("stays as it is when the form does not send it, and goes away with null", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    await updateProject(1, project);
+    await updateProject(1, { ...project, artSvg: null });
+    const rows = mockSet.mock.calls as unknown as [{ artSvg?: string | null }][];
+    expect(rows[0]![0].artSvg).toBeUndefined();
+    expect(rows[1]![0].artSvg).toBeNull();
   });
 });

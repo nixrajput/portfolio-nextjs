@@ -50,6 +50,15 @@ function nullStats(slug: string): CachedRepoStats {
   };
 }
 
+/** What the cache holds now, however old. It never asks GitHub. */
+export async function readCachedRepo(slug: string): Promise<CachedRepoStats> {
+  const [row] = await db
+    .select()
+    .from(githubCache)
+    .where(eq(githubCache.repo, slugToRepoName(slug)));
+  return row ? rowToStats(row, slug) : nullStats(slug);
+}
+
 /**
  * Writes "" over a NULL excerpt when GitHub could not be reached, so the NULL refresh trigger
  * terminates. Without it a repo that 404s is retried on every single regeneration.

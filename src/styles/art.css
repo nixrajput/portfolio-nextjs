@@ -1,0 +1,495 @@
+@layer theme, base, components, utilities;
+
+/* The living drawings of projects, services and funding links. A card gives its picture box a
+ * height and sets how the drawing stands in it. */
+@layer components {
+  .art {
+    position: relative;
+    flex: none;
+    overflow: hidden;
+    contain: paint;
+    background:
+      radial-gradient(90% 110% at 0% 0%, rgb(var(--brand-bright-rgb) / 0.34), transparent 62%),
+      radial-gradient(90% 110% at 100% 100%, rgb(var(--brand-mid-rgb) / 0.3), transparent 62%),
+      var(--chip-surface);
+  }
+  .art > svg {
+    position: absolute;
+    inset: 4px 0 11px;
+    width: 100%;
+    height: calc(100% - 15px);
+  }
+  .cover {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .plain {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 12px;
+    padding: 20px 24px 32px;
+    text-align: center;
+  }
+  .plain strong {
+    font-size: clamp(26px, 2.6vw, 38px);
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--accent-on-chip);
+    overflow-wrap: anywhere;
+  }
+  .plain span {
+    font:
+      500 13px/1 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+
+  /* Service drawings. The card sets --k, so that they do not all move together. */
+  .sv {
+    width: min(100%, 264px);
+    height: auto;
+    aspect-ratio: 200 / 104;
+    align-self: flex-start;
+  }
+  .d-panel {
+    fill: var(--sheet);
+    stroke: color-mix(in srgb, var(--accent-on-chip) 28%, transparent);
+    stroke-width: 1.5;
+  }
+  .d-edge {
+    stroke: var(--accent-on-chip);
+    stroke-width: 2;
+  }
+  .d-tint {
+    fill: color-mix(in srgb, var(--accent-on-chip) 13%, var(--sheet));
+  }
+  .d-line,
+  .d-tick {
+    fill: none;
+    stroke: var(--accent-on-chip);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .d-tick {
+    stroke: #fff;
+  }
+  .d-tick.d-dark {
+    stroke: var(--brand-deep);
+  }
+  .d-solid {
+    fill: var(--brand-bright);
+  }
+  /* .d-fill has no rule: each drawing gives it its own gradient. */
+  .d-lite {
+    fill: var(--brand-bright);
+  }
+  .d-soft {
+    fill: color-mix(in srgb, var(--brand-bright) 50%, var(--sheet));
+  }
+  .d-white {
+    fill: #fff;
+  }
+  .d-on {
+    fill: rgb(255 255 255 / 0.85);
+  }
+  .d-dim,
+  .d-bar {
+    fill: color-mix(in srgb, var(--fg) 27%, var(--sheet));
+  }
+  .d-ring {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3;
+  }
+  .d-hose {
+    fill: none;
+    stroke: color-mix(in srgb, var(--accent-on-chip) 22%, var(--sheet));
+    stroke-width: 9;
+    stroke-linecap: round;
+  }
+  .d-wide {
+    stroke-width: 14;
+  }
+  .d-flow {
+    fill: none;
+    stroke: var(--brand-fill);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 9 11;
+  }
+
+  /* The vessels of the funding links. .vessel is the card, .vessels the row of them. */
+  .cupful {
+    width: 66px;
+    height: 60px;
+    overflow: visible;
+    flex: none;
+  }
+  .cupful .glass {
+    fill: none;
+    stroke: var(--accent-on-chip);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .cupful .inside {
+    fill: color-mix(in srgb, var(--accent-on-chip) 7%, var(--sheet));
+  }
+  .cupful .level {
+    transform: translateY(42px);
+  }
+  .vessel:first-child .level {
+    transform: translateY(14px);
+  }
+  .live .cupful .level {
+    transition: transform 0.9s var(--out);
+  }
+  /* Empty only while a script holds the row back: it fills when the row comes in. */
+  .live .vessels.wait .level {
+    transform: translateY(74px) !important;
+  }
+  .vessel:is(:focus-visible, :active) .level {
+    transform: none !important;
+  }
+  .live .vessel .run {
+    transition: transform 1.3s var(--out);
+  }
+  .live .vessel:is(:hover, :focus-visible) .run {
+    transform: translateX(44px);
+  }
+  @media (hover: hover) {
+    .vessel:hover .level {
+      transform: none !important;
+    }
+  }
+  @media (min-width: 760px) {
+    .cupful {
+      width: 92px;
+      height: 84px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.play .sv, .sv.play) [class*="sv-"] {
+      /* No shorthand: without a name, the build turns it into "none". */
+      animation-duration: 4.4s;
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      animation-iteration-count: infinite;
+      animation-delay: calc(var(--k, 0) * 0.45s);
+    }
+    .sv [class*="sv-"] {
+      transform-box: fill-box;
+      transform-origin: 50% 50%;
+    }
+    :is(.play .sv, .sv.play) .sv-swipe {
+      animation-name: sv-swipe;
+    }
+    :is(.play .sv, .sv.play) .sv-tap {
+      animation-name: sv-tap;
+    }
+    :is(.play .sv, .sv.play) .sv-b1 {
+      animation-name: sv-b1;
+    }
+    :is(.play .sv, .sv.play) .sv-b2 {
+      animation-name: sv-b2;
+    }
+    :is(.play .sv, .sv.play) .sv-b3 {
+      animation-name: sv-b3;
+    }
+    :is(.play .sv, .sv.play) .sv-b4 {
+      animation-name: sv-b4;
+    }
+    :is(.play .sv, .sv.play) .sv-flow {
+      animation-name: sv-flow;
+    }
+    :is(.play .sv, .sv.play) .sv-loop {
+      animation-name: sv-loop;
+    }
+    :is(.play .sv, .sv.play) .sv-l0 {
+      animation-name: sv-l0;
+    }
+    :is(.play .sv, .sv.play) .sv-l1 {
+      animation-name: sv-l1;
+    }
+    :is(.play .sv, .sv.play) .sv-l2 {
+      animation-name: sv-l2;
+    }
+    :is(.play .sv, .sv.play) .sv-hub {
+      animation-name: sv-hub;
+    }
+    :is(.play .sv, .sv.play) .sv-hub2 {
+      animation-name: sv-hub2;
+    }
+    :is(.play .sv, .sv.play) .sv-flag {
+      animation-name: sv-flag;
+    }
+    :is(.play .sv, .sv.play) .sv-level {
+      animation-name: sv-level;
+    }
+    :is(.play .sv, .sv.play) .sv-r0 {
+      animation-name: sv-r0;
+    }
+    :is(.play .sv, .sv.play) .sv-r1 {
+      animation-name: sv-r1;
+    }
+    :is(.play .sv, .sv.play) .sv-r2 {
+      animation-name: sv-r2;
+    }
+    .sv .sv-flag {
+      transform-origin: 0 100% !important;
+    }
+    @keyframes sv-swipe {
+      25% {
+        transform: none;
+      }
+      38%,
+      72% {
+        transform: translateX(-44px);
+      }
+      88% {
+        transform: none;
+      }
+    }
+    @keyframes sv-tap {
+      0%,
+      14% {
+        transform: none;
+        opacity: 1;
+      }
+      24% {
+        transform: scale(0.6);
+      }
+      38% {
+        transform: translateX(-26px) scale(0.6);
+      }
+      46%,
+      70% {
+        transform: translateX(-26px);
+      }
+      84% {
+        transform: none;
+      }
+    }
+    @keyframes sv-b1 {
+      20% {
+        transform: none;
+      }
+      35%,
+      70% {
+        transform: translateX(68px);
+      }
+      85% {
+        transform: none;
+      }
+    }
+    @keyframes sv-b2 {
+      20% {
+        transform: none;
+      }
+      35%,
+      70% {
+        transform: translateX(-68px);
+      }
+      85% {
+        transform: none;
+      }
+    }
+    @keyframes sv-b3 {
+      28% {
+        transform: none;
+      }
+      43%,
+      62% {
+        transform: translateY(-4px) scale(1.06);
+      }
+      78% {
+        transform: none;
+      }
+    }
+    @keyframes sv-b4 {
+      28% {
+        transform: none;
+      }
+      43%,
+      62% {
+        transform: scale(0.9);
+      }
+      78% {
+        transform: none;
+      }
+    }
+    @keyframes sv-flow {
+      8% {
+        stroke-dashoffset: 0;
+        animation-timing-function: linear;
+      }
+      84%,
+      to {
+        stroke-dashoffset: -120;
+      }
+    }
+    @keyframes sv-loop {
+      6% {
+        stroke-dashoffset: 0;
+        animation-timing-function: linear;
+      }
+      90%,
+      to {
+        stroke-dashoffset: -240;
+      }
+    }
+    @keyframes sv-l0 {
+      8%,
+      24% {
+        transform: none;
+      }
+      14% {
+        transform: scale(1.7);
+      }
+    }
+    @keyframes sv-l1 {
+      26%,
+      42% {
+        transform: none;
+      }
+      32% {
+        transform: scale(1.7);
+      }
+    }
+    @keyframes sv-l2 {
+      44%,
+      60% {
+        transform: none;
+      }
+      50% {
+        transform: scale(1.7);
+      }
+    }
+    @keyframes sv-hub {
+      58%,
+      82% {
+        transform: none;
+      }
+      67% {
+        transform: scale(1.25);
+      }
+    }
+    @keyframes sv-hub2 {
+      20%,
+      44% {
+        transform: none;
+      }
+      30% {
+        transform: scale(1.25);
+      }
+    }
+    @keyframes sv-flag {
+      0% {
+        transform: none;
+      }
+      6%,
+      56% {
+        transform: scale(0);
+      }
+      70% {
+        transform: scale(1.14);
+      }
+      78% {
+        transform: none;
+      }
+    }
+    @keyframes sv-level {
+      0% {
+        transform: none;
+      }
+      8% {
+        transform: translateY(46px);
+      }
+      60% {
+        transform: none;
+      }
+    }
+    @keyframes sv-r0 {
+      0%,
+      10% {
+        transform: none;
+        opacity: 1;
+      }
+      22% {
+        transform: translateX(52px);
+        opacity: 0;
+      }
+      23% {
+        transform: translateX(-12px);
+        opacity: 0;
+      }
+      74% {
+        transform: translateX(-12px);
+        opacity: 0;
+      }
+      84% {
+        transform: none;
+        opacity: 1;
+      }
+    }
+    @keyframes sv-r1 {
+      0%,
+      24% {
+        transform: none;
+        opacity: 1;
+      }
+      36% {
+        transform: translateX(52px);
+        opacity: 0;
+      }
+      37% {
+        transform: translateX(-12px);
+        opacity: 0;
+      }
+      78% {
+        transform: translateX(-12px);
+        opacity: 0;
+      }
+      88% {
+        transform: none;
+        opacity: 1;
+      }
+    }
+    @keyframes sv-r2 {
+      0%,
+      38% {
+        transform: none;
+        opacity: 1;
+      }
+      50% {
+        transform: translateX(52px);
+        opacity: 0;
+      }
+      51% {
+        transform: translateX(-12px);
+        opacity: 0;
+      }
+      82% {
+        transform: translateX(-12px);
+        opacity: 0;
+      }
+      92% {
+        transform: none;
+        opacity: 1;
+      }
+    }
+  }
+  html:not(.live) .sv [class*="sv-"] {
+    animation: none;
+  }
+}

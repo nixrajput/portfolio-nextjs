@@ -9,6 +9,8 @@ export function revalidatePortfolio(): void {
   revalidatePath("/");
   revalidatePath("/llms.txt");
   revalidatePath("/llms-full.txt");
+  // Every /art/<repo>: a change can add, hide, rename or redraw a project.
+  revalidatePath("/art/[repo]", "layout");
   // Next 16: revalidateTag requires a cacheLife profile as the 2nd arg.
   revalidateTag("github", "max");
 }

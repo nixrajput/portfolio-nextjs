@@ -50,6 +50,7 @@ const mockServices: ServiceRow[] = [
     description: "Building fast, responsive websites.",
     shortDescription: null,
     icon: "Globe",
+    drawing: null,
     order: 1,
   },
   {
@@ -58,6 +59,7 @@ const mockServices: ServiceRow[] = [
     description: "Cross-platform apps with Flutter.",
     shortDescription: null,
     icon: "Smartphone",
+    drawing: null,
     order: 2,
   },
   {
@@ -66,6 +68,7 @@ const mockServices: ServiceRow[] = [
     description: "RESTful and GraphQL APIs.",
     shortDescription: null,
     icon: "Code",
+    drawing: null,
     order: 3,
   },
 ];

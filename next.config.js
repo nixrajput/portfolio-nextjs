@@ -43,18 +43,35 @@ const securityHeaders = [
   },
 ];
 
+// /art/:repo answers with SVG of the owner, which can be opened as a page of its own. The sandbox
+// and default-src 'none' keep such a page from running a script or loading anything.
+const artHeaders = [
+  {
+    key: "Content-Security-Policy",
+    value: "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // For one header, the later rule wins.
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/art/:repo", headers: artHeaders },
+    ];
   },
+  // The server reads the drawings at run time (src/lib/art/read.ts). Next matches these keys
+  // anywhere in a route, so a key "/" would name every route too.
+  outputFileTracingIncludes: { "/**": ["./public/art/**/*.svg"] },
   // sharp is a native addon used server-side (testimonial/avatar image
   // optimization in src/lib/blob.ts). Mark it external so Next loads it via a
   // plain require from node_modules at runtime instead of letting Turbopack
   // rewrite it into a hashed external module it cannot dlopen on Vercel
-  // (see vercel/next.js#86866).
-  serverExternalPackages: ["sharp"],
+  // (see vercel/next.js#86866). jsdom (src/lib/art/clean.ts) resolves a file of its own.
+  serverExternalPackages: ["sharp", "jsdom"],
   // Enforce the apex (non-www) host so the www subdomain is not served/indexed
   // as a separate origin. The canonical tag is only a hint; this 308 makes the
   // apex authoritative. Skipped when NEXT_PUBLIC_SITE_URL is absent/invalid.

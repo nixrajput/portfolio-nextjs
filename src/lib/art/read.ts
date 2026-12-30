@@ -1,0 +1,43 @@
+// Server only: it reads the drawings in public/art. next.config.js ships them with the functions.
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { apart, fillIn, kindOf, type ArtKind, type ArtSource } from "./kind";
+
+const ART = join(process.cwd(), "public", "art");
+/** These drawings say the name of the repo. The others say the title. */
+const NAMED_BY_REPO: ArtKind[] = ["cli", "package", "api", "database"];
+
+/** The names of the drawings that projects.art can hold. */
+export async function artList(): Promise<string[]> {
+  const files = await readdir(ART);
+  return files
+    .filter((file) => file.endsWith(".svg"))
+    .map((file) => file.slice(0, -4))
+    .sort();
+}
+
+const read = (file: string) => readFile(join(ART, file), "utf-8");
+
+async function drawing(p: ArtSource): Promise<string | null> {
+  if (p.artSvg) return p.artSvg;
+  // Only a name from the list reaches the disk.
+  if (p.art && (await artList()).includes(p.art)) return read(`${p.art}.svg`);
+  const kind = kindOf(p);
+  if (!kind) return null;
+  const name = NAMED_BY_REPO.includes(kind) ? p.repo : p.title;
+  return fillIn(await read(`kinds/${kind}.svg`), name, p.language);
+}
+
+/**
+ * The SVG of a project: the uploaded one, else the picked one, else the one of its kind. Null when
+ * the project has a cover, which wins over every drawing, or when only the plain tile is left.
+ * The mark goes before every id. It starts with a letter. Give a second copy on one page its own.
+ */
+export async function artMarkup(
+  p: ArtSource,
+  mark = `r_${p.repo.replace(/\W/g, "_")}-`,
+): Promise<string | null> {
+  if (p.coverImage) return null;
+  const svg = await drawing(p);
+  return svg && mark ? apart(svg, mark) : svg;
+}
