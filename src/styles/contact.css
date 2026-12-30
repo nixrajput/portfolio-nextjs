@@ -1,0 +1,171 @@
+@layer theme, base, components, utilities;
+
+/* Contact and the footer: the page ends in the liquid. The round social links of both. */
+@layer components {
+  /* A still curve. While motion is on, ContactMotion lays a moving surface over it. */
+  #contact {
+    position: relative;
+    padding-top: calc(var(--pad) + 46px);
+    padding-bottom: calc(var(--pad) + 8px);
+    color: #fff;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--brand-fill) 62%, var(--brand-deep)),
+      var(--brand-deep)
+    );
+    clip-path: ellipse(135% 100% at 50% 100%);
+  }
+  #contact :is(p, .label, .label b) {
+    color: #fff;
+  }
+  #contact .reach {
+    display: flex;
+    justify-content: center;
+    margin-top: 28px;
+  }
+  /* White, with a white edge that stays while the liquid comes in. */
+  #contact .mail {
+    max-width: 100%;
+    padding-block: 8px;
+    border: 1px solid #fff;
+    background: #fff;
+    color: var(--brand-deep);
+    box-shadow: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    --wet: var(--fill);
+    --wet-ink: #fff;
+  }
+
+  .social {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+  .social a {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 18px;
+  }
+  .social svg {
+    width: 1em;
+    height: 1em;
+  }
+  .social.big {
+    gap: 12px;
+    margin-top: 28px;
+  }
+  .social.big a {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.6);
+  }
+  #contact .social a,
+  .site-foot .social a {
+    color: #fff;
+    --wet: #fff;
+    --wet-ink: var(--brand-deep);
+  }
+  /* The resting colours above are more specific than .wet, so the colour on the liquid is said
+     again. Without it the icons vanish on the white. */
+  #contact :is(.mail, .social a):is(:focus-visible, :active, .held),
+  .site-foot .social a:is(:focus-visible, :active, .held) {
+    color: var(--wet-ink);
+  }
+  @media (hover: hover) {
+    #contact :is(.mail, .social a):hover,
+    .site-foot .social a:hover {
+      color: var(--wet-ink);
+    }
+  }
+  #contact :focus-visible,
+  .site-foot :focus-visible {
+    outline-color: #fff;
+  }
+
+  .site-foot {
+    padding: 22px 0 max(28px, env(safe-area-inset-bottom));
+    background: var(--brand-deep);
+    color: #fff;
+    text-align: center;
+  }
+  .site-foot .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-top: 20px;
+    border-top: 1px solid rgb(255 255 255 / 0.28);
+  }
+  .site-foot .logo {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -6px;
+    border-radius: var(--r1);
+  }
+  .site-foot .logo path {
+    stroke: #fff;
+  }
+  .site-foot p {
+    font-size: 14px;
+  }
+  .site-foot small {
+    font-size: 13px;
+  }
+
+  /* Paper has no fills, so what stands on the brand colour takes the text colour. */
+  @media print {
+    #contact {
+      clip-path: none !important; /* ContactMotion sets it inline. */
+    }
+    #contact,
+    .site-foot {
+      background: none;
+    }
+    #contact,
+    .site-foot,
+    #contact :is(p, .label, .label b, .social a),
+    .site-foot .social a {
+      color: var(--fg);
+    }
+    .social.big a {
+      box-shadow: inset 0 0 0 1.5px var(--fg);
+    }
+    .site-foot .logo path {
+      stroke: var(--fg);
+    }
+  }
+  @media (max-width: 479px) {
+    .site-foot .foot {
+      flex-direction: column;
+    }
+    .social.big {
+      gap: 6px;
+    }
+    .social.big a {
+      width: 50px;
+      height: 50px;
+    }
+  }
+  @media (max-width: 359px) {
+    #contact .mail {
+      padding-inline: 18px;
+    }
+    .social.big {
+      gap: 4px;
+    }
+    .social.big a {
+      width: 44px;
+      height: 44px;
+    }
+  }
+}

@@ -1,91 +1,47 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { renderToStaticMarkup } from "react-dom/server";
 import { Faq } from "../Faq";
 
-// Stub FaqJsonLd — it emits a <script> tag which is opaque in jsdom
-vi.mock("@/lib/seo/jsonld", () => ({
-  FaqJsonLd: () => null,
-}));
-
 const faqs = [
+  { id: 1, question: "Who is Nikhil Rajput?", answer: "An engineer from India.", order: 0 },
   {
-    question: "Who is Nikhil Rajput?",
-    answer:
-      "Nikhil Rajput is a Software Development Engineer and AI Lead from India who builds reliable products.",
+    id: 2,
+    question: "How can I contact Nikhil?",
+    answer: 'Read <a href="https://example.test">this</a> at github.com/nixrajput.',
+    order: 1,
   },
-  { question: "What does Nikhil build?", answer: "Full-stack web and mobile products." },
-  { question: "What is Nikhil's tech stack?", answer: "TypeScript, React, Next.js, Node.js." },
-  {
-    question: "Is Nikhil available for collaboration?",
-    answer: "Yes, open to collaboration and freelance work.",
-  },
-  { question: "How can I contact Nikhil?", answer: "Email is the fastest way." },
 ];
 
+const data = (container: HTMLElement) =>
+  container.querySelector('script[type="application/ld+json"]')?.textContent;
+
 describe("Faq", () => {
-  it("renders the FAQ section with id='faq'", () => {
+  it("opens without JavaScript: each question is a closed details with its answer in it", () => {
+    const box = document.createElement("div");
+    box.innerHTML = renderToStaticMarkup(<Faq faqs={faqs} />);
+    const all = [...box.querySelectorAll("details")];
+    expect(all.map((d) => d.querySelector("summary")?.textContent)).toEqual(
+      faqs.map((f) => f.question),
+    );
+    expect(all.map((d) => d.querySelector("p")?.textContent)).toEqual(faqs.map((f) => f.answer));
+    expect(all.some((d) => d.open)).toBe(false);
+    expect(box.querySelector("button")).toBeNull();
+  });
+
+  it("shows the heading, and a link in an answer as text", () => {
     const { container } = render(<Faq faqs={faqs} />);
-    expect(container.querySelector("#faq")).toBeTruthy();
+    expect(container.querySelector("section#faq")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Frequently asked");
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("renders the section heading", () => {
-    render(<Faq faqs={faqs} />);
-    expect(screen.getByText(/Frequently asked/i)).toBeTruthy();
-  });
-
-  it("renders all FAQ questions", () => {
-    render(<Faq faqs={faqs} />);
-    expect(screen.getByText("Who is Nikhil Rajput?")).toBeTruthy();
-    expect(screen.getByText("What does Nikhil build?")).toBeTruthy();
-    expect(screen.getByText("What is Nikhil's tech stack?")).toBeTruthy();
-    expect(screen.getByText("Is Nikhil available for collaboration?")).toBeTruthy();
-    expect(screen.getByText("How can I contact Nikhil?")).toBeTruthy();
-  });
-
-  it("returns nothing when there are no FAQs", () => {
-    const { container } = render(<Faq faqs={[]} />);
-    expect(container.querySelector("#faq")).toBeNull();
-  });
-
-  it("answers are hidden by default (hidden attribute)", () => {
+  it("gives the questions to search engines", () => {
     const { container } = render(<Faq faqs={faqs} />);
-    const regions = container.querySelectorAll("[role='region']");
-    regions.forEach((region) => {
-      expect(region.hasAttribute("hidden")).toBe(true);
-    });
+    expect(JSON.parse(data(container)!).mainEntity).toHaveLength(2);
   });
 
-  it("toggles an answer open when its button is clicked", async () => {
-    render(<Faq faqs={faqs} />);
-    const button = screen.getByRole("button", { name: /Who is Nikhil Rajput/i });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-
-    await userEvent.click(button);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-
-    // The answer text is now visible (hidden attribute removed)
-    expect(screen.getByText(/Software Development Engineer and AI Lead/)).toBeTruthy();
-  });
-
-  it("collapses the answer when the button is clicked again", async () => {
-    render(<Faq faqs={faqs} />);
-    const button = screen.getByRole("button", { name: /Who is Nikhil Rajput/i });
-
-    await userEvent.click(button);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-
-    await userEvent.click(button);
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("each button has aria-controls referencing its answer region", () => {
-    const { container } = render(<Faq faqs={faqs} />);
-    const buttons = container.querySelectorAll("button[aria-expanded]");
-    buttons.forEach((btn) => {
-      const controlsId = btn.getAttribute("aria-controls");
-      expect(controlsId).toBeTruthy();
-      expect(container.querySelector(`#${controlsId}`)).toBeTruthy();
-    });
+  it("is no section and no data without a question", () => {
+    expect(renderToStaticMarkup(<Faq faqs={[]} />)).toBe("");
   });
 });

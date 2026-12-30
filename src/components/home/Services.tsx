@@ -1,6 +1,4 @@
-import { Reveal } from "@/components/motion/Reveal";
-import { Section, SectionHeading } from "@/components/ui/Section";
-import { Card } from "@/components/ui/Card";
+import ArtMotion from "@/components/art/ArtMotion";
 import { ServiceCard } from "./ServiceCard";
 import type { Service } from "@/db/schema";
 
@@ -10,25 +8,31 @@ export function Services({ services }: { services: ServiceRow[] }) {
   const sorted = [...services].sort((a, b) => a.order - b.order);
 
   return (
-    <Section id="services" className="scroll-mt-24">
-      <Reveal>
-        <SectionHeading number="06" eyebrow="Services" title="What I do" />
-      </Reveal>
+    <section id="services">
+      <div className="wrap">
+        <header className="head rise">
+          <p className="label">
+            <span>
+              <b>06</b>Services
+            </span>
+            <i />
+          </p>
+          <h2>What I do</h2>
+        </header>
 
-      {sorted.length === 0 ? (
-        <Card className="flex items-center justify-center py-12 text-center">
-          <p className="text-muted text-sm">No services listed yet.</p>
-        </Card>
-      ) : (
-        <div className="grid items-stretch gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {sorted.map((s, i) => (
-            <Reveal key={s.title} delay={(i % 3) * 0.05} className="h-full">
-              <ServiceCard service={s} />
-            </Reveal>
-          ))}
-        </div>
-      )}
-    </Section>
+        {sorted.length === 0 ? (
+          <p className="rise">No services listed yet.</p>
+        ) : (
+          <ArtMotion>
+            <div className="svc-grid">
+              {sorted.map((s, i) => (
+                <ServiceCard key={s.id} service={s} k={i} />
+              ))}
+            </div>
+          </ArtMotion>
+        )}
+      </div>
+    </section>
   );
 }
 

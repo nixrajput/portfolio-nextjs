@@ -1,0 +1,60 @@
+@layer theme, base, components, utilities;
+
+/* Support: one vessel for each funding link. art.css draws them and fills them. */
+@layer components {
+  #support {
+    padding-bottom: calc(var(--pad) * 0.9);
+  }
+  .vessels {
+    display: grid;
+    gap: 12px;
+    max-width: 820px;
+    margin: 30px auto 0;
+  }
+  .vessel {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-width: 0;
+    padding: 12px 22px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--r3);
+    background: var(--surface);
+    font-weight: 600;
+    font-size: 16px;
+  }
+  .vessel span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .vessel .i {
+    font-size: 16px;
+  }
+  .vessel:first-child {
+    border-color: rgb(var(--brand-mid-rgb) / 0.6);
+    box-shadow: 0 14px 34px -22px rgb(var(--brand-deep-rgb) / 0.8);
+  }
+  @media (hover: hover) {
+    .vessel:hover {
+      border-color: rgb(var(--brand-mid-rgb) / 0.6);
+    }
+  }
+  @media (min-width: 760px) {
+    /* Three in a row. Fewer stand in the middle at the same width. */
+    .vessels {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+    }
+    .vessel {
+      flex: 0 1 calc((100% - 36px) / 3);
+      flex-direction: column;
+      gap: 14px;
+      padding: 26px 16px 22px;
+    }
+  }
+}

@@ -7,6 +7,7 @@ import {
   getServices,
   getSocialLinks,
   getFundingLinks,
+  getFaqs,
   getRandomTagline,
 } from "@/lib/queries";
 import { viewOf } from "@/lib/projects";
@@ -49,7 +50,7 @@ const Contact = nextDynamic(() =>
   import("@/components/home/Contact").then((m) => ({ default: m.Contact })),
 );
 const Faq = nextDynamic(() =>
-  import("@/components/sections/FaqSection").then((m) => ({ default: m.FaqSection })),
+  import("@/components/sections/Faq").then((m) => ({ default: m.Faq })),
 );
 export default async function Home() {
   // Profile gates everything and feeds the always-on Hero, so it loads first.
@@ -61,21 +62,22 @@ export default async function Home() {
   // Fetch only the data for VISIBLE sections - a hidden section runs no query
   // (and its component chunk never loads via the gated dynamic import below).
   // Socials + funding are shared (nav/footer + hero sponsor), so always load.
-  const [projects, experiences, skills, services, socials, funding, tagline] = await Promise.all([
-    show("projects") ? getProjectsMerged() : Promise.resolve([]),
-    show("experience") ? getExperiences() : Promise.resolve([]),
-    show("skills") ? getSkills() : Promise.resolve([]),
-    show("services") ? getServices() : Promise.resolve([]),
-    getSocialLinks(),
-    getFundingLinks(),
-    getRandomTagline(),
-  ]);
+  const [projects, experiences, skills, services, faqs, socials, funding, tagline] =
+    await Promise.all([
+      show("projects") ? getProjectsMerged() : Promise.resolve([]),
+      show("experience") ? getExperiences() : Promise.resolve([]),
+      show("skills") ? getSkills() : Promise.resolve([]),
+      show("services") ? getServices() : Promise.resolve([]),
+      show("faq") ? getFaqs() : Promise.resolve([]),
+      getSocialLinks(),
+      getFundingLinks(),
+      getRandomTagline(),
+    ]);
 
   const sponsorUrl = funding.find((f) => f.primary)?.url;
-  // Derive contact email from social links (platform = "email") or fall back
+  // Without a social link of the platform "email", the page shows no email button.
   const contactEmail =
-    socials.find((s) => s.platform.toLowerCase() === "email")?.url.replace("mailto:", "") ??
-    "nkr.nikhil.nkr@gmail.com";
+    socials.find((s) => s.platform.toLowerCase() === "email")?.url.replace(/^mailto:/i, "") ?? "";
 
   return (
     <>
@@ -119,7 +121,7 @@ export default async function Home() {
 
       {show("support") && <Support funding={funding} />}
 
-      {show("faq") && <Faq />}
+      {show("faq") && <Faq faqs={faqs} />}
 
       {show("contact") && <Contact socials={socials} email={contactEmail} />}
 

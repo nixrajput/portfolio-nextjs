@@ -41,6 +41,7 @@ export type FundingRow = {
   label: string;
   url: string;
   primary: boolean;
+  drawing: string | null;
   order: number;
 };
 
@@ -134,6 +135,7 @@ export async function getFundingLinks(): Promise<FundingRow[]> {
     label: r.label,
     url: r.url,
     primary: r.primary,
+    drawing: r.drawing,
     order: r.order,
   }));
 }

@@ -117,6 +117,23 @@
     background: var(--border-color);
   }
 
+  /* The sections that stand in the middle: Support and Contact. */
+  .mid-sec {
+    padding-block: var(--pad);
+    scroll-margin-top: calc(100px - var(--pad));
+    text-align: center;
+  }
+  .head.mid {
+    margin-bottom: 14px;
+  }
+  .head.mid .label {
+    justify-content: center;
+  }
+  .mid-sec p,
+  .mid-sec .label {
+    color: var(--soft);
+  }
+
   /* Comes up once. Only a script hides it: it adds "wait" below the screen and takes it off. */
   .live .rise.wait {
     opacity: 0;
