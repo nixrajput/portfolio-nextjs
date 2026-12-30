@@ -67,7 +67,11 @@ export function AvatarField({ defaultValue = "" }: { defaultValue?: string }) {
           type="button" matters: it sits inside the profile form. */}
       <button
         type="button"
-        onClick={() => url && setViewing(true)}
+        onClick={(e) => {
+          // Safari does not focus a clicked button, and the focus must come back here.
+          e.currentTarget.focus();
+          if (url) setViewing(true);
+        }}
         disabled={!url}
         aria-label="View avatar full size"
         className={`border-border bg-surface-2 focus-visible:ring-ring group relative block aspect-square w-32 overflow-hidden border focus-visible:ring-2 focus-visible:outline-none enabled:cursor-zoom-in ${SHAPE}`}

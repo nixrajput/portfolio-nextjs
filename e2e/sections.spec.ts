@@ -61,3 +61,27 @@ test("no skill name breaks inside a word at 320 px", async ({ page }) => {
   expect(broken).toEqual([]);
   await expect(page.locator("#skills .dew").first()).toHaveCSS("width", "58px");
 });
+
+test("the dark theme prints the logos of the light one", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.emulateMedia({ media: "print" });
+
+  // White originals are turned black on paper, and a logo with two files shows the light one.
+  await expect(page.locator('#skills img[src*="github"]')).toHaveCSS("filter", "invert(1)");
+  await expect(page.locator('#skills img[src$="aws.svg"]')).toBeVisible();
+  await expect(page.locator('#skills img[src$="aws-dark.svg"]')).toBeHidden();
+});
+
+// The footer mark takes its gradient from the first mark in the page, the one in the hidden bar.
+test("the footer mark is drawn on paper", async ({ page }) => {
+  await page.goto("/");
+  await page.emulateMedia({ media: "print" });
+  const mark = page.locator("footer svg[role=img]");
+  await mark.scrollIntoViewIfNeeded();
+  const whole = await mark.screenshot();
+
+  await mark.locator("path").evaluate((path) => (path.style.display = "none"));
+  expect((await mark.screenshot()).equals(whole), "the letter was drawn").toBe(false);
+});

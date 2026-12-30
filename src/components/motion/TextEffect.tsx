@@ -47,13 +47,15 @@ export function TextEffect({ kind, children }: { kind: Kind; children: ReactNode
       const box = el.parentElement!;
       let first = true;
       if (kind === "level") {
-        const end = followScroll(box, (top, _height, screen) => {
+        const end = followScroll(box, (top, _height, screen, atEnd) => {
           if (first) {
             first = false;
             if (top < screen) return false;
             setPhase("wait");
           }
-          const level = Math.min(1, Math.max(0, (screen * 0.94 - top) / (screen * 0.42)));
+          const level = atEnd
+            ? 1
+            : Math.min(1, Math.max(0, (screen * 0.94 - top) / (screen * 0.42)));
           el.style.setProperty("--p", level.toFixed(3));
         });
         return () => {

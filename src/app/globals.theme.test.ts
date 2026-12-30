@@ -126,6 +126,37 @@ describe("globals.css mirrors brand.ts", () => {
     expect(ids).toEqual(expected);
   });
 
+  describe("on paper", () => {
+    // Tokens of the dark theme that paint nothing on a printed page. --background and
+    // --foreground only point at --bg and --fg.
+    const unprinted = [
+      "--background",
+      "--foreground",
+      "--ring",
+      "--overlay-bg",
+      "--gradient-brand",
+      "--nav-pill-opacity",
+    ];
+    const print = css.match(/@media print \{\s*:root\.dark \{([^}]*)\}/)?.[1] ?? "";
+    const names = (block: string) => [...block.matchAll(/(--[\w-]+):/g)].map((m) => m[1]);
+
+    it("prints the dark theme with the ink and ground of the light one", () => {
+      expect(print).toContain(`--fg: ${INK.light}`);
+      expect(print).toContain(`--bg: ${GROUND.light}`);
+    });
+
+    it("has a print value for each token that a dark theme changes", () => {
+      const dark = [...css.matchAll(/(?<!:root)\.dark \{([^}]*)\}/g)].flatMap((m) => names(m[1]));
+      const needed = [...new Set(dark)].filter((name) => !unprinted.includes(name));
+      expect(needed).toContain("--gradient-ink");
+      expect(names(print)).toEqual(expect.arrayContaining(needed));
+    });
+
+    it("comes after the palette blocks, which tie with it", () => {
+      expect(css.indexOf(":root.dark {")).toBeGreaterThan(css.lastIndexOf(`"].dark {`));
+    });
+  });
+
   it("defines the font tokens", () => {
     expect(css).toContain("--font-sans: var(--font-geist-sans)");
     expect(css).toContain("--font-mono: var(--font-geist-mono)");

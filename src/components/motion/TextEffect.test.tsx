@@ -10,6 +10,8 @@ let resize: () => void = () => {};
 
 beforeEach(() => {
   installMatchMedia();
+  // A page that goes on below the screen.
+  vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(10_000);
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -128,6 +130,16 @@ describe("TextEffect", () => {
     expect(fx(h2).style.getPropertyValue("--p")).toBe("0.000");
     place("level", 100);
     expect(fx(h2).style.getPropertyValue("--p")).toBe("1.000");
+  });
+
+  // A tall window with nothing after the section: the heading cannot come higher.
+  it("fills a level heading at the end of the page", () => {
+    const h2 = heading("level");
+    place("level", window.innerHeight + 100);
+    window.scrollY = 10_000 - window.innerHeight;
+    place("level", window.innerHeight - 100);
+    expect(fx(h2).style.getPropertyValue("--p")).toBe("1.000");
+    window.scrollY = 0;
   });
 
   it("hides a wipe when it starts below the screen", () => {

@@ -183,6 +183,13 @@
     }
   }
   @media print {
+    /* The logos of the light theme, on white paper. */
+    .dark .dew img.flip {
+      filter: invert(1);
+    }
+    .dark .dew img.lift {
+      filter: none;
+    }
     .live .tray.wait .dew {
       scale: 1;
       opacity: 1;

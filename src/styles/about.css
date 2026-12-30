@@ -224,6 +224,10 @@
     }
   }
   @media print {
+    /* A PDF paints the clear part of the glow as white, over the heading above the portrait. */
+    .face::before {
+      display: none;
+    }
     .live .bio .w {
       opacity: 1 !important;
     }
