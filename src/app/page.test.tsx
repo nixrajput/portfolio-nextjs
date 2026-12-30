@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getFaqs, getProfile, getSocialLinks } from "@/lib/queries";
 import Home from "./page";
 
+vi.mock("next/font/local", () => ({ default: () => ({ className: "" }) }));
 vi.mock("@/lib/queries", () => ({
   getProfile: vi.fn(),
   getProjectsMerged: vi.fn(async () => []),
