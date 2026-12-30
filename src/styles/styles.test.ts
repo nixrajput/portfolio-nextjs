@@ -70,6 +70,34 @@ test("no class is the one that next-themes puts on <html>", () => {
     for (const rule of rulesOf(css)) expect(rule.selector, name).not.toMatch(/\.light(?![\w-])/);
 });
 
+const appCss = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf-8");
+
+// The class "live" is there before the bundles. A script has to choose what waits below.
+test("only the class that a script adds hides a .rise", () => {
+  let hiding = 0;
+  for (const { name, css } of files)
+    for (const rule of rulesOf(css).filter((r) => /\.rise(?![\w-])/.test(r.selector)))
+      if (rule.toString().match(/opacity:\s*0\s*;/)) {
+        hiding++;
+        expect(rule.selector, name).toMatch(/\.wait(?![\w-])/);
+      }
+  expect(hiding).toBeGreaterThan(0);
+});
+
+// The production build turns "0%" into "0", and a "<percentage>" does not accept that.
+test("a zero start value of @property survives the minifier", () => {
+  let zeros = 0;
+  for (const css of [...files.map((f) => f.css), appCss])
+    postcss.parse(css).walkAtRules("property", (at) => {
+      const value = (prop: string) =>
+        at.nodes?.map((n) => (n.type === "decl" && n.prop === prop ? n.value : "")).join("") ?? "";
+      if (!/^0(%|[a-z]+)?$/.test(value("initial-value"))) return;
+      zeros++;
+      expect(value("syntax"), at.params).toMatch(/<(length|length-percentage|number|integer)>/);
+    });
+  expect(zeros).toBeGreaterThan(0);
+});
+
 describe("the liquid fill", () => {
   const globals = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf-8");
   const luminance = (hex: string) =>

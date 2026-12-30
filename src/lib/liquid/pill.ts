@@ -38,8 +38,11 @@ export function pill(
   const over = document.createElement("span");
   over.className = "pill";
   over.setAttribute("aria-hidden", "true");
+  // The copied content keeps its ids and could hold a link.
+  over.setAttribute("inert", "");
   // Spans, not clones: a copied link would be focusable inside aria-hidden.
-  for (const option of box.querySelectorAll<HTMLElement>(":scope > .opt")) {
+  const options = box.querySelectorAll<HTMLElement>(":scope > .opt");
+  for (const option of options) {
     const copy = document.createElement("span");
     copy.className = option.className;
     copy.style.cssText = option.style.cssText;
@@ -124,7 +127,8 @@ export function pill(
   };
 
   const eye = new ResizeObserver(() => go(true));
-  eye.observe(box);
+  // An option can change its size while the box keeps its own, for example when a font arrives.
+  for (const el of [box, ...options]) eye.observe(el);
 
   return {
     go,

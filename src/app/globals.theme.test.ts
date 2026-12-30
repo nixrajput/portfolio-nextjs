@@ -57,7 +57,6 @@ describe("globals.css mirrors brand.ts", () => {
       "--overlay-bg",
       "--chip-surface",
       "--accent-on-chip",
-      "--period",
       "--gradient-brand",
       "--gradient-ink",
       "--nav-pill-opacity",
@@ -65,6 +64,14 @@ describe("globals.css mirrors brand.ts", () => {
       const occurrences = css.match(new RegExp(`${token}:`, "g"))?.length ?? 0;
       expect(occurrences, `${token} should be set for light and dark`).toBeGreaterThanOrEqual(2);
     }
+  });
+
+  it("derives the accent text from --accent-on-chip, deeper in the light palettes", () => {
+    // Every theme block sets --accent-on-chip. A literal --period in one of them would beat
+    // the shared rule by specificity and bring back the low-contrast text.
+    expect(css).not.toMatch(/--period: #/);
+    expect(css).toContain("--period: var(--accent-on-chip);");
+    expect(css).toContain("--period: color-mix(in srgb, var(--accent-on-chip) 66%, var(--fg));");
   });
 
   it("defines a [data-palette] block for every selectable palette except the default", () => {
