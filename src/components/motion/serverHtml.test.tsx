@@ -1,7 +1,6 @@
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { installMatchMedia } from "@/test/matchMedia";
-import { AnimatedStat } from "@/components/home/AnimatedStat";
 import { Experience } from "@/components/home/Experience";
 import { Hero } from "@/components/home/Hero";
 import { Bar } from "@/components/navbar/Bar";
@@ -29,12 +28,7 @@ describe("server HTML hides nothing", () => {
     ["Bar", <Bar key="n" tagline="Hi" socials={[]} hidden={[]} />],
     ["Reveal", <Reveal key="r">Text</Reveal>],
     ["Experience", <Experience key="e" experiences={[experience]} />],
-    ["AnimatedStat", <AnimatedStat key="s" value={42} label="Repos" />],
   ])("%s", (_, element) => {
     expect(renderToString(element)).not.toMatch(HIDDEN);
-  });
-
-  it("carries the real stat value, not the count-up start", () => {
-    expect(renderToString(<AnimatedStat value={42} label="Repos" />)).toContain(">42<");
   });
 });

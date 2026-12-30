@@ -15,6 +15,28 @@ function invisibleText(page: Page, selector: string) {
   );
 }
 
+/** Text that paper would not show: pale, clipped away or without ink of its own. */
+function unprinted(page: Page) {
+  const blocks = "main section :is(h2, .bio, .stats, .work-head p)";
+  return page.locator(`${blocks}, ${blocks} *`).evaluateAll((nodes) =>
+    nodes
+      .filter((node) => {
+        const drawsText = [...node.childNodes].some(
+          (c) => c.nodeType === 3 && c.textContent?.trim(),
+        );
+        // .vh is the copy for screen readers, which is never drawn.
+        if (!drawsText || node.closest(".vh")) return false;
+        if (/(, |\/ )0\)$/.test(getComputedStyle(node).color)) return true;
+        for (let el: Element | null = node; el; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          if (Number(style.opacity) < 1 || style.clipPath !== "none") return true;
+        }
+        return false;
+      })
+      .map((node) => node.textContent?.trim().slice(0, 40)),
+  );
+}
+
 test.describe("with the scripts held back", () => {
   test.beforeEach(async ({ page }) => {
     await page.route(/\.js(\?|$)/, (route) => route.abort());
@@ -74,6 +96,14 @@ test.describe("with JavaScript off", () => {
     await expect.poll(() => invisibleText(page, "main section :is(h2, h3, p, li)")).toEqual([]);
   });
 
+  test("printing shows headings, bio and numbers", async ({ page }) => {
+    await page.goto("/");
+    await expect.poll(() => page.locator("main section h2").count()).toBeGreaterThan(3);
+
+    await page.emulateMedia({ media: "print" });
+    await expect.poll(() => unprinted(page)).toEqual([]);
+  });
+
   test("the testimonial and login pages show their buttons", async ({ page }) => {
     await page.goto("/testimonials/new");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -109,6 +139,16 @@ test("printing shows the content that has not come in yet", async ({ page }) => 
         .evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity !== "1").length),
     )
     .toBe(0);
+});
+
+test("printing shows headings, bio and numbers that have not moved yet", async ({ page }) => {
+  await page.goto("/");
+  // Both wait below the screen: the letters unseen, the bio pale.
+  await expect(page.locator("#about .fx-letters.wait")).toBeAttached();
+  await expect(page.locator("#about .bio.scrub")).toBeAttached();
+
+  await page.emulateMedia({ media: "print" });
+  await expect.poll(() => unprinted(page)).toEqual([]);
 });
 
 test("the bar keeps its background after a reload in mid page", async ({ page }) => {

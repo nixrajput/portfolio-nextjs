@@ -181,13 +181,13 @@ const skillGroups: {
       { name: "JavaScript", level: "Expert", iconPath: "/skills/javascript.svg" },
       { name: "TypeScript", level: "Intermediate", iconPath: "/skills/typescript.svg" },
       { name: "Dart", level: "Expert", iconPath: "/skills/dart.svg" },
-      { name: "Ruby", level: "Intermediate", iconPath: "/skills/ruby.png" },
+      { name: "Ruby", level: "Intermediate", iconPath: "/skills/ruby.webp" },
     ],
   },
   {
     category: "Frontend Development",
     items: [
-      { name: "Next.js", level: "Expert", iconPath: "/skills/nextjs.png" },
+      { name: "Next.js", level: "Expert", iconPath: "/skills/nextjs.webp" },
       { name: "React.js", level: "Expert", iconPath: "/skills/react.svg" },
       { name: "HTML", level: "Expert", iconPath: "/skills/html.svg" },
       { name: "CSS", level: "Intermediate", iconPath: "/skills/css.svg" },
@@ -200,15 +200,15 @@ const skillGroups: {
     items: [
       { name: "Node.js", level: "Expert", iconPath: "/skills/nodejs.svg" },
       { name: "Express.js", level: "Expert", iconPath: "/skills/express.svg" },
-      { name: "Ruby on Rails", level: "Intermediate", iconPath: "/skills/rails.png" },
-      { name: "Socket.io", level: "Intermediate", iconPath: "/skills/socket-io.png" },
+      { name: "Ruby on Rails", level: "Intermediate", iconPath: "/skills/rails.webp" },
+      { name: "Socket.io", level: "Intermediate", iconPath: "/skills/socket-io.webp" },
     ],
   },
   {
     category: "Mobile App Development",
     items: [
       { name: "Flutter", level: "Expert", iconPath: "/skills/flutter.svg" },
-      { name: "GetX", level: "Expert", iconPath: "/skills/getx.png" },
+      { name: "GetX", level: "Expert", iconPath: "/skills/getx.webp" },
     ],
   },
   {

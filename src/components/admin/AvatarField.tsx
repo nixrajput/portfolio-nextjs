@@ -6,8 +6,6 @@ import { Check, Expand, ImageOff, Link2, Loader2, UploadCloud, UserRound } from 
 import { setProfileAvatar } from "@/app/admin/actions";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
-// The About section's leaf silhouette at a third of the scale, since this preview is w-32 against
-// its w-96. Keep the ratio between the two if either changes - see home/AvatarPortrait.
 const SHAPE = "rounded-[2rem_0.6rem_2rem_0.6rem]";
 
 type Status = { kind: "idle" | "saved" | "error"; message?: string };
@@ -69,7 +67,11 @@ export function AvatarField({ defaultValue = "" }: { defaultValue?: string }) {
           type="button" matters: it sits inside the profile form. */}
       <button
         type="button"
-        onClick={() => url && setViewing(true)}
+        onClick={(e) => {
+          // Safari does not focus a clicked button, and the focus must come back here.
+          e.currentTarget.focus();
+          if (url) setViewing(true);
+        }}
         disabled={!url}
         aria-label="View avatar full size"
         className={`border-border bg-surface-2 focus-visible:ring-ring group relative block aspect-square w-32 overflow-hidden border focus-visible:ring-2 focus-visible:outline-none enabled:cursor-zoom-in ${SHAPE}`}

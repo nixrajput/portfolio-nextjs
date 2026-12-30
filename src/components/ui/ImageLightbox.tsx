@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import Image from "next/image";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -21,9 +22,19 @@ export function ImageLightbox({
   /** Admin previews accept an arbitrary pasted URL, which the optimizer would reject. */
   unoptimized?: boolean;
 }) {
+  // There is no DialogTrigger, so Radix does not know where the focus goes back to.
+  const opener = useRef<HTMLElement | null>(null);
+
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="w-auto max-w-3xl border-0 bg-transparent p-0 shadow-none backdrop-blur-none">
+      <DialogContent
+        className="w-auto max-w-3xl border-0 bg-transparent p-0 shadow-none backdrop-blur-none"
+        onOpenAutoFocus={() => (opener.current = document.activeElement as HTMLElement)}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          opener.current?.focus();
+        }}
+      >
         <DialogTitle className="sr-only">{alt}</DialogTitle>
         {/* w-fit so the frame hugs the photo: the image sizes itself, the wrapper follows. The
             1024 square is only a placeholder ratio - `aspect-ratio: auto <ratio>` defers to the

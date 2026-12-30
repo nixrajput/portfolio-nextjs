@@ -31,7 +31,14 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* Screen only: on paper the dark theme looks like the light one. */
+@custom-variant dark {
+  @media not print {
+    &:where(.dark, .dark *) {
+      @slot;
+    }
+  }
+}
 
 /* Light theme — raw values for @theme var() references.
    Ink/paper are hue-biased toward the brand ramp (never pure black/white)
@@ -336,6 +343,25 @@
 :root[data-palette]:not(.dark) {
   --period: color-mix(in srgb, var(--accent-on-chip) 66%, var(--fg));
 }
+/* Paper is white: the dark theme prints with the colours of the light one. The brand stops are the
+ * same in both themes, so the accents follow the chosen palette. This block ties with the palette
+ * blocks, so it must stay after them. */
+@media print {
+  :root.dark {
+    color-scheme: light !important;
+    --bg: #f8f7fb;
+    --fg: #18162b;
+    --muted: rgba(24, 22, 43, 0.6);
+    --surface: rgba(255, 255, 255, 0.6);
+    --surface-2: rgba(24, 22, 43, 0.03);
+    --border-color: rgba(24, 22, 43, 0.15);
+    --accent-on-chip: var(--brand-deep);
+    --chip-surface: color-mix(in srgb, var(--brand-mid) 8%, #fff);
+    --sheet: color-mix(in srgb, var(--bg) 60%, #fff);
+    --name-stroke: rgba(24, 22, 43, 0.88);
+    --gradient-ink: linear-gradient(135deg, var(--brand-deep) 0%, var(--brand-mid) 100%);
+  }
+}
 
 /* Do NOT add a universal `* { margin: 0 }` reset here: unlayered CSS beats layered utilities
  * regardless of specificity, so it silently breaks spacing app-wide. Preflight already does
@@ -414,6 +440,16 @@ body {
   [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
+  }
+  /* The fixed bar would be painted over the text of every page. Not display: none, because the
+     other marks of the logo take their gradient from the one in the bar. */
+  nav[aria-label="Primary"] {
+    opacity: 0 !important;
+  }
+  /* Paper has no backgrounds, so ink that is clipped to the text would not print. */
+  .gradient-text {
+    color: var(--accent-on-chip);
+    background: none;
   }
 }
 

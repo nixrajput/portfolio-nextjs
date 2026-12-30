@@ -260,6 +260,25 @@ describe("getProfile", () => {
     expect(result.stats).toEqual({ years: 4, repos: 60, stars: 250, followers: 42 });
   });
 
+  it("gives null, never 0, for a number that nobody has", async () => {
+    getCachedUserStatsMock.mockResolvedValue(null);
+    _setPeriodRows([]);
+    _setRows([
+      {
+        id: 1,
+        name: "Test",
+        bio: "Bio",
+        stats: { stars: 0 },
+        roles: [],
+        resumeUrl: null,
+        avatarUrl: null,
+        updatedAt: new Date(),
+      },
+    ]);
+    const result = await getProfile();
+    expect(result.stats).toEqual({ years: null, repos: null, stars: null, followers: null });
+  });
+
   it("falls back to the seeded years only when no experience row yields a start year", async () => {
     getCachedUserStatsMock.mockResolvedValue(null);
     _setPeriodRows([{ period: "Present" }]);
