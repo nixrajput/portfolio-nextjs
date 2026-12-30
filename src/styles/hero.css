@@ -1,0 +1,157 @@
+@layer theme, base, components, utilities;
+
+/* The first screen. */
+@layer components {
+  .hero {
+    position: relative;
+    overflow: clip;
+    min-height: 100svh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    padding-block: calc(var(--bar) + 16px) 24px;
+  }
+  .hero-in > * {
+    position: relative;
+  }
+  .hero .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2.6svh;
+    padding: 7px 13px;
+    border-radius: 99px;
+    border: 1px solid var(--border-color);
+    background: var(--surface);
+    font:
+      400 12px/1 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .hero .chip i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--brand-mid);
+    box-shadow: 0 0 9px 2px rgb(var(--brand-mid-rgb) / 0.5);
+  }
+  .hero h1 {
+    font-size: min(19.4vw, 90px);
+    line-height: 0.91;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    text-transform: uppercase;
+    margin-left: -0.055em;
+  }
+  .hero .mask {
+    display: block;
+    padding: 0 0.055em;
+  }
+  .hero .mask > span {
+    display: block;
+    width: fit-content;
+  }
+  .hero .hollow {
+    -webkit-text-stroke: 2px var(--name-stroke);
+    color: transparent;
+    letter-spacing: 0.04em;
+    background:
+      radial-gradient(
+        circle 1.05em at var(--x, -9em) var(--y, 0),
+        rgb(var(--brand-bright-rgb) / 0.95),
+        rgb(var(--brand-mid-rgb) / 0.55) 45%,
+        transparent
+      ),
+      radial-gradient(
+        circle 0.8em at var(--u, -9em) var(--v, 0),
+        rgb(var(--brand-mid-rgb) / 0.6),
+        transparent
+      );
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  .live .hero .mask > span {
+    animation: hero-rise 0.9s var(--out) both;
+  }
+  .live .hero .mask + .mask > span {
+    animation-delay: 0.09s;
+  }
+  @keyframes hero-rise {
+    from {
+      transform: translateY(13%);
+    }
+  }
+  .hero hr {
+    border: 0;
+    height: 1px;
+    background: var(--border-color);
+    margin: 4svh 0 2.6svh;
+  }
+  .hero .roles {
+    overflow: hidden;
+    font:
+      400 15px/1.5 var(--font-geist-mono),
+      monospace;
+    color: var(--soft);
+    white-space: nowrap;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  }
+  .roles .track,
+  .roles .track > span {
+    display: inline-block;
+  }
+  .roles .track > span > * {
+    margin-inline: 1.4em;
+  }
+  .roles i {
+    font-style: normal;
+    opacity: 0.55;
+  }
+  .roles .track > span > i {
+    margin-inline: 0;
+  }
+  .live .roles .track {
+    animation: hero-roles 60s linear infinite;
+  }
+  .live .roles.rest .track {
+    animation-play-state: paused;
+  }
+  @keyframes hero-roles {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  /* Without motion: the roles once, on as many lines as they need. */
+  html:not(.live) .hero .roles {
+    -webkit-mask-image: none;
+    mask-image: none;
+    white-space: normal;
+  }
+  html:not(.live) .roles .track > span + span,
+  html:not(.live) .roles .track > span > i:last-child {
+    display: none;
+  }
+  html:not(.live) .roles .track > span > * {
+    margin-inline: 0 0.8em;
+  }
+  .hero .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 4svh;
+  }
+  @media (min-width: 640px) {
+    .hero h1 {
+      font-size: min(13.5vw, 24svh, 300px);
+    }
+  }
+  @media print {
+    .hero .hero-in {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+}

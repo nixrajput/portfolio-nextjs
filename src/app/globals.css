@@ -353,7 +353,8 @@ html:not(.theme-ready) *::after {
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  /* "clip" and not "hidden": a scroll box here would stop the sticky part of section 2. */
+  overflow-x: clip;
 }
 body {
   background-color: var(--background);
@@ -408,24 +409,6 @@ body {
   }
 }
 
-/* Hero display: transparent fill with a theme-aware stroke */
-@utility text-stroke-name {
-  -webkit-text-stroke: 2px var(--name-stroke);
-  color: transparent;
-  letter-spacing: 0.04em;
-}
-
-/* Text-protection scrim: quiets the ambient gradient under the hero headline
-   block only - corners and edges stay vivid. Both themes via var(--bg). */
-.hero-scrim {
-  background: radial-gradient(
-    95% 64% ellipse at 26% 52%,
-    color-mix(in srgb, var(--bg) 78%, transparent) 0%,
-    color-mix(in srgb, var(--bg) 42%, transparent) 42%,
-    transparent 70%
-  );
-}
-
 /* First-screen entrances are CSS, not framer-motion: they run before (or without) the scripts.
    `backwards` holds the start frame through the delay and leaves no transform behind. */
 @keyframes rise-in {
@@ -434,35 +417,13 @@ body {
     transform: translateY(var(--enter-y, 22px));
   }
 }
-@keyframes mask-up {
-  from {
-    transform: translateY(110%);
-  }
-}
-@keyframes rule-in {
-  from {
-    transform: scaleX(0);
-  }
-}
-.enter-rise,
-.enter-bar {
-  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
-}
 .enter-bar {
   --enter-y: -14px;
   --enter-delay: 0.2s;
-}
-.enter-mask {
-  animation: mask-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
-}
-.enter-rule {
-  animation: rule-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .enter-rise,
-  .enter-bar,
-  .enter-mask,
-  .enter-rule {
+  .enter-bar {
     animation: none;
   }
 }
@@ -472,21 +433,6 @@ body {
   [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
-  }
-}
-
-/* Hero roles marquee: duplicated track, translate by half for a seamless loop */
-@keyframes marquee-left {
-  to {
-    transform: translateX(-50%);
-  }
-}
-.hero-marquee-track {
-  animation: marquee-left 26s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-marquee-track {
-    animation: none;
   }
 }
 

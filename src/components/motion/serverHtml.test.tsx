@@ -25,7 +25,7 @@ const experience = {
 
 describe("server HTML hides nothing", () => {
   it.each([
-    ["Hero", <Hero key="h" profile={{ name: "Ada Lovelace", roles: ["Dev"] }} heroTagline="Hi" />],
+    ["Hero", <Hero key="h" name="Ada Lovelace" roles={["Dev"]} line="Hi" />],
     ["SiteNav", <SiteNav key="n" socials={[]} />],
     ["Reveal", <Reveal key="r">Text</Reveal>],
     ["Experience", <Experience key="e" experiences={[experience]} />],

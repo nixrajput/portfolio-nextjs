@@ -10,6 +10,7 @@ import {
   getRandomTagline,
 } from "@/lib/queries";
 import { Hero } from "@/components/home/Hero";
+import { Drop } from "@/components/home/Drop";
 import { SiteNav } from "@/components/navbar/SiteNav";
 import { Footer } from "@/components/layout/Footer";
 
@@ -78,7 +79,7 @@ export default async function Home() {
   return (
     <>
       <SiteNav
-        tagline={tagline}
+        tagline={tagline ?? "Rise above limits"}
         socials={socials.map((s) => ({ platform: s.platform, url: s.url }))}
         hidden={Object.entries(vis)
           .filter(([, v]) => v === false)
@@ -86,10 +87,13 @@ export default async function Home() {
       />
 
       <Hero
-        profile={{ name: profile.name, roles: profile.roles }}
+        name={profile.name}
+        roles={profile.roles}
+        line={profile.heroTagline}
         sponsorUrl={sponsorUrl}
-        heroTagline={profile.heroTagline}
       />
+
+      {tagline && <Drop text={tagline} />}
 
       {show("about") && (
         <About
