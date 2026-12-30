@@ -1,104 +1,39 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { installMatchMedia } from "@/test/matchMedia";
 import { render, screen } from "@testing-library/react";
-import { Services } from "./Services";
-import type { ServiceRow } from "./Services";
+import { Services, type ServiceRow } from "./Services";
 
-// Mock framer-motion to avoid jsdom animation issues
-vi.mock("framer-motion", () => ({
-  motion: {
-    div: ({
-      children,
-      className,
-      style,
-      ...props
-    }: React.HTMLAttributes<HTMLDivElement> & { style?: React.CSSProperties }) => (
-      <div className={className} style={style} {...props}>
-        {children}
-      </div>
-    ),
-    span: ({
-      children,
-      className,
-      style,
-      ...props
-    }: React.HTMLAttributes<HTMLSpanElement> & { style?: React.CSSProperties }) => (
-      <span className={className} style={style} {...props}>
-        {children}
-      </span>
-    ),
-  },
-  useMotionValue: (initial: number) => ({ set: vi.fn(), get: () => initial }),
-  useSpring: (val: unknown) => val,
-  useTransform: (_: unknown, fn?: (v: number) => unknown) =>
-    fn ? { get: () => fn(0.5) } : { get: () => 0 },
-}));
+const row = (id: number, title: string, order: number): ServiceRow => ({
+  id,
+  title,
+  description: `${title} in full.`,
+  shortDescription: `${title} in short.`,
+  icon: "code",
+  drawing: "web",
+  order,
+});
 
-// Mock Reveal to render children directly
-vi.mock("@/components/motion/Reveal", () => ({
-  Reveal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-// Mock useReducedMotion
-vi.mock("@/hooks/useReducedMotion", () => ({
-  useReducedMotion: vi.fn(() => false),
-}));
-
-const mockServices: ServiceRow[] = [
-  {
-    id: 1,
-    title: "Web Development",
-    description: "Building fast, responsive websites.",
-    shortDescription: null,
-    icon: "Globe",
-    drawing: null,
-    order: 1,
-  },
-  {
-    id: 2,
-    title: "Mobile Apps",
-    description: "Cross-platform apps with Flutter.",
-    shortDescription: null,
-    icon: "Smartphone",
-    drawing: null,
-    order: 2,
-  },
-  {
-    id: 3,
-    title: "API Design",
-    description: "RESTful and GraphQL APIs.",
-    shortDescription: null,
-    icon: "Code",
-    drawing: null,
-    order: 3,
-  },
-];
+// The motion of the section asks for the setting of the system.
+beforeEach(() => installMatchMedia());
 
 describe("Services", () => {
-  it("renders service titles", () => {
-    render(<Services services={mockServices} />);
-    expect(screen.getByText("Web Development")).toBeInTheDocument();
-    expect(screen.getByText("Mobile Apps")).toBeInTheDocument();
-    expect(screen.getByText("API Design")).toBeInTheDocument();
+  it("shows the cards in their order, each with its own wait and ids", () => {
+    const { container } = render(<Services services={[row(1, "Second", 2), row(2, "First", 1)]} />);
+    expect(container.querySelector("section#services")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("What I do");
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "First",
+      "Second",
+    ]);
+    const cards = screen.getAllByRole("article");
+    expect(cards.map((c) => c.style.getPropertyValue("--k"))).toEqual(["0", "1"]);
+    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("renders service descriptions", () => {
-    render(<Services services={mockServices} />);
-    expect(screen.getByText("Building fast, responsive websites.")).toBeInTheDocument();
-    expect(screen.getByText("Cross-platform apps with Flutter.")).toBeInTheDocument();
-  });
-
-  it("renders section heading", () => {
-    render(<Services services={mockServices} />);
-    expect(screen.getByText("What I do")).toBeInTheDocument();
-  });
-
-  it("renders the services section with correct id", () => {
-    const { container } = render(<Services services={mockServices} />);
-    expect(container.querySelector("#services")).toBeTruthy();
-  });
-
-  it("renders empty state gracefully", () => {
-    render(<Services services={[]} />);
-    expect(screen.getByText("What I do")).toBeInTheDocument();
+  it("says so when there is none", () => {
+    const { container } = render(<Services services={[]} />);
+    expect(screen.getByText("No services listed yet.")).toBeInTheDocument();
+    expect(container.querySelector(".svc-grid")).toBeNull();
   });
 });

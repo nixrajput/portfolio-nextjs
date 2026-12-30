@@ -1,0 +1,89 @@
+@layer theme, base, components, utilities;
+
+/* FAQ: lines only. The drop at the end of a question turns, and the answer runs out below it.
+ * Each question is a <details>, so it works without a script. */
+@layer components {
+  #faq {
+    padding-block: var(--pad);
+    scroll-margin-top: calc(100px - var(--pad));
+  }
+  .asks {
+    border-top: 1px solid var(--border-color);
+    interpolate-size: allow-keywords;
+  }
+  .ask {
+    min-width: 0;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .ask summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 14px 0;
+    border-radius: var(--r1);
+    font-size: 20px;
+    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ask summary::-webkit-details-marker {
+    display: none;
+  }
+  .ask summary span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ask-drop {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 58% 12% 56% 60% / 58% 12% 56% 60%;
+    background: var(--chip-surface);
+    color: var(--accent-on-chip);
+    font-size: 20px;
+  }
+  .ask[open] .ask-drop {
+    background: var(--fill);
+    color: #fff;
+    transform: rotate(180deg);
+  }
+  .live .ask-drop {
+    transition:
+      transform 0.45s var(--spring),
+      border-radius 0.3s;
+  }
+  .ask p {
+    max-width: 76ch;
+    padding: 0 64px 22px 0;
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+  @media (hover: hover) {
+    .ask summary:hover {
+      color: var(--period);
+    }
+    .ask:not([open]) summary:hover .ask-drop {
+      border-radius: 50%;
+    }
+  }
+  .live .ask::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      height 0.36s var(--out),
+      opacity 0.25s,
+      content-visibility 0.36s allow-discrete;
+  }
+  .live .ask[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+}

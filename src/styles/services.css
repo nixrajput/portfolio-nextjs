@@ -1,0 +1,183 @@
+@layer theme, base, components, utilities;
+
+/* Services: at first a title, a drawing and one sentence. The drop in the corner grows and floods
+ * the card with the full text. The flood shares the cell of the first view, so that a card has one
+ * height, folded or open: it moves nothing when it folds. art.css moves the drawing. */
+@layer components {
+  #services {
+    padding-block: var(--pad);
+    scroll-margin-top: calc(100px - var(--pad));
+  }
+  .svc-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .svc {
+    --at: calc(100% - 40px) calc(100% - 40px);
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+    border-radius: var(--r3) var(--r3) var(--r1) var(--r3);
+    border: 1px solid var(--border-color);
+    background: var(--surface);
+  }
+  .svc[data-ready] {
+    cursor: pointer;
+  }
+  .svc > * {
+    grid-column: 1;
+  }
+  .svc :is(h3, .same) {
+    padding: 22px 24px 0;
+    font-size: 21px;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .svc h3 {
+    grid-row: 1;
+  }
+  .svc .first {
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+    min-height: 206px;
+    padding: 14px 24px 24px;
+  }
+  .svc .first p {
+    min-height: 3em;
+    font-size: 15px;
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+  .svc .flood {
+    grid-row: 1 / -1;
+    z-index: 2;
+    color: #fff;
+    background: var(--fill);
+  }
+  .svc .tale {
+    padding: 10px 24px 78px;
+    font-size: 15px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .svc-turn {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    font-size: 20px;
+    color: #fff;
+  }
+  .svc:not([data-ready]) .svc-turn {
+    visibility: hidden;
+  }
+  .svc:not([data-folded]) .svc-turn {
+    outline-color: #fff;
+  }
+  .svc:not([data-folded]) .svc-turn .i {
+    transform: rotate(180deg);
+  }
+
+  /* The drop under the flood runs ahead of it. */
+  .svc[data-ready]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--brand-bright);
+    opacity: 0.6;
+    clip-path: circle(142% at var(--at));
+  }
+  .svc[data-ready] .flood {
+    clip-path: circle(142% at var(--at));
+  }
+  .svc[data-folded]::before {
+    clip-path: circle(24px at var(--at));
+  }
+  .svc[data-folded] .flood {
+    clip-path: circle(24px at var(--at));
+    pointer-events: none;
+  }
+  .svc[data-folded] :is(.tale, .same) {
+    visibility: hidden;
+  }
+
+  .live .svc-turn .i {
+    transition: transform 0.45s var(--spring);
+  }
+  /* A card that folds as its script arrives starts from no clip-path, so it does not move. */
+  .live .svc[data-ready] .flood {
+    transition: clip-path 0.6s cubic-bezier(0.4, 0.1, 0.6, 1);
+  }
+  .live .svc[data-ready]::before {
+    transition: clip-path 0.48s cubic-bezier(0.4, 0.1, 0.6, 1);
+  }
+  .live .svc[data-folded] .flood {
+    transition: clip-path 0.4s cubic-bezier(0.3, 0.5, 0.3, 1);
+  }
+  .live .svc[data-folded]::before {
+    transition: clip-path 0.48s cubic-bezier(0.3, 0.5, 0.3, 1);
+  }
+  .live .svc[data-folded] :is(.tale, .same) {
+    transition: visibility 0s 0.4s;
+  }
+
+  @media (hover: hover) {
+    .svc[data-folded]:hover::before {
+      clip-path: circle(33px at var(--at));
+    }
+    .svc[data-ready]:hover {
+      border-color: rgb(var(--brand-mid-rgb) / 0.45);
+    }
+  }
+  @media (scripting: enabled) {
+    /* Room for the button. */
+    .svc:has(> .svc-turn) .first p {
+      max-width: calc(100% - 76px);
+    }
+  }
+  /* Without a script, and on paper, the full text stands below the first view. */
+  @media (scripting: none), print {
+    .svc .svc-turn,
+    .svc .same,
+    .svc[data-ready]::before {
+      display: none;
+    }
+    .svc .flood {
+      grid-row: auto;
+    }
+    .svc[data-ready] .flood {
+      clip-path: none;
+    }
+    .svc .tale {
+      padding-bottom: 24px;
+    }
+    .svc[data-folded] .tale {
+      visibility: visible;
+    }
+  }
+  @media (min-width: 700px) {
+    .svc-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1080px) {
+    .svc-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

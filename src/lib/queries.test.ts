@@ -141,6 +141,7 @@ describe("getFundingLinks", () => {
         label: "GitHub Sponsors",
         url: "https://github.com/sponsors/x",
         primary: true,
+        drawing: "mug",
         order: 0,
         id: 1,
       },
@@ -148,6 +149,7 @@ describe("getFundingLinks", () => {
         label: "Buy Me a Coffee",
         url: "https://buymeacoffee.com/x",
         primary: false,
+        drawing: null,
         order: 1,
         id: 2,
       },
@@ -158,12 +160,14 @@ describe("getFundingLinks", () => {
       label: "GitHub Sponsors",
       url: "https://github.com/sponsors/x",
       primary: true,
+      drawing: "mug",
       order: 0,
     });
     expect(result[1]).toEqual({
       label: "Buy Me a Coffee",
       url: "https://buymeacoffee.com/x",
       primary: false,
+      drawing: null,
       order: 1,
     });
   });

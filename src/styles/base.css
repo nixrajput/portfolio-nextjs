@@ -88,6 +88,12 @@
   .head {
     margin-bottom: clamp(24px, 3vw, 40px);
   }
+  .head h2 {
+    font-size: clamp(34px, 4.4vw, 56px);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
   .label {
     display: flex;
     align-items: center;
@@ -109,6 +115,23 @@
     flex: 1;
     height: 1px;
     background: var(--border-color);
+  }
+
+  /* The sections that stand in the middle: Support and Contact. */
+  .mid-sec {
+    padding-block: var(--pad);
+    scroll-margin-top: calc(100px - var(--pad));
+    text-align: center;
+  }
+  .head.mid {
+    margin-bottom: 14px;
+  }
+  .head.mid .label {
+    justify-content: center;
+  }
+  .mid-sec p,
+  .mid-sec .label {
+    color: var(--soft);
   }
 
   /* Comes up once. Only a script hides it: it adds "wait" below the screen and takes it off. */

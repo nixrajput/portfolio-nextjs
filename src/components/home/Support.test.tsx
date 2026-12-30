@@ -1,146 +1,65 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { installMatchMedia } from "@/test/matchMedia";
-import { Support, type FundingRow } from "./Support";
+import { Support } from "./Support";
+import type { FundingRow } from "@/lib/queries";
 
-vi.mock("@/components/motion/Reveal", () => ({
-  Reveal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-// Magnetic renders for real and reads matchMedia via useReducedMotion
-beforeEach(() => installMatchMedia());
+const link = (label: string, order: number, over: Partial<FundingRow> = {}): FundingRow => ({
+  label,
+  url: `https://example.test/${order}`,
+  primary: false,
+  drawing: null,
+  order,
+  ...over,
+});
+const names = () => screen.getAllByRole("link").map((a) => a.textContent);
 
 describe("Support", () => {
-  it("renders null if no funding rows", () => {
+  it("is not there without a funding link", () => {
     const { container } = render(<Support funding={[]} />);
-    expect(container.firstChild).toBeNull();
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders the primary funding link as the lead CTA", () => {
-    const funding: FundingRow[] = [
-      {
-        label: "GitHub Sponsors",
-        url: "https://github.com/sponsors/nixrajput",
-        primary: true,
-        order: 1,
-      },
-    ];
-
-    render(<Support funding={funding} />);
-
-    const primaryLink = screen.getByRole("link", { name: /github sponsors/i });
-    // Primary variant carries the full brand gradient background
-    expect(primaryLink.className).toMatch(/bg-\(image:--gradient-brand\)/);
-    expect(primaryLink).toHaveClass("text-white");
+  it("puts the primary link first, then the others in their order", () => {
+    render(
+      <Support
+        funding={[link("Coffee", 3), link("Ko-fi", 2), link("Sponsors", 4, { primary: true })]}
+      />,
+    );
+    expect(names()).toEqual(["Sponsors", "Ko-fi", "Coffee"]);
   });
 
-  it("renders secondary funding links as outlined buttons", () => {
-    const funding: FundingRow[] = [
-      {
-        label: "GitHub Sponsors",
-        url: "https://github.com/sponsors/nixrajput",
-        primary: true,
-        order: 1,
-      },
-      {
-        label: "Ko-fi",
-        url: "https://ko-fi.com/nixrajput",
-        primary: false,
-        order: 2,
-      },
-      {
-        label: "Buy Me a Coffee",
-        url: "https://buymeacoffee.com/nixrajput",
-        primary: false,
-        order: 3,
-      },
-    ];
-
-    render(<Support funding={funding} />);
-
-    const kofiLink = screen.getByRole("link", { name: /ko-fi/i });
-    const bmaLink = screen.getByRole("link", { name: /buy me a coffee/i });
-
-    // Button secondary variant uses border-border token
-    expect(kofiLink).toHaveClass("border");
-    expect(bmaLink).toHaveClass("border");
+  it("takes the first by order when none is primary", () => {
+    render(<Support funding={[link("Coffee", 2), link("Ko-fi", 1)]} />);
+    expect(names()).toEqual(["Ko-fi", "Coffee"]);
   });
 
-  it("sorts funding links by order", () => {
-    const funding: FundingRow[] = [
-      {
-        label: "Ko-fi",
-        url: "https://ko-fi.com/nixrajput",
-        primary: false,
-        order: 3,
-      },
-      {
-        label: "GitHub Sponsors",
-        url: "https://github.com/sponsors/nixrajput",
-        primary: true,
-        order: 1,
-      },
-      {
-        label: "Buy Me a Coffee",
-        url: "https://buymeacoffee.com/nixrajput",
-        primary: false,
-        order: 2,
-      },
-    ];
-
-    render(<Support funding={funding} />);
-
-    const links = screen.getAllByRole("link");
-    expect(links[0]).toHaveTextContent("GitHub Sponsors");
-    expect(links[1]).toHaveTextContent("Buy Me a Coffee");
-    expect(links[2]).toHaveTextContent("Ko-fi");
+  it("opens each link in a new tab, with an arrow on all but the primary", () => {
+    render(<Support funding={[link("Sponsors", 1, { primary: true }), link("Ko-fi", 2)]} />);
+    const [first, second] = screen.getAllByRole("link");
+    for (const a of [first, second]) {
+      expect(a).toHaveAttribute("target", "_blank");
+      expect(a).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(first.querySelector("svg.i")).toBeNull();
+    expect(second.querySelector("svg.i")).toHaveAttribute("aria-hidden", "true");
+    expect(second).toHaveAccessibleName("Ko-fi");
   });
 
-  it("opens funding links in a new tab (target=_blank)", () => {
-    const funding: FundingRow[] = [
-      {
-        label: "GitHub Sponsors",
-        url: "https://github.com/sponsors/nixrajput",
-        primary: true,
-        order: 1,
-      },
-      {
-        label: "Ko-fi",
-        url: "https://ko-fi.com/nixrajput",
-        primary: false,
-        order: 2,
-      },
-    ];
-
-    render(<Support funding={funding} />);
-
-    const links = screen.getAllByRole("link");
-    links.forEach((link) => {
-      expect(link.getAttribute("target")).toBe("_blank");
-      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    });
-  });
-
-  it("uses first funding link as primary if no primary flag", () => {
-    const funding: FundingRow[] = [
-      {
-        label: "Ko-fi",
-        url: "https://ko-fi.com/nixrajput",
-        primary: false,
-        order: 1,
-      },
-      {
-        label: "Buy Me a Coffee",
-        url: "https://buymeacoffee.com/nixrajput",
-        primary: false,
-        order: 2,
-      },
-    ];
-
-    render(<Support funding={funding} />);
-
-    const kofiLink = screen.getByRole("link", { name: /ko-fi/i });
-    // Falls back to the first row as primary (full gradient background)
-    expect(kofiLink.className).toMatch(/bg-\(image:--gradient-brand\)/);
+  it("draws the chosen vessel, and the heart for none or an unknown one", () => {
+    render(
+      <Support
+        funding={[
+          link("A", 1),
+          link("B", 2, { drawing: "mug" }),
+          link("C", 3, { drawing: "gone" }),
+        ]}
+      />,
+    );
+    const outlines = screen
+      .getAllByRole("link")
+      .map((a) => a.querySelector("svg.cupful .inside")!.getAttribute("d"));
+    expect(outlines[0]).toMatch(/^M44 72/);
+    expect(outlines[1]).toMatch(/^M20 22/);
+    expect(outlines[2]).toBe(outlines[0]);
   });
 });
