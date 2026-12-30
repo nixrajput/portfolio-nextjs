@@ -79,7 +79,7 @@ export const fundingLinkInsertSchema = z.object({
 });
 
 export const taglineInsertSchema = z.object({
-  text: z.string().min(1),
+  text: z.string().trim().min(1),
   active: z.boolean().default(true),
   order: z.number().int().nonnegative().default(0),
 });

@@ -160,6 +160,7 @@ test("pill copies the options, jumps to the chosen one without motion, and off r
   );
   const box = document.createElement("div");
   box.innerHTML = '<a class="opt" href="#a">One</a><a class="opt" href="#b">Two</a>';
+  document.body.append(box);
   const second = box.children[1];
   for (const [key, value] of [
     ["offsetLeft", 40],
@@ -200,4 +201,28 @@ test("pill copies the options, jumps to the chosen one without motion, and off r
   expect(over.hasAttribute("inert")).toBe(true);
   p.off();
   expect(box.querySelector(".pill")).toBeNull();
+  box.remove();
+});
+
+// A page that is left takes the box away before the pill hears off().
+test("pill asks for nothing when its box has left the page", () => {
+  let resize = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(cb: () => void) {
+        resize = cb;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const box = document.createElement("div");
+  document.body.append(box);
+  const wanted = vi.fn(() => null);
+  const p = pill(box, wanted);
+  box.remove();
+  resize();
+  expect(wanted).not.toHaveBeenCalled();
+  p.off();
 });

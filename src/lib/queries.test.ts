@@ -348,10 +348,10 @@ describe("getRandomTagline", () => {
     expect(result).toBe("Rise above limits");
   });
 
-  it("returns fallback when no active taglines exist", async () => {
+  it("returns null without an active tagline", async () => {
     _setRows([]);
     const result = await getRandomTagline();
-    expect(result).toBe("Rise above limits");
+    expect(result).toBeNull();
   });
 
   it("returns one of the texts when multiple taglines exist", async () => {

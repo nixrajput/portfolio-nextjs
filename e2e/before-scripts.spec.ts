@@ -29,8 +29,11 @@ test.describe("with the scripts held back", () => {
 
     await expect(page.getByRole("link", { name: /view work/i })).toBeInViewport();
     await expect(page.getByRole("button", { name: /open menu/i })).toBeInViewport();
+    // The controls of the bar itself: the closed menus below it are meant to be invisible.
+    const bar = "nav[aria-label=Primary] > .row > a, nav[aria-label=Primary] .tools > button";
+    await expect(page.locator(`:is(${bar})`)).toHaveCount(3);
     await expect
-      .poll(() => invisibleText(page, "nav a, nav button, #hero h1, #hero p, #hero a"))
+      .poll(() => invisibleText(page, `:is(${bar}), #hero h1, #hero p, #hero a`))
       .toEqual([]);
   });
 
@@ -60,7 +63,10 @@ test.describe("with JavaScript off", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator("#hero h1 > span > span").first()).toBeInViewport({ ratio: 0.9 });
     await expect(page.getByRole("link", { name: /view work/i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /open menu/i })).toBeVisible();
+    // They need a script, so they do not show without one.
+    await expect(page.locator("nav[aria-label=Primary] > .row > .tools > button")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: /open menu/i })).toBeHidden();
+    await expect(page.locator("nav[aria-label=Primary] > .row > .tools")).toBeHidden();
 
     const headings = page.locator("main > section h2");
     await expect.poll(() => headings.count()).toBeGreaterThan(3);
@@ -112,7 +118,11 @@ test("the bar keeps its background after a reload in mid page", async ({ page })
   // Retried: a scroll before React runs reaches no listener.
   await expect(async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.evaluate(() => window.scrollTo(0, 1500));
+    // Past section 2: the bar has no background while the drop lies under it.
+    await page.locator("#about").evaluate((el) => {
+      el.scrollIntoView({ behavior: "instant" });
+      window.scrollBy({ top: 300, behavior: "instant" });
+    });
     await expect(backdrop).toHaveCSS("opacity", "1", { timeout: 500 });
   }).toPass();
 

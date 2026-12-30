@@ -126,7 +126,8 @@ export function pill(
     } else run(task);
   };
 
-  const eye = new ResizeObserver(() => go(true));
+  // A page that is left takes the box away, and its refs, before off() runs.
+  const eye = new ResizeObserver(() => box.isConnected && go(true));
   // An option can change its size while the box keeps its own, for example when a font arrives.
   for (const el of [box, ...options]) eye.observe(el);
 

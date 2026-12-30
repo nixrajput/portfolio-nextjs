@@ -1,0 +1,598 @@
+@layer theme, base, components, utilities;
+
+/* The bar, the logo, the appearance menu and the full-screen menu. */
+@layer components {
+  /* Bar. Below the dialogs of the page (50), above the menu and the page. */
+  .bar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 48;
+    height: var(--bar);
+  }
+  .bar .ground {
+    position: absolute;
+    inset: 0 0 -1px;
+    border-bottom: 1px solid var(--border-color);
+    background: color-mix(in srgb, var(--bg) 74%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .bar.on .ground {
+    opacity: 1;
+  }
+  /* "clear": the liquid of section 2 lies under the bar. */
+  .live .bar.clear .ground,
+  .bar.open .ground {
+    opacity: 0;
+  }
+  .bar .row {
+    position: relative;
+    height: var(--bar);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .bar .logo {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -6px;
+    border-radius: var(--r1);
+  }
+  .bar .motto {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    font:
+      400 12px/1 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  .bar .motto i {
+    font-style: normal;
+    margin-right: 10px;
+    color: var(--period);
+  }
+  @media (max-width: 767px) {
+    .bar .motto {
+      display: none;
+    }
+  }
+  .bar .tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: -10px;
+  }
+  /* Both buttons need a script. */
+  @media (scripting: none) {
+    .bar .tools {
+      display: none;
+    }
+    /* No script shows it, and the bar must read over the band of section 2. */
+    .bar .ground {
+      opacity: 1;
+    }
+  }
+  .bar .round {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 18px;
+  }
+  .bar .menu-btn {
+    height: 44px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 99px;
+    font:
+      400 12px/1 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .bar .words {
+    display: grid;
+    text-align: right;
+    overflow: hidden;
+  }
+  .bar .words span {
+    grid-area: 1/1;
+    transition:
+      translate 0.32s var(--out),
+      opacity 0.2s;
+    padding-block: 4px;
+  }
+  .bar .words span + span {
+    translate: 0 100%;
+    opacity: 0;
+  }
+  .bar .bars {
+    position: relative;
+    width: 22px;
+    height: 14px;
+  }
+  .bar .bars i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 3.5px;
+    height: 1.5px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform 0.32s var(--out);
+  }
+  .bar .bars i + i {
+    top: 9px;
+  }
+  .bar.open .words span {
+    translate: 0 -100%;
+    opacity: 0;
+  }
+  .bar.open .words span + span {
+    translate: 0;
+    opacity: 1;
+  }
+  .bar.open .bars i {
+    transform: translateY(2.75px) rotate(45deg);
+  }
+  .bar.open .bars i + i {
+    transform: translateY(-2.75px) rotate(-45deg);
+  }
+  html:not(.live) .bar :is(.words span, .bars i, .ground) {
+    transition: none;
+  }
+
+  /* A white copy of the bar. Section 2 shows it where its liquid lies under the bar. */
+  .bar .dip {
+    position: absolute;
+    inset: 0 0 -1px;
+    overflow: hidden;
+    color: #fff;
+    pointer-events: none;
+    visibility: hidden;
+    background: var(--fill) 0 0 / 100% calc(100lvh + var(--skirt)) no-repeat;
+    clip-path: circle(0);
+  }
+  .live .bar .dip {
+    transition: opacity 0.16s 0.14s;
+  }
+  .bar.open .dip {
+    opacity: 0;
+    transition-delay: 0s;
+  }
+  .bar .dip .motto,
+  .bar .dip .motto i {
+    color: #fff;
+  }
+  .bar .dip .dot {
+    display: none;
+  }
+  .bar .dip .n path {
+    stroke: #fff;
+  }
+  .bar .dip .row {
+    visibility: var(--ink, hidden);
+  }
+  .bar .dip .ringed {
+    outline-color: #fff;
+  }
+  .bar .tint {
+    position: absolute;
+    inset: 0;
+    background: var(--brand-bright);
+    opacity: 0;
+  }
+
+  .skip {
+    position: absolute;
+    left: var(--gut);
+    top: -60px;
+    z-index: 49;
+    padding: 0 18px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    border-radius: 99px;
+    background: var(--fill);
+    color: #fff;
+    font-weight: 500;
+  }
+  .skip:focus {
+    position: fixed;
+    top: 10px;
+  }
+
+  /* The logo is alive: the dot is a drop on the tip of the N, the N gives way like a springboard. */
+  /* Not only in the bar: a "logo" link of the footer moves in the same way. */
+  .n g,
+  .n .bend {
+    transform-box: view-box;
+  }
+  .n .bend {
+    transform-origin: 16px 24px;
+  }
+  .n .ball {
+    transform-origin: 21px 14px;
+  }
+  @media (hover: hover) {
+    .live .logo:not(.hop):hover .ball {
+      animation: wob 0.8s;
+    }
+    .live .logo:not(.hop):hover .bend {
+      animation: lean 0.8s;
+    }
+  }
+  .live .logo:not(.hop):focus-visible .ball {
+    animation: wob 0.8s;
+  }
+  .live .logo:not(.hop):focus-visible .bend {
+    animation: lean 0.8s;
+  }
+  @keyframes wob {
+    18% {
+      transform: translateY(1.6px) scale(1.28, 0.72);
+    }
+    38% {
+      transform: translateY(-2.4px) scale(0.8, 1.24);
+    }
+    56% {
+      transform: scale(1.14, 0.87);
+    }
+    74% {
+      transform: translateY(-0.6px) scale(0.95, 1.06);
+    }
+  }
+  @keyframes lean {
+    18% {
+      transform: scale(1.05, 0.9);
+    }
+    40% {
+      transform: scale(0.96, 1.07);
+    }
+    60% {
+      transform: scale(1.02, 0.97);
+    }
+    80% {
+      transform: none;
+    }
+  }
+  .live .hop .ball {
+    animation: hop 0.74s;
+  }
+  .live .hop .bend {
+    animation: bend 0.74s;
+  }
+  .live .hop .sp {
+    animation: sp 0.74s;
+  }
+  @keyframes hop {
+    0% {
+      transform: none;
+    }
+    13% {
+      transform: translateY(3px) scale(1.36, 0.62);
+      animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1);
+    }
+    38% {
+      transform: translateY(-15px) scale(0.8, 1.24);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+    }
+    58% {
+      transform: translateY(3px) scale(1.55, 0.45);
+    }
+    72% {
+      transform: translateY(-4px) scale(0.86, 1.16);
+    }
+    86% {
+      transform: translateY(0.5px) scale(1.1, 0.9);
+    }
+  }
+  @keyframes bend {
+    13% {
+      transform: scale(1.09, 0.84);
+    }
+    26% {
+      transform: scale(0.97, 1.05);
+    }
+    38%,
+    54% {
+      transform: none;
+    }
+    60% {
+      transform: scale(1.13, 0.76);
+    }
+    74% {
+      transform: scale(0.95, 1.08);
+    }
+    87% {
+      transform: scale(1.02, 0.98);
+    }
+  }
+  @keyframes sp {
+    0%,
+    57% {
+      opacity: 0;
+      transform: none;
+    }
+    60% {
+      opacity: 1;
+      transform: none;
+      animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1);
+    }
+    80% {
+      opacity: 1;
+      transform: translate(var(--dx), var(--dy));
+    }
+    100% {
+      opacity: 0;
+      transform: translate(calc(var(--dx) * 1.25), calc(var(--dy) + 11px)) scale(0.4);
+    }
+  }
+
+  /* Appearance */
+  .looks {
+    position: absolute;
+    right: calc(var(--gut) - 10px);
+    top: calc(100% + 8px);
+    width: 264px;
+    padding: 16px;
+    border-radius: 24px;
+    border: 1px solid var(--border-color);
+    background: var(--sheet);
+    box-shadow: var(--shade-2);
+    visibility: hidden;
+    opacity: 0;
+    transform-origin: calc(100% - 130px) 0;
+    max-height: calc(100svh - var(--bar) - 16px);
+    overflow-y: auto;
+    /* A scroll of the page closes the panel. */
+    overscroll-behavior: contain;
+  }
+  .live .looks {
+    scale: 0.94;
+    transition:
+      opacity 0.14s,
+      scale 0.16s var(--out),
+      visibility 0s 0.16s;
+  }
+  .looks.open {
+    visibility: visible;
+    opacity: 1;
+    /* It stays still and live while new colours spread over the page. */
+    view-transition-name: looks;
+  }
+  .live .looks.open {
+    scale: 1;
+    transition:
+      opacity 0.18s,
+      scale 0.3s var(--out);
+  }
+  .looks .cap {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--soft);
+    margin: 0 0 8px 4px;
+  }
+  .looks .choices + .cap {
+    margin-top: 16px;
+  }
+  @media (hover: hover) {
+    .looks .choices > .opt:hover {
+      color: var(--fg);
+    }
+  }
+  .looks .modes {
+    gap: 2px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--r2);
+    padding: 4px;
+  }
+  .looks .modes .opt {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    min-height: 56px;
+    border-radius: 16px;
+  }
+  .looks .modes .opt .i {
+    font-size: 16px;
+  }
+  .looks .pals {
+    flex-direction: column;
+  }
+  .looks .pals .opt {
+    gap: 12px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .looks .swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--sheet);
+  }
+  .looks .switch {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 12px;
+    padding: 12px 4px 0;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 500;
+    border-top: 1px solid var(--border-color);
+  }
+  .looks .knob {
+    width: 44px;
+    height: 26px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--fg) 52%, transparent);
+    padding: 3px;
+    transition: background-color 0.2s;
+  }
+  .looks .knob i {
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .looks [aria-checked="true"] .knob {
+    background: var(--brand-fill);
+  }
+  .looks [aria-checked="true"] .knob i {
+    transform: translateX(18px);
+  }
+  .live .looks .knob i {
+    transition: transform 0.3s var(--out);
+  }
+
+  /* Menu: a drop grows out of its button, a sheet of paper follows inside it. */
+  .menu {
+    position: fixed;
+    inset: 0;
+    z-index: 47;
+    visibility: hidden;
+  }
+  .menu[data-shown] {
+    visibility: visible;
+  }
+  .menu[data-shown] .wave {
+    will-change: clip-path;
+  }
+  .menu .wave {
+    position: absolute;
+    inset: 0;
+    clip-path: circle(0);
+  }
+  .menu .lead {
+    background: var(--fill);
+  }
+  .menu .paper {
+    background: var(--sheet);
+  }
+  .menu .menu-in {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding-top: calc(var(--bar) + 8px);
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  .menu .list {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: auto 0;
+    margin-left: -20px;
+    gap: clamp(0px, 0.6vh, 8px);
+  }
+  .menu .list .opt {
+    gap: 16px;
+    padding: 0 24px 0 20px;
+    /* 8.6svh is for 8 links. More links share the same height, so that the foot stays on screen. */
+    min-height: clamp(44px, min(8.6svh, 69svh / var(--n)), 84px);
+    font-weight: 800;
+    font-size: clamp(24px, 5.4svh, 54px);
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  /* ">": the white copy of the pill holds ".opt" too. */
+  .menu .list > .opt {
+    scroll-margin-block: calc(var(--bar) + 8px) 20px;
+    color: var(--fg);
+  }
+  .menu .list .opt b {
+    font:
+      500 12px/1 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0.2em;
+    color: var(--soft);
+  }
+  .live .menu .list .opt > * {
+    transition:
+      opacity 0.16s,
+      translate 0.16s;
+  }
+  .live .menu:not(.open) .list .opt > * {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  .live .menu.open .list .opt > * {
+    transition:
+      opacity 0.3s,
+      translate 0.5s cubic-bezier(0.2, 0.7, 0.3, 1);
+    transition-delay: calc(170ms + var(--i) * 34ms);
+  }
+  .menu .menu-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 24px;
+    border-top: 1px solid var(--border-color);
+    padding-top: 8px;
+    margin-top: 12px;
+    font:
+      400 13px/1.4 var(--font-geist-mono),
+      monospace;
+    align-items: center;
+    color: var(--soft);
+  }
+  .menu .menu-foot span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  .menu .menu-foot .link {
+    font: inherit;
+    font-weight: 500;
+    min-width: 44px;
+  }
+  .menu .menu-foot .link:not(:hover, :focus-visible) {
+    color: var(--fg);
+  }
+  .menu .menu-foot span:first-child {
+    margin-left: -8px;
+  }
+  /* The scroll lock of the open menu. */
+  html.locked {
+    overflow: hidden;
+  }
+
+  /* A theme change and a long jump spread as a drop (lib/liquid/spread.ts). No "pointer-events:
+     none" here: Firefox then clicks what lies behind the appearance panel. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-group(looks),
+  ::view-transition-new(looks) {
+    animation: none;
+  }
+  ::view-transition-old(looks) {
+    display: none;
+  }
+  /* A fixed bar prints on every page, over the text. */
+  @media print {
+    .bar {
+      position: absolute;
+    }
+  }
+}

@@ -133,9 +133,9 @@ export async function getFundingLinks(): Promise<FundingRow[]> {
 
 // The pick happens in JS, so the tagline rotates once per ISR regeneration rather than per
 // visitor - see the revalidate window in app/page.tsx.
-export async function getRandomTagline(): Promise<string> {
+export async function getRandomTagline(): Promise<string | null> {
   const rows = await db.select().from(taglines).where(eq(taglines.active, true));
-  if (rows.length === 0) return "Rise above limits";
+  if (rows.length === 0) return null;
   const pick = rows[Math.floor(Math.random() * rows.length)];
   return pick.text;
 }
