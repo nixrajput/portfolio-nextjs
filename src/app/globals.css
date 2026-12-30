@@ -131,6 +131,7 @@
   --color-brand-deep: #155e75;
   --color-brand-mid: #0891b2;
   --color-brand-bright: #22d3ee;
+  --brand-fill: #0d7d9a;
   --gradient-brand: linear-gradient(135deg, #155e75 0%, #0891b2 100%);
 }
 [data-palette="glacier"]:not(.dark) {
@@ -171,6 +172,7 @@
   --color-brand-deep: #7c2d12;
   --color-brand-mid: #d97706;
   --color-brand-bright: #fbbf24;
+  --brand-fill: #b4590b;
   --gradient-brand: linear-gradient(135deg, #7c2d12 0%, #d97706 100%);
 }
 [data-palette="ember"]:not(.dark) {
@@ -211,6 +213,7 @@
   --color-brand-deep: #14532d;
   --color-brand-mid: #059669;
   --color-brand-bright: #34d399;
+  --brand-fill: #098358;
   --gradient-brand: linear-gradient(135deg, #14532d 0%, #059669 100%);
 }
 [data-palette="verdant"]:not(.dark) {
@@ -251,6 +254,7 @@
   --color-brand-deep: #831843;
   --color-brand-mid: #db2777;
   --color-brand-bright: #fb7185;
+  --brand-fill: #d72674;
   --gradient-brand: linear-gradient(135deg, #831843 0%, #db2777 100%);
 }
 [data-palette="magenta"]:not(.dark) {
@@ -279,6 +283,64 @@
   --accent-on-chip: #fda4af;
   --chip-surface: #2a0a16;
   --gradient-ink: linear-gradient(135deg, #fb7185 0%, #fecdd3 100%);
+}
+
+/* Tokens of the liquid design. --brand-fill is the light end of the fill: each palette darkens its
+ * mid colour until white text on it reaches 4.5:1. .dark and [data-palette] are named below so
+ * that the var() inside is resolved again on them. */
+:root {
+  --brand-fill: var(--brand-mid);
+  --sheet: color-mix(in srgb, var(--bg) 60%, #fff);
+  --r1: 14px;
+  --r2: 20px;
+  --r3: 28px;
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: linear(
+    0,
+    0.023 2.8%,
+    0.094 6%,
+    0.182 9%,
+    0.393 15.5%,
+    0.591 22.2%,
+    0.738 28.7%,
+    0.844 35.5%,
+    0.921 43.2%,
+    0.972 53.2%,
+    0.995 65.5%,
+    1
+  );
+  --spring2: linear(
+    0,
+    0.075,
+    0.228,
+    0.391,
+    0.537,
+    0.657,
+    0.751,
+    0.822,
+    0.874,
+    0.912,
+    0.939,
+    0.958,
+    0.971,
+    0.98,
+    0.987,
+    0.991,
+    0.994,
+    0.996,
+    0.997,
+    0.998,
+    1
+  );
+}
+.dark {
+  --sheet: color-mix(in srgb, var(--bg) 35%, var(--chip-surface));
+}
+:root,
+.dark,
+[data-palette] {
+  --soft: color-mix(in srgb, var(--fg) 80%, transparent);
+  --fill: linear-gradient(135deg, var(--brand-deep), var(--brand-fill));
 }
 
 /* Do NOT add a universal `* { margin: 0 }` reset here: unlayered CSS beats layered utilities
