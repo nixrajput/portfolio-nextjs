@@ -70,50 +70,69 @@
       display: inline;
     }
   }
-  .live .drop {
-    height: 265svh;
+  /* Paper gets the calm band: motion is for screens only. */
+  @media screen {
+    .live .drop {
+      height: 265svh;
+    }
+    .live .drop .pin {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+    }
+    .live .drop .say {
+      inset: 0 0 auto;
+      height: 100svh;
+    }
+    /* Hidden until the script paints it. The sentence below stays readable without it. */
+    .live .drop .sea {
+      inset: 0 0 auto;
+      height: calc(100lvh + var(--skirt));
+      visibility: hidden;
+      clip-path: none;
+    }
+    .live .drop .halo {
+      display: block;
+      position: absolute;
+      left: -160px;
+      top: -160px;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      background: radial-gradient(
+        closest-side,
+        rgb(var(--brand-bright-rgb) / 0.55),
+        rgb(var(--brand-mid-rgb) / 0.16) 50%,
+        transparent
+      );
+      opacity: 0;
+    }
+    .live .drop .glint {
+      display: block;
+      position: absolute;
+      left: -10px;
+      top: -6px;
+      width: 20px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, #fff, transparent);
+      opacity: 0;
+    }
   }
-  .live .drop .pin {
-    position: sticky;
-    top: 0;
-    height: 100svh;
-  }
-  .live .drop .say {
-    inset: 0 0 auto;
-    height: 100svh;
-  }
-  /* Hidden until the script paints it. The sentence below stays readable without it. */
-  .live .drop .sea {
-    inset: 0 0 auto;
-    height: calc(100lvh + var(--skirt));
-    visibility: hidden;
-    clip-path: none;
-  }
-  .live .drop .halo {
-    display: block;
-    position: absolute;
-    left: -160px;
-    top: -160px;
-    width: 320px;
-    height: 320px;
-    border-radius: 50%;
-    background: radial-gradient(
-      closest-side,
-      rgb(var(--brand-bright-rgb) / 0.55),
-      rgb(var(--brand-mid-rgb) / 0.16) 50%,
-      transparent
-    );
-    opacity: 0;
-  }
-  .live .drop .glint {
-    display: block;
-    position: absolute;
-    left: -10px;
-    top: -6px;
-    width: 20px;
-    height: 12px;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, #fff, transparent);
-    opacity: 0;
+  /* The script writes these inline. */
+  @media print {
+    .drop .sea {
+      visibility: visible !important;
+      clip-path: ellipse(112% 100% at 50% 0) !important;
+    }
+    .drop .sea .say {
+      opacity: 1 !important;
+    }
+    .drop .sea > .tint {
+      opacity: 0 !important;
+    }
+    .bar .dip {
+      display: none;
+    }
   }
 }

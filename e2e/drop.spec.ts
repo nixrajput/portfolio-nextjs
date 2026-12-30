@@ -66,6 +66,26 @@ async function scrollRun(page: Page, part: number) {
   }, part);
 }
 
+/** How many different transforms an element has in the next frames, after a scroll of the run. */
+function moves(page: Page, selector: string, part: number) {
+  return page.evaluate(
+    async ([selector, part]) => {
+      const drop = document.querySelector<HTMLElement>("#drop")!;
+      const run = drop.offsetHeight - drop.querySelector<HTMLElement>(".pin")!.offsetHeight;
+      const top = drop.getBoundingClientRect().top + scrollY;
+      const el = document.querySelector<HTMLElement>(selector as string)!;
+      const seen = new Set<string>();
+      scrollTo({ top: Math.round(top + run * (part as number)), behavior: "instant" });
+      for (let i = 0; i < 40; i++) {
+        await new Promise(requestAnimationFrame);
+        seen.add(el.style.transform);
+      }
+      return seen.size;
+    },
+    [selector, part] as const,
+  );
+}
+
 /** The boxes of the letters that leave the screen or the pinned part. */
 function outside(page: Page) {
   return page.evaluate(() => {
@@ -167,6 +187,11 @@ test("at the end of the run the drop covers the screen, and scrolling back bring
   const dot = page.locator(DOT).first();
   await expect(sea(page)).toHaveCSS("visibility", "hidden");
 
+  // Before the pinned part, the drop hangs on the logo and the white copy of the bar draws it.
+  await scrollRun(page, -0.1);
+  await expect(dot).toHaveCSS("opacity", "0");
+  await expect(page.locator(".bar .dip")).toHaveCSS("visibility", "visible");
+
   await scrollRun(page, 0.3);
   await expectPainted(page);
   await expect(dot).toHaveCSS("opacity", "0");
@@ -174,10 +199,102 @@ test("at the end of the run the drop covers the screen, and scrolling back bring
 
   await scrollRun(page, 1);
   await expect.poll(() => covers(page)).toBe(true);
+  const white = page.locator("#drop .sea .say");
+  await expect(white).toHaveCSS("opacity", "1");
+  await expect(white).toHaveCSS("color", "rgb(255, 255, 255)");
+  // The white sentence lies exactly on the outlined one.
+  const box = (selector: string) => page.locator(selector).boundingBox();
+  expect(await box("#drop .sea .says")).toEqual(await box("#drop p.say .says"));
+  await expect(page.locator(".bar")).toHaveClass(/(^| )clear( |$)/);
+  await expect(page.locator(".bar .dip")).toHaveCSS("visibility", "visible");
+  await expect(page.locator(".bar .dip")).toHaveCSS("clip-path", /^path\(/);
+  await expect(page.locator(".bar .dip .row")).toHaveCSS("visibility", "visible");
 
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await expect(sea(page)).toHaveCSS("visibility", "hidden");
   await expect(dot).toHaveCSS("opacity", "1");
+});
+
+test("the drop follows the scroll with a delay", async ({ page }) => {
+  await open(page);
+  // The halo stands where the drop is. In the fall its place depends on nothing else.
+  expect(await moves(page, "#drop .halo", 0.05)).toBeGreaterThan(3);
+  expect(await moves(page, "#drop .halo", 0.2)).toBeGreaterThan(3);
+});
+
+test("the glow rests while the drop covers the screen", async ({ page }) => {
+  await open(page);
+  await scrollRun(page, 1);
+  await expect.poll(() => covers(page)).toBe(true);
+  await expect.poll(() => moves(page, "#glow i", 1)).toBe(1);
+
+  await scrollRun(page, 0.3);
+  await expect.poll(() => moves(page, "#glow i", 0.3)).toBeGreaterThan(3);
+});
+
+test("paper gets the calm band, also from the middle of the run", async ({ page }) => {
+  await open(page);
+  await scrollRun(page, 0.5);
+  await expectPainted(page);
+
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("#drop .pin")).toHaveCSS("position", "relative");
+  await expect(sea(page)).toHaveCSS("clip-path", /^ellipse\(/);
+  await expect(page.locator("#drop .sea .say")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".bar .dip")).toHaveCSS("display", "none");
+  const height = (selector: string) =>
+    page.locator(selector).evaluate((el) => (el as HTMLElement).offsetHeight);
+  expect(await height("#drop")).toBe(await height("#drop .pin"));
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the bar has its background, so that it reads over the band", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator(".bar .ground")).toHaveCSS("opacity", "1");
+  });
+});
+
+test.describe("the first screen", () => {
+  test("drifts away with the scroll, and a light runs under the name", async ({ page }) => {
+    await open(page);
+    const name = page.locator("#hero .hollow");
+    const box = (await name.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(name).toHaveAttribute("style", /--x/);
+
+    await page.evaluate(() => scrollTo({ top: 200, behavior: "instant" }));
+    await expect(page.locator("#hero .hero-in")).toHaveCSS(
+      "transform",
+      "matrix(1, 0, 0, 1, 0, 24)",
+    );
+  });
+
+  test("has the narrow buttons of the mock-up below 360 px", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/");
+    const button = page.locator("#hero .btn.lg").first();
+    await expect(button).toHaveCSS("padding-left", "18px");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(button).toHaveCSS("padding-left", "25px");
+  });
+
+  // Hero.test.tsx holds that a long name gets this class and this number.
+  test("sizes a long name for the width of the screen", async ({ page }) => {
+    await page.goto("/");
+    const heading = page.locator("#hero h1");
+    await heading.evaluate((el) => {
+      el.classList.add("long");
+      (el as HTMLElement).style.setProperty("--long", "7");
+    });
+    const size = () =>
+      heading.evaluate((el) => Math.round(parseFloat(getComputedStyle(el).fontSize)));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(size).toBe(Math.round((116 / 7) * 3.9));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(size).toBe(Math.round((81 / 7) * 14.4));
+  });
 });
 
 test("without `live` it is a calm band with readable text", async ({ page }) => {
@@ -247,8 +364,10 @@ test.describe("in the middle of section 2", () => {
     await expectPainted(page);
   });
 
+  // Safari has no scroll anchoring, so the test takes it away from Chrome.
   test("motion off below the section keeps the same content on the screen", async ({ page }) => {
     await open(page);
+    await page.addStyleTag({ content: "* { overflow-anchor: none !important }" });
     const next = page.locator("#drop + *");
     const top = () => next.evaluate((el) => Math.round(el.getBoundingClientRect().top));
     await next.evaluate((el) => {

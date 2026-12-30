@@ -166,6 +166,7 @@ describe("taglines", () => {
   it("rejects an empty tagline text", async () => {
     mockAuth.mockResolvedValue(authedSession());
     await expect(createTagline({ text: "", active: true, order: 0 })).rejects.toThrow();
+    await expect(createTagline({ text: "   ", active: true, order: 0 })).rejects.toThrow();
   });
 
   it("accepts a valid tagline and updates/deletes by uuid", async () => {

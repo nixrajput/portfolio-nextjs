@@ -23,7 +23,9 @@ describe("Hero", () => {
 
   it("makes a long name smaller, so that it fits", () => {
     render(<Hero {...profile} name="Bartholomew Rajput" />);
-    expect(screen.getByRole("heading", { level: 1 }).style.fontSize).toContain("vw");
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveClass("long");
+    expect(heading.style.getPropertyValue("--long")).toBe("11");
   });
 
   it("renders the chip only with a line", () => {

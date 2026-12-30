@@ -45,6 +45,9 @@
     text-transform: uppercase;
     margin-left: -0.055em;
   }
+  .hero h1.long {
+    font-size: min(116vw / var(--long), 90px);
+  }
   .hero .mask {
     display: block;
     padding: 0 0.055em;
@@ -146,6 +149,9 @@
   @media (min-width: 640px) {
     .hero h1 {
       font-size: min(13.5vw, 24svh, 300px);
+    }
+    .hero h1.long {
+      font-size: min(81vw / var(--long), 24svh, 300px);
     }
   }
   @media print {

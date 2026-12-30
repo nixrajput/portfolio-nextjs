@@ -22,6 +22,7 @@ const FULL = 0.92;
 const DOT = 'circle[cx="21"][r="2.2"]';
 
 function start(section: HTMLElement) {
+  const root = document.documentElement;
   const find = (selector: string) => section.querySelector<HTMLElement>(selector)!;
   const pin = find(".pin");
   const sea = find(".sea");
@@ -47,7 +48,7 @@ function start(section: HTMLElement) {
 
   function measure() {
     y = scrollY;
-    G.W = document.documentElement.clientWidth;
+    G.W = root.clientWidth;
     G.H = innerHeight;
     G.top = section.getBoundingClientRect().top + y;
     G.pin = pin.offsetHeight;
@@ -79,6 +80,7 @@ function start(section: HTMLElement) {
     }
     showDots("");
     bar?.classList.remove("clear");
+    root.classList.remove("covered");
   }
 
   /** at: place in the run, 0 to 1. into and after: pixels past its start and past its end. */
@@ -158,6 +160,8 @@ function start(section: HTMLElement) {
     }
     showDots(at < FULL && hang > 0.01 ? "0" : "");
     bar?.classList.toggle("clear", into >= 0 && past < V - 70);
+    // The glow (Glow.tsx) rests under a drop that covers the screen.
+    root.classList.toggle("covered", at >= FULL && after < 1);
   }
 
   function fall(dt: number) {
@@ -223,6 +227,7 @@ function start(section: HTMLElement) {
     for (const el of [sea, dip, dipTint, tint, inside, glint, halo]) el?.removeAttribute("style");
     showDots("");
     bar?.classList.remove("clear");
+    root.classList.remove("covered");
   };
 }
 

@@ -75,6 +75,10 @@
     .bar .tools {
       display: none;
     }
+    /* No script shows it, and the bar must read over the band of section 2. */
+    .bar .ground {
+      opacity: 1;
+    }
   }
   .bar .round {
     width: 44px;

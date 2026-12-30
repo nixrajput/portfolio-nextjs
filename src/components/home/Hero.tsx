@@ -1,5 +1,5 @@
 import "@/styles/hero.css";
-import { Fragment } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { ArrowRight, Heart } from "lucide-react";
 import { HeroMotion } from "./HeroMotion";
 
@@ -33,7 +33,10 @@ export function Hero({
             {line}
           </p>
         )}
-        <h1 style={long > 6 ? { fontSize: `min(${81 / long}vw, 24svh, 300px)` } : undefined}>
+        <h1
+          className={long > 6 ? "long" : undefined}
+          style={long > 6 ? ({ "--long": long } as CSSProperties) : undefined}
+        >
           <span className="mask">
             <span>{first}</span>
           </span>{" "}

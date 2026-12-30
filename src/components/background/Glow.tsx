@@ -27,8 +27,8 @@ function drift(glow: HTMLElement): () => void {
   let clock = 0;
 
   const task = (dt: number) => {
-    // The open menu covers the page.
-    if (root.classList.contains("locked")) return true;
+    // The open menu, or the drop of section 2, covers the page.
+    if (root.matches(".locked, .covered")) return true;
     clock += dt;
     const m = max(W, H) / 320;
     const idle = performance.now() - P.on > 3500;
