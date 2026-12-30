@@ -19,6 +19,12 @@ describe("ProjectArt", () => {
     expect(box.style.getPropertyValue("--art-lang")).toBe("#dea584");
   });
 
+  test("screen readers skip a drawing, whatever it says about itself", () => {
+    const box = art({ type: "svg", svg: "<svg><text>words of an upload</text></svg>" });
+    expect(box.getAttribute("aria-hidden")).toBe("true");
+    expect(art({ type: "plain" }).hasAttribute("aria-hidden")).toBe(false);
+  });
+
   test("a cover is an image without a name", () => {
     const img = art({ type: "cover", src: "https://nixrajput.com/a.png" }).querySelector("img")!;
     expect(img.className).toBe("cover");
@@ -181,6 +187,89 @@ describe("ArtMotion", () => {
     await wait(0);
     enter([container.querySelector("#b")!]);
     await wait(300);
+    expect(playing(container)).toEqual(["b"]);
+  });
+
+  const point = (el: Element, pointerType = "mouse") => {
+    const event = new MouseEvent("pointerover", { bubbles: true });
+    Object.assign(event, { pointerType });
+    act(() => void el.dispatchEvent(event));
+  };
+  const show = async (...cards: React.ReactNode[]) => {
+    const { container } = render(<ArtMotion>{cards}</ArtMotion>);
+    return { container, arts: [...container.querySelectorAll(".art")] };
+  };
+
+  test("the picture nearest to the middle starts", async () => {
+    const { container, arts } = await show(card("top"), card("middle"));
+    const at = (top: number) => () => ({ top, bottom: top + 100, left: 0 }) as DOMRect;
+    arts[0]!.getBoundingClientRect = at(0);
+    arts[1]!.getBoundingClientRect = at(window.innerHeight / 2 - 50);
+    enter(arts);
+    await wait(300);
+    expect(playing(container)).toEqual(["middle"]);
+  });
+
+  test("nothing starts while the page moves", async () => {
+    const { container, arts } = await show(card("a"));
+    enter(arts);
+    await wait(150);
+    act(() => void window.dispatchEvent(new Event("scroll")));
+    await wait(150);
+    expect(playing(container)).toEqual([]);
+    await wait(100);
+    expect(playing(container)).toEqual(["a"]);
+  });
+
+  test("a hidden tab starts nothing until it shows again", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const { container, arts } = await show(card("a"));
+    enter(arts);
+    await wait(2000);
+    expect(playing(container)).toEqual([]);
+    hidden.mockReturnValue(false);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await wait(300);
+    expect(playing(container)).toEqual(["a"]);
+    hidden.mockRestore();
+  });
+
+  test("the page stands still behind an open dialog", async () => {
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    dialog.open = true;
+    const { container, arts } = await show(card("a"));
+    enter(arts);
+    await wait(2000);
+    expect(playing(container)).toEqual([]);
+    dialog.remove();
+    await wait(1100);
+    expect(playing(container)).toEqual(["a"]);
+  });
+
+  test("a box without a drawing never plays and stops no other", async () => {
+    const plain = (
+      <div data-card="plain" key="plain">
+        <div className="art" id="plain">
+          <div className="plain" />
+        </div>
+      </div>
+    );
+    const { container, arts } = await show(plain, card("a"));
+    enter(arts);
+    await wait(300);
+    expect(playing(container)).toEqual(["a"]);
+    point(arts[0]!);
+    expect(playing(container)).toEqual(["a"]);
+  });
+
+  test("a finger does not take over as the mouse does", async () => {
+    const { container, arts } = await show(card("a"), card("b"));
+    enter(arts);
+    await wait(300);
+    const first = playing(container);
+    point(arts[1]!, "touch");
+    expect(playing(container)).toEqual(first);
+    point(arts[1]!);
     expect(playing(container)).toEqual(["b"]);
   });
 });

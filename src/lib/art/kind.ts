@@ -1,4 +1,14 @@
-import { ART_KINDS } from "@/lib/schemas";
+// No import here: client components use this module, and zod must not come with it.
+export const ART_KINDS = [
+  "cli",
+  "package",
+  "mobile",
+  "web",
+  "api",
+  "desktop",
+  "database",
+  "card",
+] as const;
 
 export type ArtKind = (typeof ART_KINDS)[number];
 

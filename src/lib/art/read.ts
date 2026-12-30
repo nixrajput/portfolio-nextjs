@@ -31,9 +31,12 @@ async function drawing(p: ArtSource): Promise<string | null> {
 /**
  * The SVG of a project: the uploaded one, else the picked one, else the one of its kind. Null when
  * the project has a cover, which wins over every drawing, or when only the plain tile is left.
- * Give a second copy on one page its own mark.
+ * The mark goes before every id. It starts with a letter. Give a second copy on one page its own.
  */
-export async function artMarkup(p: ArtSource, mark = ""): Promise<string | null> {
+export async function artMarkup(
+  p: ArtSource,
+  mark = `r_${p.repo.replace(/\W/g, "_")}-`,
+): Promise<string | null> {
   if (p.coverImage) return null;
   const svg = await drawing(p);
   return svg && mark ? apart(svg, mark) : svg;

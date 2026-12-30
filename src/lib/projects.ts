@@ -1,7 +1,8 @@
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projects as projectsTable, type Project } from "@/db/schema";
-import { getCachedRepoData } from "@/lib/github-cache";
-import type { GithubRepo } from "@/lib/schemas";
+import { getCachedRepoData, readCachedRepo, type CachedRepoStats } from "@/lib/github-cache";
+import { projectInsertSchema, type GithubRepo } from "@/lib/schemas";
 
 export type MergedProject = Project & {
   stars: number | null;
@@ -49,23 +50,14 @@ export function mergeProjects(
   });
 }
 
-/** Async wrapper: read DB curation + cached GitHub stats, then merge.
- *  Cache is 24h-TTL; stale/missing rows are refreshed from GitHub.
- *  GitHub failures fall back to existing cache so the section always renders. */
-export async function getProjects(): Promise<MergedProject[]> {
-  const all = await db.select().from(projectsTable);
-  // Hidden rows never render, so fetching stats and a README for them buys nothing and costs
-  // two GitHub calls plus a cache row each.
-  const curation = all.filter((c) => !c.hidden);
+const OWNER = "nixrajput";
+const slugOf = (c: Project) => `${OWNER}/${c.repo}`;
 
-  const OWNER = "nixrajput";
-  const slugs = curation.map((c) => `${OWNER}/${c.repo}`);
-
-  const cacheMap = await getCachedRepoData(slugs);
-
+/** Puts the cached GitHub data on the curation rows. */
+function withStats(curation: Project[], cacheMap: Map<string, CachedRepoStats>): MergedProject[] {
   // Build GithubRepo-shaped objects from cache so mergeProjects stays unchanged
   const repos: GithubRepo[] = curation.map((c) => {
-    const slug = `${OWNER}/${c.repo}`;
+    const slug = slugOf(c);
     const stats = cacheMap.get(slug);
     return {
       name: c.repo,
@@ -85,11 +77,35 @@ export async function getProjects(): Promise<MergedProject[]> {
   });
 
   const readmeExcerpts = new Map(
-    curation.map((c) => [
-      c.repo.toLowerCase(),
-      cacheMap.get(`${OWNER}/${c.repo}`)?.readmeExcerpt ?? null,
-    ]),
+    curation.map((c) => [c.repo.toLowerCase(), cacheMap.get(slugOf(c))?.readmeExcerpt ?? null]),
   );
 
   return mergeProjects(curation, repos, readmeExcerpts);
+}
+
+/** Async wrapper: read DB curation + cached GitHub stats, then merge.
+ *  Cache is 24h-TTL; stale/missing rows are refreshed from GitHub.
+ *  GitHub failures fall back to existing cache so the section always renders. */
+export async function getProjects(): Promise<MergedProject[]> {
+  const all = await db.select().from(projectsTable);
+  // Hidden rows never render, so fetching stats and a README for them buys nothing and costs
+  // two GitHub calls plus a cache row each.
+  const curation = all.filter((c) => !c.hidden);
+
+  return withStats(curation, await getCachedRepoData(curation.map(slugOf)));
+}
+
+/**
+ * One visible project, from what the database holds. It never asks GitHub, so an address that
+ * anyone can call may use it. The home page keeps the cache fresh.
+ */
+export async function getStoredProject(repo: string): Promise<MergedProject | null> {
+  if (!projectInsertSchema.shape.repo.safeParse(repo).success) return null;
+  const [row] = await db
+    .select()
+    .from(projectsTable)
+    .where(and(eq(projectsTable.repo, repo), eq(projectsTable.hidden, false)));
+  if (!row) return null;
+  const slug = slugOf(row);
+  return withStats([row], new Map([[slug, await readCachedRepo(slug)]]))[0]!;
 }

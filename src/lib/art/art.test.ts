@@ -69,7 +69,7 @@ describe("artMarkup", () => {
     expect(await artMarkup(project({ art: "siphon", kind: "web" }))).toContain(
       'class="siphon-art"',
     );
-    expect(await artMarkup(project({ artSvg: uploaded, art: "siphon", kind: "web" }))).toBe(
+    expect(await artMarkup(project({ artSvg: uploaded, art: "siphon", kind: "web" }), "")).toBe(
       uploaded,
     );
     expect(
@@ -98,6 +98,21 @@ describe("artMarkup", () => {
       expect(svg).not.toContain("{{");
       const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
       expect(doc.querySelector("parsererror")).toBeNull();
+    }
+  });
+
+  test("two projects share no id, also when the caller gives no mark", async () => {
+    const same = [{ kind: "cli" }, { art: "siphon" }, { artSvg: uploaded }];
+    for (const over of same) {
+      const ids = async (repo: string) =>
+        [...(await artMarkup(project({ ...over, repo })))!.matchAll(/ id="([^"]+)"/g)].map(
+          (m) => m[1]!,
+        );
+      const [one, two] = [await ids("1.first"), await ids("second")];
+      expect(one.length).toBeGreaterThan(0);
+      expect(one.filter((id) => two.includes(id))).toEqual([]);
+      // A CSS id selector cannot start with a digit.
+      for (const id of one) expect(id).toMatch(/^[a-z]/i);
     }
   });
 

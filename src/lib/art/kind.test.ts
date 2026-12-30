@@ -1,5 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { apart, fillIn, kindOf, type ArtSource } from "./kind";
+
+// Client components import this module, so zod must not come with it.
+vi.mock("zod", () => {
+  throw new Error("kind.ts must not load zod");
+});
 
 const project = (over: Partial<ArtSource> = {}): ArtSource => ({
   repo: "zz-repo",

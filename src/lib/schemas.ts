@@ -1,15 +1,7 @@
 import { z } from "zod";
+import { ART_KINDS } from "@/lib/art/kind";
 
-export const ART_KINDS = [
-  "cli",
-  "package",
-  "mobile",
-  "web",
-  "api",
-  "desktop",
-  "database",
-  "card",
-] as const;
+export { ART_KINDS };
 export const SERVICE_DRAWINGS = [
   "mobile",
   "web",

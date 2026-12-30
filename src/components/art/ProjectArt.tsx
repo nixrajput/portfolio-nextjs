@@ -32,9 +32,17 @@ export default function ProjectArt({ picture, title, language, sizes }: Props) {
   const colour = LANGUAGE_COLOURS[language ?? ""];
   const style = colour ? ({ "--art-lang": colour } as CSSProperties) : undefined;
 
-  // The svg stands right in the box, as art.css and ArtMotion expect it.
+  // The svg stands right in the box, as art.css and ArtMotion expect it. An uploaded file may not
+  // hide itself from screen readers, so the box does.
   if (picture.type === "svg")
-    return <div className="art" style={style} dangerouslySetInnerHTML={{ __html: picture.svg }} />;
+    return (
+      <div
+        className="art"
+        style={style}
+        aria-hidden="true"
+        dangerouslySetInnerHTML={{ __html: picture.svg }}
+      />
+    );
 
   return (
     <div className="art" style={style}>
