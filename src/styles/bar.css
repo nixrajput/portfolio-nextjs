@@ -515,6 +515,7 @@
   }
   /* ">": the white copy of the pill holds ".opt" too. */
   .menu .list > .opt {
+    scroll-margin-block: calc(var(--bar) + 8px) 20px;
     color: var(--fg);
   }
   .menu .list .opt b {

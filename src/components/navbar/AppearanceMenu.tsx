@@ -72,7 +72,11 @@ export function AppearanceMenu() {
       if (at !== document.documentElement || !own.some((el) => under(el, e))) return setOpen(false);
       if (e.type !== "click") return;
       const { clientX, clientY } = e;
-      [...panel.current!.querySelectorAll("button"), button.current!]
+      // A scrolled panel clips its options, their boxes do not.
+      const shown = under(panel.current!, e)
+        ? [...panel.current!.querySelectorAll("button")]
+        : [button.current!];
+      shown
         .find((el) => under(el, e))
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX, clientY }));
     };
