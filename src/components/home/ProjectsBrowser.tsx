@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -35,6 +36,33 @@ const onPhone = (changed: () => void) => {
 };
 const languageOf = (project: ProjectView) => project.language ?? "Other";
 
+/** Under this key: what the list showed when the visitor left, and where they were. */
+const LEFT = "projects-list";
+type Left = { all: boolean; language: string; y: number };
+
+/**
+ * A step back reads its own history entry, and a new visit has none. A reload reads sessionStorage:
+ * an entry does not keep what is written to it while the page unloads for a reload.
+ */
+function kept(): Left | null | undefined {
+  const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  if (entry?.type !== "reload") return (history.state as { [LEFT]?: Left } | null)?.[LEFT];
+  try {
+    return JSON.parse(sessionStorage.getItem(LEFT) ?? "null") as Left | null;
+  } catch {
+    return null;
+  }
+}
+
+function keep(left: Left) {
+  history.replaceState({ ...history.state, [LEFT]: left }, "");
+  try {
+    sessionStorage.setItem(LEFT, JSON.stringify(left));
+  } catch {
+    // Storage is blocked: a reload then counts as a new visit.
+  }
+}
+
 /** The drawing of a list project. Its ids must differ from those on the page. */
 async function loadArt(repo: string): Promise<Picture> {
   try {
@@ -65,7 +93,9 @@ export function ProjectsBrowser({
     ...[...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
   ];
 
-  const [language, setLanguage] = useState(ALL);
+  const [chosen, setLanguage] = useState(ALL);
+  // A language that was kept from an earlier visit can be gone.
+  const language = counts.has(chosen) ? chosen : ALL;
   // Null until the script is here: before that, every row shows and there is no button.
   const [all, setAll] = useState<boolean | null>(null);
   const [status, setStatus] = useState("");
@@ -81,14 +111,42 @@ export function ProjectsBrowser({
   const more = useRef<HTMLParagraphElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const marker = useRef<ReturnType<typeof pill>>(null);
+  const returnTo = useRef<number>(null);
 
   const arrived = useCallback((list: HTMLDivElement | null) => {
     grid.current = list;
     if (!list) return;
+    // A reload or a step back returns the visitor by the height the page had. So the list takes the
+    // shape it had then, also above the screen.
+    const left = kept();
+    if (left) {
+      returnTo.current = left.y;
+      setLanguage(left.language);
+      setAll(left.all);
+      return;
+    }
     // Rows that the visitor already sees stay: only what is still below the screen folds.
     const first = list.children[foldAt(isPhone())];
     setAll(!!first && first.getBoundingClientRect().top < window.innerHeight);
   }, []);
+
+  // The kept place, not window.scrollY: html scrolls smoothly, so the browser may still be on its
+  // way there. The jump ends that scroll. The second one takes back what its last step still added.
+  useLayoutEffect(() => {
+    const top = returnTo.current;
+    if (all === null || top === null) return;
+    returnTo.current = null;
+    const jump = () => window.scrollTo({ top, behavior: "instant" });
+    jump();
+    requestAnimationFrame(() => requestAnimationFrame(jump));
+  }, [all]);
+
+  useEffect(() => {
+    if (all === null) return;
+    const leave = () => keep({ all, language, y: window.scrollY });
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, [all, language]);
 
   const options = chips.join();
   useEffect(() => {
@@ -121,9 +179,9 @@ export function ProjectsBrowser({
   }
 
   function say(choice: string, whole: boolean | null) {
-    setStatus(
-      `${pluralize(rows.filter((p, i) => shows(p, i, choice, whole)).length, "project")} shown`,
-    );
+    const n = rows.filter((p, i) => shows(p, i, choice, whole)).length;
+    // With the choice in it, the text changes also when the number does not: it is read out again.
+    setStatus(`${choice}: ${pluralize(n, "project")} shown`);
   }
 
   function choose(choice: string) {

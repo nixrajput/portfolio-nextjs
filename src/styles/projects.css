@@ -46,6 +46,14 @@
     inset: 0;
     text-align: right;
   }
+  @media print {
+    .counts .num.run > span {
+      opacity: 1;
+    }
+    .counts .num.run::after {
+      content: none;
+    }
+  }
   :is(.pick, .quick) .tags {
     display: flex;
     flex-wrap: wrap;
@@ -509,6 +517,8 @@
   }
   .quick .shots img {
     flex: none;
+    /* Against Preflight: a wide picture keeps its shape, and the strip scrolls. */
+    max-width: none;
     height: 220px;
     width: auto;
     border-radius: var(--r1);
@@ -530,6 +540,12 @@
   @media (max-width: 767px) {
     .quick .body {
       padding: 20px 20px 24px;
+    }
+  }
+  /* Without scripts these do nothing. */
+  @media (scripting: none) {
+    #projects :is(.view, .sift) {
+      display: none;
     }
   }
 }

@@ -15,7 +15,7 @@ export function count(el: HTMLElement, least: number) {
   const end = el.dataset.n ?? "";
   const n = parseInt(end);
   const tail = end.slice(String(n).length);
-  if (!isLive() || !(n >= least)) return;
+  if (!isLive() || !(n >= least)) return el.classList.remove("run");
   const length = min(1.3, max(0.6, 0.45 + n / 400));
   let t = 0;
   el.dataset.now = 0 + tail;
@@ -31,20 +31,35 @@ export function count(el: HTMLElement, least: number) {
   });
 }
 
-/** Each count below root runs once, when it comes into view. Small numbers do not count. */
+/**
+ * A count below the screen waits at 0 and runs when it comes in. A number that is painted already
+ * when the script arrives stays as it is, so none drops from its value to 0. Small numbers stay.
+ */
 export function watchCounts(root: HTMLElement) {
-  const eye = new IntersectionObserver(
-    (entries) => {
-      for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting) continue;
-        eye.unobserve(target);
-        count(target as HTMLElement, 10);
-      }
-    },
-    { rootMargin: "0px 0px -8% 0px" },
+  // No rootMargin: a number that is in view must not rest at 0.
+  const eye = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      eye.unobserve(target);
+      count(target as HTMLElement, 10);
+    }
+  });
+  const waiting = [...root.querySelectorAll<HTMLElement>(".counts .num")].filter(
+    (el) =>
+      isLive() &&
+      Number(el.dataset.n) >= 10 &&
+      // A number in a folded row has no box: it is not painted.
+      !(el.getClientRects().length && el.getBoundingClientRect().top < window.innerHeight),
   );
-  root.querySelectorAll(".counts .num").forEach((el) => eye.observe(el));
-  return () => eye.disconnect();
+  for (const el of waiting) {
+    el.dataset.now = "0";
+    el.classList.add("run");
+    eye.observe(el);
+  }
+  return () => {
+    eye.disconnect();
+    waiting.forEach((el) => el.classList.remove("run"));
+  };
 }
 
 const PINNED = ["position", "left", "top", "width", "height", "z-index"];
@@ -57,6 +72,7 @@ function unpin(el: HTMLElement) {
   if (el.dataset.leaving === undefined) return;
   delete el.dataset.leaving;
   el.hidden = true;
+  el.inert = false;
 }
 
 /**
@@ -82,6 +98,7 @@ export function glide(grid: HTMLElement, after: HTMLElement[], change: () => voi
     // It leaves where it stood, under the rows that move up.
     row.hidden = false;
     row.dataset.leaving = "";
+    row.inert = true;
     Object.assign(row.style, {
       position: "absolute",
       left: `${was.box.left - box.left}px`,
@@ -212,6 +229,8 @@ export function fly(box: HTMLElement, card: HTMLElement, closed: () => void) {
   // A copy of the card flies with the sheet. Its drawing needs ids of its own.
   twin.innerHTML = apart(card.outerHTML, "twin-");
   twin.querySelectorAll(".lit-light").forEach((light) => light.remove());
+  // inert stops the focus, but the dialog would still take the copy's button as its first Tab stop.
+  twin.querySelectorAll("a, button").forEach((el) => el.setAttribute("tabindex", "-1"));
   twin
     .querySelectorAll("*")
     .forEach((el) => el.classList.remove("rise", "wait", "lit", "play", "wet"));
@@ -230,7 +249,8 @@ export function fly(box: HTMLElement, card: HTMLElement, closed: () => void) {
     close() {
       if (!open) return;
       open = false;
-      if (!isLive()) return shut();
+      // A row that folded away behind the dialog has no place to fly to.
+      if (!isLive() || card.hidden) return shut();
       shown.goal = 0;
       move(panel.getBoundingClientRect(), card.getBoundingClientRect());
     },

@@ -58,7 +58,11 @@ export function ProjectQuickView({
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              opener.current?.querySelector<HTMLElement>(".view")?.focus({ preventScroll: true });
+              const from = opener.current;
+              // A row can fold away behind the dialog, for example when a phone is turned.
+              if (from?.hidden)
+                from.closest("section")?.querySelector<HTMLElement>(".more button")?.focus();
+              else from?.querySelector<HTMLElement>(".view")?.focus({ preventScroll: true });
             }}
             onClick={(event) => {
               const target = event.target as Element;

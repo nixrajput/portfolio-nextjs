@@ -46,10 +46,10 @@ export default function ProjectArt({ picture, title, language, sizes }: Props) {
 
   return (
     <div className="art" style={style}>
-      {picture.type === "cover" && (
+      {picture.type === "cover" ? (
         <Image src={picture.src} alt="" fill sizes={sizes} className="cover" />
-      )}
-      {picture.type === "plain" && (
+      ) : (
+        // Also while a drawing is on its way: a slow one must not leave an empty box.
         <div className="plain">
           <strong>{title}</strong>
           {language && <span>{language}</span>}

@@ -37,9 +37,9 @@ describe("ProjectArt", () => {
     expect(art({ type: "plain" }, "").querySelector(".plain")!.textContent).toBe("siphon");
   });
 
-  test("a drawing that comes later is an empty box", () => {
+  test("a drawing that comes later shows the plain tile until then", () => {
     const box = art({ type: "later" }, "Zz");
-    expect(box.innerHTML).toBe("");
+    expect(box.querySelector(".plain")!.textContent).toBe("siphonZz");
     expect(box.getAttribute("style")).toBeNull();
   });
 });

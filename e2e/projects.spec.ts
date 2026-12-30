@@ -153,3 +153,108 @@ test("folding glides every row that stays, from where it stood", async ({ page }
   expect(stay).toBeLessThan(await rows(page).count());
   expect(gliding).toBe(stay);
 });
+
+const quick = async (page: Page) => {
+  await picks(page)
+    .first()
+    .getByRole("button", { name: /^Quick view:/ })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".sheet")).toHaveCSS("clip-path", "none");
+  return dialog;
+};
+
+test("Tab goes round inside quick view, in both directions", async ({ page }) => {
+  await open(page);
+  const stops = (await quick(page)).locator(".panel").locator("a, button");
+  const n = await stops.count();
+  for (let i = 0; i <= n; i++) {
+    await page.keyboard.press("Tab");
+    await expect(stops.nth(i % n)).toBeFocused();
+  }
+  await page.keyboard.press("Shift+Tab");
+  await expect(stops.last()).toBeFocused();
+});
+
+test("a wide screenshot keeps its shape on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const dialog = await quick(page);
+  // No project has to have a screenshot: this one stands in for it, 16 by 9.
+  const [width, height] = await dialog.locator(".body").evaluate(async (body) => {
+    const src =
+      "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900'/>";
+    body.insertAdjacentHTML("beforeend", `<div class="shots"><img width="352" height="220"></div>`);
+    const img = body.querySelector<HTMLImageElement>(".shots:last-child img")!;
+    img.src = src;
+    await img.decode();
+    return [img.clientWidth, img.clientHeight];
+  });
+  expect(height).toBe(220);
+  expect(Math.abs(width! - 391)).toBeLessThanOrEqual(1);
+});
+
+test("a row that is on its way out cannot take the focus", async ({ page }) => {
+  await open(page);
+  const inert = await page.evaluate(() => {
+    // The last chip is the rarest language, so rows that show now have to leave.
+    [...document.querySelectorAll<HTMLElement>("#projects .sift > .opt")].at(-1)!.click();
+    return [...document.querySelectorAll<HTMLElement>("#projects .proj[data-leaving]")].map(
+      (row) => row.inert,
+    );
+  });
+  expect(inert.length).toBeGreaterThan(0);
+  expect(inert).not.toContain(false);
+  await expect(page.locator("#projects .proj[inert]")).toHaveCount(0);
+});
+
+test("a reload or a step back below the list keeps the place", async ({ page }) => {
+  const next = page.locator("#projects ~ section").first();
+  const top = () => next.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const shown = rows(page).filter({ visible: true });
+  const back = async () => {
+    await page.goto("/login");
+    await page.goBack();
+  };
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const opened of [false, true])
+      for (const leave of [() => page.reload(), back]) {
+        await open(page);
+        if (opened && (await all(page).getAttribute("aria-expanded")) === "false")
+          await all(page).click();
+        // The section after the list glides with it: its place counts when it is still.
+        await expect.poll(() => next.evaluate((el) => el.getAnimations().length)).toBe(0);
+        await next.evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+        const [was, count] = [await top(), await shown.count()];
+
+        await leave();
+        await expect(all(page)).toBeVisible();
+        const what = `${width}px, ${opened ? "opened" : "folded"}`;
+        await expect(shown, what).toHaveCount(count);
+        await expect.poll(async () => Math.abs((await top()) - was), what).toBeLessThanOrEqual(2);
+      }
+  }
+});
+
+test("a count that waits below the screen prints its number", async ({ page }) => {
+  await page.goto("/");
+  await expect(all(page)).toBeVisible();
+  const number = page.locator("#projects .num.run > span").first();
+  await expect(number).toHaveCSS("opacity", "0");
+  await page.emulateMedia({ media: "print" });
+  await expect(number).toHaveCSS("opacity", "1");
+});
+
+test.describe("without scripts", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("every row shows, and no button that does nothing", async ({ page }) => {
+    await page.goto("/");
+    await expect(rows(page).first()).toBeVisible();
+    await expect(rows(page).filter({ visible: true })).toHaveCount(await rows(page).count());
+    await expect(page.locator("#projects .view").filter({ visible: true })).toHaveCount(0);
+    await expect(page.locator("#projects .sift")).toBeHidden();
+  });
+});

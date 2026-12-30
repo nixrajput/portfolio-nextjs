@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ProjectView } from "@/lib/projects";
 import { installMatchMedia } from "@/test/matchMedia";
 import { Projects } from "./Projects";
+import { ProjectsBrowser } from "./ProjectsBrowser";
 
 const project = (over: Partial<ProjectView> = {}): ProjectView => ({
   id: 1,
@@ -61,6 +62,8 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   document.documentElement.className = "";
+  history.replaceState(null, "");
+  sessionStorage.clear();
 });
 
 describe("cards", () => {
@@ -175,11 +178,135 @@ describe("the list", () => {
     expect(screen.getByRole("button", { name: "Show all 5" })).toBeVisible();
   });
 
+  test("the status names the choice, so two equal numbers are both read out", () => {
+    render(<Projects projects={[...list(1, "Dart"), ...list(1, "PHP")]} />);
+    const status = screen.getByRole("status");
+    fireEvent.click(screen.getByRole("button", { name: /^Dart/ }));
+    expect(status).toHaveTextContent("Dart: 1 project shown");
+    fireEvent.click(screen.getByRole("button", { name: /^PHP/ }));
+    expect(status).toHaveTextContent("PHP: 1 project shown");
+  });
+
+  test("the pill goes to the chosen chip", () => {
+    // jsdom has no layout: each chip gets a width and a place of its own.
+    const at = (el: HTMLElement) => [...(el.parentElement?.children ?? [])].indexOf(el) * 100;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return at(this);
+    });
+    const { container } = render(<Projects projects={list(2)} />);
+    const pill = () => container.querySelector<HTMLElement>(".sift .pill")!.style.clipPath;
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    const before = pill();
+    fireEvent.click(screen.getByRole("button", { name: /^Go/ }));
+    expect(pill()).not.toBe(before);
+    expect(pill()).toContain("100px)");
+  });
+
   test("rows that are on the screen when the script arrives stay", () => {
     render(<Projects projects={list(8)} />);
     expect(row("Go-7")).toBeVisible();
     expect(screen.getByRole("button", { name: "Show fewer" })).toBeVisible();
   });
+});
+
+describe("a return to the page", () => {
+  /** What the history entry holds after the visitor left it. */
+  const left = (all: boolean, language = "All", y = 3000) =>
+    history.replaceState({ "projects-list": { all, language, y } }, "");
+  /** Every row is above the screen, as on a reload far down the page. */
+  const above = () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+      top: -5000,
+    } as DOMRect);
+    vi.stubGlobal("scrollTo", vi.fn());
+  };
+  const projects = [...list(8), ...list(2, "Dart")];
+
+  test("a folded list comes back folded, and the page where it was", async () => {
+    above();
+    left(false);
+    render(<Projects projects={projects} />);
+    expect(row("Go-6")).not.toBeVisible();
+    expect(screen.getByRole("button", { name: "Show all 10" })).toBeVisible();
+    // Not window.scrollY: the browser may still be on its way there, with a smooth scroll.
+    const there = { top: 3000, behavior: "instant" };
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(there);
+    // And once more two frames on: a smooth scroll that was on its way can still add to the first.
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledTimes(2));
+    expect(window.scrollTo).toHaveBeenLastCalledWith(there);
+    fireEvent.click(screen.getByRole("button", { name: /^Dart/ }));
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(window.scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  test("a reload takes what sessionStorage holds, not the older history entry", () => {
+    above();
+    left(true, "All", 111);
+    sessionStorage.setItem("projects-list", '{"all":false,"language":"All","y":2000}');
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      { type: "reload" } as unknown as PerformanceEntry,
+    ]);
+    render(<Projects projects={projects} />);
+    expect(row("Go-6")).not.toBeVisible();
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 2000, behavior: "instant" });
+  });
+
+  test("leaving keeps the list, the choice and the place", () => {
+    above();
+    history.replaceState({ other: 1 }, "");
+    const { unmount } = render(<Projects projects={projects} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Dart/ }));
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1234);
+    fireEvent(window, new Event("pagehide"));
+    expect(history.state).toEqual({
+      other: 1,
+      "projects-list": { all: true, language: "Dart", y: 1234 },
+    });
+    expect(JSON.parse(sessionStorage.getItem("projects-list")!)).toEqual(
+      history.state["projects-list"],
+    );
+    unmount();
+
+    render(<Projects projects={projects} />);
+    expect(screen.getByRole("button", { name: /^Dart/ })).toHaveAttribute("aria-pressed", "true");
+    expect(row("Go-0")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    expect(row("Go-7")).toBeVisible();
+  });
+
+  test("a language that is gone by now gives all of the list", () => {
+    above();
+    left(true, "COBOL");
+    render(<Projects projects={projects} />);
+    expect(screen.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+    expect(row("Go-7")).toBeVisible();
+  });
+});
+
+test("a count on the screen is painted already: it does not drop to 0", () => {
+  document.documentElement.className = "live";
+  vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
+  render(<Projects projects={[project({ stars: 154 })]} />);
+  const stars = row("siphon").querySelector(".num")!;
+  expect(stars).not.toHaveClass("run");
+  expect(stars).not.toHaveAttribute("data-now");
+});
+
+test("the client part gets no drawing text", () => {
+  const section = Projects({ projects: [pick(), project()] });
+  const find = (node: unknown): { projects: ProjectView[] } | undefined => {
+    if (Array.isArray(node)) return node.map(find).find(Boolean);
+    const el = node as { type?: unknown; props?: { children?: unknown } } | null;
+    if (el?.type === ProjectsBrowser) return el.props as { projects: ProjectView[] };
+    return el?.props && find(el.props.children);
+  };
+  const sent = find(section)!.projects;
+  expect(sent.map((p) => p.picture.type)).toEqual(["later", "later"]);
+  expect(JSON.stringify(sent)).not.toContain("<svg");
 });
 
 test("a count from 10 runs up once it is seen, and its text stays true", () => {
@@ -242,6 +369,54 @@ describe("quick view", () => {
     await waitFor(() =>
       expect(dialog().querySelector(".panel .art .plain strong")).toHaveTextContent("siphon"),
     );
+  });
+
+  test("the copy of the card that flies has its own ids and no Tab stops", () => {
+    render(<Projects projects={[pick({ homepage: "https://siphon.dev" })]} />);
+    open("lantern");
+    const twin = document.querySelector(".twin")!;
+    expect(twin.querySelector("g")).toHaveAttribute("id", "twin-p9-a");
+    const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const stops = [...twin.querySelectorAll("a, button")];
+    expect(stops).toHaveLength(3);
+    for (const el of stops) expect(el).toHaveAttribute("tabindex", "-1");
+  });
+
+  test("a late drawing does not land in another project's view", async () => {
+    const answers: ((body: string) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () => new Promise<Response>((done) => answers.push((body) => done(new Response(body)))),
+      ),
+    );
+    render(<Projects projects={list(2)} />);
+    open("Go-0");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    open("Go-1");
+    await act(async () => answers[0]!('<svg><g id="late"></g></svg>'));
+    expect(dialog().querySelector(".panel .art svg")).toBeNull();
+    expect(dialog().querySelector(".panel .art .plain strong")).toHaveTextContent("Go-1");
+  });
+
+  test("a row that folded away behind the dialog: it shuts at once, the focus goes to the button", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 5000 } as DOMRect);
+    vi.stubGlobal("scrollBy", vi.fn());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 404 })),
+    );
+    render(<Projects projects={list(8)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 8" }));
+    open("Go-7");
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer", hidden: true }));
+    // With motion on, the card would fly back first. jsdom has no frames to fly with.
+    document.documentElement.classList.add("live");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    return waitFor(() => expect(screen.getByRole("button", { name: "Show all 8" })).toHaveFocus());
   });
 
   test("a click on a row opens it, a click on a link does not", () => {
