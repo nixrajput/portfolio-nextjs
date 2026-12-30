@@ -1,176 +1,272 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
-import { cn } from "@/utils/cn";
-import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { isLive } from "@/lib/look";
+import { run, stop } from "@/lib/liquid/clock";
+import { blob, pathOf } from "@/lib/liquid/outline";
+import { pill } from "@/lib/liquid/pill";
+import { settle, spring } from "@/lib/liquid/spring";
+import type { SocialRow } from "@/components/home/Contact";
 
 export type MenuSection = { id: string; label: string };
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+const { min, max, abs, hypot } = Math;
+
+/** Makes everything beside "own" inert, up to <body>. Returns the undo. */
+function setAside(own: Element): () => void {
+  const done: Element[] = [];
+  for (let el = own; el !== document.body && el.parentElement; el = el.parentElement)
+    for (const other of el.parentElement.children)
+      if (other !== el && !other.hasAttribute("inert")) {
+        other.setAttribute("inert", "");
+        done.push(other);
+      }
+  return () => done.forEach((el) => el.removeAttribute("inert"));
+}
 
 /**
- * Full-screen navigation dialog: numbered display-scale section links with a
- * staggered rise-in, gradient hover/active fill, socials + status footer.
- * One paradigm for every viewport (this IS the mobile menu too).
+ * The full-screen menu: a drop grows out of the menu button, and a sheet of paper follows inside
+ * it. The button stays in the bar, above the menu.
  */
 export function MenuOverlay({
   open,
   onClose,
-  active,
+  button,
+  after,
   sections,
+  current,
   socials,
-  statusLine,
+  tagline,
 }: {
   open: boolean;
   onClose: () => void;
-  active: string;
+  button: RefObject<HTMLButtonElement | null>;
+  /** Set it before a close: it runs when the menu is gone, and the button does not get the focus. */
+  after: RefObject<(() => void) | null>;
   sections: MenuSection[];
-  socials: { platform: string; url: string }[];
-  statusLine?: string;
+  current: string;
+  socials: SocialRow[];
+  tagline: string | null;
 }) {
-  const reduce = useReducedMotion();
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
+  const marker = useRef<ReturnType<typeof pill> | null>(null);
+  // Kept between renders: a second click turns the drop round with the speed it has.
+  const move = useRef<{ toggle(open: boolean): void; off(): void } | null>(null);
 
-  // Scroll lock + focus management while open: focus moves to the close
-  // button, and returns to whatever triggered the dialog (WAI-ARIA APG).
   useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    const trigger = document.activeElement as HTMLElement | null;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-    return () => {
-      document.body.style.overflow = prev;
-      trigger?.focus?.();
-    };
-  }, [open]);
+    const menu = box.current!;
+    const lead = menu.querySelector<HTMLElement>(".lead")!;
+    const paper = menu.querySelector<HTMLElement>(".paper")!;
+    const root = document.documentElement;
+    const a = spring();
+    const b = spring();
+    let shut = true;
+    let ph = 0;
+    let at = { x: 0, y: 0, W: 0, H: 0 };
+    let timer: ReturnType<typeof setTimeout>;
+    let release: (() => void) | null = null;
 
-  // Escape closes; Tab cycles within the dialog (focus trap).
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "Tab" && panelRef.current) {
-        const focusables = panelRef.current.querySelectorAll<HTMLElement>(
-          "a[href], button:not([disabled])",
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+    // "inert" and the scroll lock style the whole page at once. So they wait until all is still.
+    const hold = (on: boolean) => {
+      clearTimeout(timer);
+      if (on === !!release) return;
+      root.classList.toggle("locked", on);
+      if (on) release = setAside(menu.parentElement!);
+      else {
+        release!();
+        release = null;
       }
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+
+    // The goal lies beyond the edge of the screen, so the drop still has speed when it covers the
+    // last corner, and the end is a clear one.
+    const task = (dt: number) => {
+      settle(a, shut ? 5 : 5.6, dt, 0);
+      settle(b, shut ? 6.4 : 4.2, dt, 0);
+      ph += dt * 5;
+      if (shut ? max(a.at, b.at) <= 0 : min(a.at, b.at) >= 1) {
+        for (const s of [a, b]) {
+          s.at = shut ? 0 : 1;
+          s.v = 0;
+        }
+        lead.style.clipPath = paper.style.clipPath = shut ? "" : "none";
+        if (!shut) timer = setTimeout(hold, 360, true);
+        else {
+          menu.removeAttribute("data-shown");
+          hold(false);
+          const then = after.current;
+          after.current = null;
+          then?.();
+        }
+        return false;
+      }
+      const w = at.W / 2;
+      const h = at.H / 2;
+      const dx = w - at.x;
+      const dy = h - at.y;
+      const d = hypot(dx, dy) || 1;
+      const big = min(at.W, at.H) * 0.05;
+      const full = hypot(w, h) / 0.9 + big;
+      for (const [el, s] of [
+        [lead, a],
+        [paper, b],
+      ] as const) {
+        const r = max(0, s.at) * full;
+        const k = min(0.62 * r, d) / d;
+        const wave = min(0.065 * r, big) * min(1, abs(s.v) * 1.1);
+        const points = blob(at.x + dx * k, at.y + dy * k, r, { spin: s.at * 2.4, ph, wave });
+        el.style.clipPath = `path("${pathOf(points)}")`;
+      }
+      return true;
+    };
+
+    const calm = (e: Event) => {
+      if (!shut && !release) e.preventDefault();
+    };
+    menu.addEventListener("wheel", calm, { passive: false });
+    menu.addEventListener("touchmove", calm, { passive: false });
+
+    move.current = {
+      toggle(next) {
+        if (next === !shut) return;
+        clearTimeout(timer);
+        shut = !next;
+        if (next) {
+          after.current = null;
+          const r = button.current!.getBoundingClientRect();
+          at = {
+            x: r.right - 26,
+            y: r.top + r.height / 2,
+            W: root.clientWidth,
+            H: innerHeight,
+          };
+          menu.setAttribute("data-shown", "");
+          marker.current?.go(true);
+        }
+        // Read now: without motion the close below runs "after" at once.
+        const back = !after.current;
+        menu.classList.toggle("open", next);
+        a.goal = b.goal = next ? 1.34 : -0.3;
+        if (isLive()) run(task);
+        else {
+          for (const s of [a, b]) s.at = s.goal;
+          stop(task);
+          task(0);
+        }
+        if (next) {
+          const link = list.current!.querySelector<HTMLElement>("[aria-current]");
+          (link ?? list.current!.querySelector("a"))?.focus({ preventScroll: true });
+        } else if (back) button.current!.focus({ preventScroll: true });
+      },
+      off() {
+        stop(task);
+        hold(false);
+        menu.removeEventListener("wheel", calm);
+        menu.removeEventListener("touchmove", calm);
+      },
+    };
+    return () => move.current!.off();
+  }, [after, button]);
+
+  // The liquid pill marks the link under the mouse or with the focus, else the current section.
+  useEffect(() => {
+    const nav = list.current!;
+    let pointed: Element | null = null;
+    let focused: Element | null = null;
+    const made = pill(nav, () => pointed ?? focused ?? nav.querySelector("[aria-current]"));
+    marker.current = made;
+    const linkAt = (e: Event) => (e.target as Element).closest?.(".list > .opt") ?? null;
+    const over = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || !linkAt(e)) return;
+      pointed = linkAt(e);
+      made.go();
+    };
+    const leave = () => {
+      pointed = null;
+      made.go();
+    };
+    const focus = (e: FocusEvent) => {
+      const link = linkAt(e);
+      focused = link?.matches(":focus-visible") ? link : null;
+      made.go();
+    };
+    const blur = () => {
+      focused = null;
+      made.go();
+    };
+    nav.addEventListener("pointerover", over);
+    nav.addEventListener("pointerleave", leave);
+    nav.addEventListener("focusin", focus);
+    nav.addEventListener("focusout", blur);
+    return () => {
+      made.off();
+      nav.removeEventListener("pointerover", over);
+      nav.removeEventListener("pointerleave", leave);
+      nav.removeEventListener("focusin", focus);
+      nav.removeEventListener("focusout", blur);
+    };
+  }, [sections]);
+
+  useEffect(() => {
+    move.current!.toggle(open);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
   }, [open, onClose]);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation"
-          initial={reduce ? false : { opacity: 0 }}
-          animate={reduce ? undefined : { opacity: 1 }}
-          exit={reduce ? undefined : { opacity: 0 }}
-          transition={{ duration: 0.35 }}
-          className="site-container fixed inset-0 z-[60] flex flex-col overflow-hidden bg-(--overlay-bg) pb-6 backdrop-blur-xl sm:pb-10"
-        >
-          {/* Close button sits in an h-16 row matching the nav bar exactly, so
-              it lands in the same spot as the Menu open button (no layout
-              shift / CLS between the two states). */}
-          <div className="flex h-16 shrink-0 items-center justify-end">
-            <button
-              ref={closeRef}
-              type="button"
-              aria-label="Close menu"
-              onClick={onClose}
-              className="border-border text-foreground hover:border-foreground grid size-11 place-items-center rounded-full border transition-[border-color,transform] duration-300 hover:rotate-90"
-            >
-              <X className="size-4" aria-hidden />
-            </button>
-          </div>
-
-          {/* The list always fits in one view - no scroll. Row font-size is
-              viewport-height driven (clamp with a vh middle term), so all N
-              links + the footer stay within the screen on any device; the label
-              also clamps by width (min-w-0 truncate) as a narrow-screen guard. */}
-          <div className="flex min-h-0 flex-1 flex-col justify-center py-2">
-            <ul className="flex flex-col gap-[clamp(6px,1.6vh,24px)]">
-              {sections.map((s, i) => (
-                <li key={s.id}>
-                  <motion.span
-                    initial={reduce ? false : { opacity: 0, y: 26 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, ease: EASE, delay: reduce ? 0 : 0.08 + i * 0.05 }}
-                    className="block"
+    <div ref={box} id="site-menu" className="menu" role="dialog" aria-label="Navigation">
+      <div className="wave lead" />
+      <div className="wave paper">
+        <div className="menu-in wrap">
+          <nav
+            ref={list}
+            className="choices list"
+            aria-label="Sections"
+            style={{ "--n": sections.length } as CSSProperties}
+          >
+            {sections.map((s, i) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                className="opt"
+                style={{ "--i": i } as CSSProperties}
+                aria-current={s.id === current ? "true" : undefined}
+                data-testid="menu-section-link"
+              >
+                <b>{String(i + 1).padStart(2, "0")}</b>
+                <span>{s.label}</span>
+              </a>
+            ))}
+          </nav>
+          <div className="menu-foot">
+            <span>
+              {[...socials]
+                .sort((x, y) => x.order - y.order)
+                .map((s) => (
+                  <a
+                    key={s.url}
+                    className="link wet"
+                    href={s.url}
+                    {...(s.url.startsWith("http")
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : {})}
                   >
-                    <Link
-                      href={`#${s.id}`}
-                      data-testid="menu-section-link"
-                      aria-current={active === s.id ? "true" : undefined}
-                      onClick={onClose}
-                      className={cn(
-                        "group flex w-full items-baseline gap-3 text-[clamp(20px,5.2vh,54px)] leading-[1.06] font-extrabold tracking-tight sm:gap-4",
-                        active === s.id
-                          ? "gradient-text"
-                          : "text-foreground hover:gradient-text transition-colors",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "flex shrink-0 items-center gap-1.5 self-center font-mono text-xs font-medium tracking-[0.2em]",
-                          active === s.id ? "text-(--accent-on-chip)" : "text-muted",
-                        )}
-                      >
-                        {/* subtle active dot - fills only for the current section */}
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "size-1.5 rounded-full transition-colors",
-                            active === s.id ? "bg-(image:--gradient-brand)" : "bg-transparent",
-                          )}
-                        />
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <span className="min-w-0 truncate">{s.label}</span>
-                    </Link>
-                  </motion.span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="border-border text-muted mt-4 flex shrink-0 flex-col gap-3 border-t pt-4 font-mono text-[13px] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <span className="flex flex-wrap gap-x-5 gap-y-2">
-              {socials.map((s) => (
-                <a
-                  key={s.url}
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-foreground hover:gradient-text"
-                >
-                  {s.platform}
-                </a>
-              ))}
+                    {s.platform === "x" ? "X" : s.platform}
+                  </a>
+                ))}
             </span>
-            {statusLine && <span>{statusLine}</span>}
+            {tagline && <span>{tagline}</span>}
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        </div>
+      </div>
+    </div>
   );
 }

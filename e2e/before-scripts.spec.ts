@@ -29,8 +29,11 @@ test.describe("with the scripts held back", () => {
 
     await expect(page.getByRole("link", { name: /view work/i })).toBeInViewport();
     await expect(page.getByRole("button", { name: /open menu/i })).toBeInViewport();
+    // The controls of the bar itself: the closed menus below it are meant to be invisible.
+    const bar = "nav[aria-label=Primary] > .row > a, nav[aria-label=Primary] .tools > button";
+    await expect(page.locator(`:is(${bar})`)).toHaveCount(3);
     await expect
-      .poll(() => invisibleText(page, "nav a, nav button, #hero h1, #hero p, #hero a"))
+      .poll(() => invisibleText(page, `:is(${bar}), #hero h1, #hero p, #hero a`))
       .toEqual([]);
   });
 

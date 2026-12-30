@@ -10,8 +10,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { HashScrollFix } from "@/components/util/HashScrollFix";
-import { AmbientBackground } from "@/components/background/AmbientBackground";
-import { CustomCursor } from "@/components/motion/CustomCursor";
+import { Glow } from "@/components/background/Glow";
 import { MOTION_STORAGE_KEY } from "@/lib/look";
 import { PersonJsonLd, WebSiteJsonLd } from "@/lib/seo/jsonld";
 import { SITE } from "@/lib/seo/site";
@@ -125,12 +124,9 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
           enableSystem
           disableTransitionOnChange
         >
-          {/* Inside ThemeProvider: the canvas reads resolvedTheme for its blend mode.
-              The palette needs no provider - usePalette is an external-store hook. */}
-          <AmbientBackground />
+          <Glow />
           <main>{children}</main>
           <ScrollToTop />
-          <CustomCursor />
         </ThemeProvider>
         <HashScrollFix />
         <VercelAnalytics />
