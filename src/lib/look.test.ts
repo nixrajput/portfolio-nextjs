@@ -49,6 +49,23 @@ test("the system setting is followed only while nothing is saved", () => {
   expect(calm.removeEventListener).toHaveBeenCalledWith("change", change);
 });
 
+test("the choice holds when storage is blocked", () => {
+  const media = installMatchMedia();
+  const off = onMotion(() => {});
+  const change = media.mock.results[0].value.addEventListener.mock.calls[0][1] as () => void;
+  const blocked = () => {
+    throw new Error("blocked");
+  };
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+  const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+  setMotion(false);
+  change();
+  expect(isLive()).toBe(false);
+  write.mockRestore();
+  read.mockRestore();
+  off();
+});
+
 test("useLiquid runs while motion is on and cleans up when it goes off or leaves", () => {
   const end = vi.fn();
   const start = vi.fn(() => end);

@@ -111,8 +111,8 @@
     background: var(--border-color);
   }
 
-  /* Comes up once. The script that watches it adds "in". */
-  .live .rise:not(.in) {
+  /* Comes up once. Only a script hides it: it adds "wait" below the screen and takes it off. */
+  .live .rise.wait {
     opacity: 0;
     transform: translateY(18px);
   }
@@ -123,7 +123,7 @@
       border-color 0.2s;
   }
   @media print {
-    .live .rise {
+    .live .rise.wait {
       opacity: 1;
       transform: none;
     }
@@ -174,8 +174,9 @@
   }
 
   /* Liquid that comes in where the mouse comes in: links, icon links, quiet buttons and rows. */
+  /* Not "<percentage>": the production build writes the start value as a bare 0. */
   @property --fill-r {
-    syntax: "<percentage>";
+    syntax: "<length-percentage>";
     inherits: true;
     initial-value: 0%;
   }

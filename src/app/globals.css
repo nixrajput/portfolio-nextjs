@@ -62,8 +62,6 @@
   /* Redesign tokens: hero name stroke + full-screen menu ground */
   --name-stroke: rgba(24, 22, 43, 0.88);
   --overlay-bg: rgba(248, 247, 251, 0.94);
-  /* Experience period label: the bright ramp end is too light on paper - use a deeper one */
-  --period: #4f46e5;
   /* Accent text on translucent brand chips (project language etc.): deep on paper */
   --accent-on-chip: #3730a3;
   /* Opaque brand-tinted chip surface - a subtle brand wash over paper, so the
@@ -93,8 +91,6 @@
   --ring: #7c3aed;
   --name-stroke: rgba(236, 233, 247, 0.9);
   --overlay-bg: rgba(10, 8, 19, 0.92);
-  /* Dark: the bright ramp end reads fine on the deep ground */
-  --period: #c084fc;
   /* Dark: a brightened tint so brand chips are legible on the deep ground */
   --accent-on-chip: #d8b4fe;
   /* Opaque deep chip surface: immersive brand tone, not flat black. */
@@ -143,7 +139,6 @@
   --ring: #0e7490;
   --name-stroke: rgba(20, 24, 31, 0.88);
   --overlay-bg: rgba(246, 247, 249, 0.94);
-  --period: #0e7490;
   --accent-on-chip: #155e75;
   --chip-surface: #ecf5f8;
   --gradient-ink: linear-gradient(135deg, #155e75 0%, #0891b2 100%);
@@ -156,7 +151,6 @@
   --ring: #0891b2;
   --name-stroke: rgba(224, 242, 247, 0.9);
   --overlay-bg: rgba(6, 12, 14, 0.92);
-  --period: #22d3ee;
   --accent-on-chip: #7dd3e8;
   --chip-surface: #0c1f27;
   --gradient-ink: linear-gradient(135deg, #22d3ee 0%, #7dd3e8 100%);
@@ -184,7 +178,6 @@
   --ring: #b45309;
   --name-stroke: rgba(28, 25, 23, 0.88);
   --overlay-bg: rgba(250, 248, 244, 0.94);
-  --period: #b45309;
   --accent-on-chip: #7c2d12;
   --chip-surface: #fdf3e3;
   --gradient-ink: linear-gradient(135deg, #7c2d12 0%, #d97706 100%);
@@ -197,7 +190,6 @@
   --ring: #d97706;
   --name-stroke: rgba(253, 243, 227, 0.9);
   --overlay-bg: rgba(15, 10, 6, 0.92);
-  --period: #fbbf24;
   --accent-on-chip: #fcd34d;
   --chip-surface: #2a1a08;
   --gradient-ink: linear-gradient(135deg, #fbbf24 0%, #fde68a 100%);
@@ -225,7 +217,6 @@
   --ring: #047857;
   --name-stroke: rgba(20, 32, 26, 0.88);
   --overlay-bg: rgba(245, 249, 246, 0.94);
-  --period: #047857;
   --accent-on-chip: #14532d;
   --chip-surface: #e9f5ee;
   --gradient-ink: linear-gradient(135deg, #14532d 0%, #059669 100%);
@@ -238,7 +229,6 @@
   --ring: #059669;
   --name-stroke: rgba(230, 246, 237, 0.9);
   --overlay-bg: rgba(5, 16, 11, 0.92);
-  --period: #34d399;
   --accent-on-chip: #6ee7b7;
   --chip-surface: #0a2016;
   --gradient-ink: linear-gradient(135deg, #34d399 0%, #a7f3d0 100%);
@@ -266,7 +256,6 @@
   --ring: #be185d;
   --name-stroke: rgba(31, 20, 25, 0.88);
   --overlay-bg: rgba(253, 247, 249, 0.94);
-  --period: #be185d;
   --accent-on-chip: #831843;
   --chip-surface: #fbeaf1;
   --gradient-ink: linear-gradient(135deg, #831843 0%, #db2777 100%);
@@ -279,7 +268,6 @@
   --ring: #db2777;
   --name-stroke: rgba(251, 233, 239, 0.9);
   --overlay-bg: rgba(16, 5, 9, 0.92);
-  --period: #fb7185;
   --accent-on-chip: #fda4af;
   --chip-surface: #2a0a16;
   --gradient-ink: linear-gradient(135deg, #fb7185 0%, #fecdd3 100%);
@@ -339,8 +327,14 @@
 :root,
 .dark,
 [data-palette] {
+  /* The accent as text. */
+  --period: var(--accent-on-chip);
   --soft: color-mix(in srgb, var(--fg) 80%, transparent);
   --fill: linear-gradient(135deg, var(--brand-deep), var(--brand-fill));
+}
+/* A little deeper in the light palettes, so that it keeps 4.5:1 on the wash. */
+:root[data-palette]:not(.dark) {
+  --period: color-mix(in srgb, var(--accent-on-chip) 66%, var(--fg));
 }
 
 /* Do NOT add a universal `* { margin: 0 }` reset here: unlayered CSS beats layered utilities

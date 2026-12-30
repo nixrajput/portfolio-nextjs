@@ -2,10 +2,13 @@ export const MOTION_STORAGE_KEY = "motion";
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 const listeners = new Set<() => void>();
+// The choice, when the browser refused to store it.
+let unsaved: string | null = null;
 
 export const isLive = (): boolean => document.documentElement.classList.contains("live");
 
 function saved(): string | null {
+  if (unsaved) return unsaved;
   try {
     return localStorage.getItem(MOTION_STORAGE_KEY);
   } catch {
@@ -15,10 +18,12 @@ function saved(): string | null {
 
 export function setMotion(on: boolean): void {
   document.documentElement.classList.toggle("live", on);
+  const choice = on ? "on" : "off";
   try {
-    localStorage.setItem(MOTION_STORAGE_KEY, on ? "on" : "off");
+    localStorage.setItem(MOTION_STORAGE_KEY, choice);
+    unsaved = null;
   } catch {
-    // Private browsing can reject writes; the choice still applies for this page.
+    unsaved = choice;
   }
   listeners.forEach((listener) => listener());
 }
