@@ -10,7 +10,7 @@ import {
   getRandomTagline,
 } from "@/lib/queries";
 import { Hero } from "@/components/home/Hero";
-import { SiteNav } from "@/components/navbar/SiteNav";
+import { Bar } from "@/components/navbar/Bar";
 import { Footer } from "@/components/layout/Footer";
 
 // ISR: prerendered at build time, so the build needs a reachable database. 12h is a Neon compute
@@ -77,9 +77,9 @@ export default async function Home() {
 
   return (
     <>
-      <SiteNav
+      <Bar
         tagline={tagline}
-        socials={socials.map((s) => ({ platform: s.platform, url: s.url }))}
+        socials={socials}
         hidden={Object.entries(vis)
           .filter(([, v]) => v === false)
           .map(([k]) => k)}

@@ -9,6 +9,8 @@ import { DEFAULT_PALETTE, PALETTE_STORAGE_KEY, isPaletteId, type PaletteId } fro
  * `data-palette` on <html>; initial load is handled by the pre-paint script in layout.tsx.
  */
 const listeners = new Set<() => void>();
+// The choice, when the browser refused to store it.
+let unsaved: PaletteId | null = null;
 
 function subscribe(onStoreChange: () => void): () => void {
   listeners.add(onStoreChange);
@@ -21,6 +23,7 @@ function subscribe(onStoreChange: () => void): () => void {
 }
 
 function getSnapshot(): PaletteId {
+  if (unsaved) return unsaved;
   try {
     const stored = window.localStorage.getItem(PALETTE_STORAGE_KEY);
     return isPaletteId(stored) ? stored : DEFAULT_PALETTE;
@@ -40,9 +43,8 @@ function applyToDocument(palette: PaletteId): void {
 export function usePalette(): { palette: PaletteId; setPalette: (next: PaletteId) => void } {
   const palette = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  // The only place the attribute is written, so it tracks the store rather than just the click.
-  // Without it another tab's `storage` event moved the ticked option but left that tab's
-  // colours on the old palette.
+  // Follows the store, not only the click: without it another tab's `storage` event moved the
+  // ticked option but left that tab's colours on the old palette.
   useEffect(() => {
     applyToDocument(palette);
   }, [palette]);
@@ -50,11 +52,14 @@ export function usePalette(): { palette: PaletteId; setPalette: (next: PaletteId
   const setPalette = useCallback((next: PaletteId) => {
     try {
       window.localStorage.setItem(PALETTE_STORAGE_KEY, next);
+      unsaved = null;
     } catch {
       // Private browsing can reject writes; the choice still applies for this session.
+      unsaved = next;
     }
-    // `storage` does not fire in the originating tab, so notify this one directly; the effect
-    // above then applies it.
+    // At once, not in an effect: a view transition takes its picture when this returns.
+    applyToDocument(next);
+    // `storage` does not fire in the originating tab, so notify this one directly.
     listeners.forEach((l) => l());
   }, []);
 
