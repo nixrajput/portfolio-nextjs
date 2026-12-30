@@ -340,6 +340,7 @@
     .voices .say {
       grid-area: auto !important;
       visibility: visible !important;
+      break-inside: avoid;
     }
     .voices .w {
       opacity: 1 !important;
