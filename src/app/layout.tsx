@@ -82,6 +82,9 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
   return (
     <html
       lang="en"
+      // globals.css scrolls smoothly. With this the router jumps to the top of a new page at once,
+      // or the jump stops half way.
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${GeistSans.variable} ${GeistMono.variable}`}
     >

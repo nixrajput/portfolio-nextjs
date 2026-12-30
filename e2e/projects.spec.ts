@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 
 // Not one project is named: an admin can change them, and can switch the section off.
 const picks = (page: Page) => page.locator("#projects .pick");
@@ -212,8 +214,11 @@ test("a reload or a step back below the list keeps the place", async ({ page }) 
   const next = page.locator("#projects ~ section").first();
   const top = () => next.evaluate((el) => Math.round(el.getBoundingClientRect().top));
   const shown = rows(page).filter({ visible: true });
+  // Another port of this machine stands for another site: from there the browser loads the page anew.
+  const site = createServer((_, answer) => answer.end("<title>another site</title>"));
+  await new Promise<void>((ready) => site.listen(0, "127.0.0.1", ready));
   const back = async () => {
-    await page.goto("/login");
+    await page.goto(`http://127.0.0.1:${(site.address() as AddressInfo).port}/`);
     await page.goBack();
   };
 
@@ -236,6 +241,53 @@ test("a reload or a step back below the list keeps the place", async ({ page }) 
         await expect.poll(async () => Math.abs((await top()) - was), what).toBeLessThanOrEqual(2);
       }
   }
+  site.close();
+});
+
+test("a visitor who scrolls before the script arrives is not pulled back", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    await page.evaluate(() => window.scrollTo({ top: 3000, behavior: "instant" }));
+
+    // A slow connection: the page is there, the bundles are not.
+    let send = () => {};
+    const held = new Promise<void>((done) => (send = done));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.reload({ waitUntil: "commit" });
+    const at = () => page.evaluate(() => Math.round(scrollY));
+    // Until its script is here the page stands where the browser put it, which is near, not exact.
+    await expect.poll(at).toBeGreaterThan(2900);
+    await page.waitForTimeout(500);
+    const from = await at();
+    await page.mouse.wheel(0, 2000);
+    await expect.poll(at).toBe(from + 2000);
+
+    send();
+    await expect(all(page)).toBeVisible();
+    // Longer than the two frames after which the script sets a place a second time.
+    await page.waitForTimeout(500);
+    expect(await at(), `${width}px`).toBe(from + 2000);
+    await page.unrouteAll();
+  }
+});
+
+test("after a reload, a later visit inside the site starts at the top", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.scrollTo({ top: 3000, behavior: "instant" }));
+  await page.goto("/testimonials/new");
+  await page.reload();
+  // A route that is asked for before the router is up is lost.
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() =>
+    (window as unknown as { next: { router: { push(to: string): void } } }).next.router.push("/"),
+  );
+  await expect(all(page)).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => Math.round(scrollY))).toBeLessThan(10);
 });
 
 test("a count that waits below the screen prints its number", async ({ page }) => {

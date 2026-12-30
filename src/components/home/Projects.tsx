@@ -5,6 +5,12 @@ import { PickCard } from "./PickCard";
 import { ProjectsBrowser } from "./ProjectsBrowser";
 import "@/styles/projects.css";
 
+/* Runs before the bundles: who moves while they load must not be pulled back to an old place. */
+const NOTE_MOVES =
+  "window.projectsMoved=false;" +
+  "['wheel','touchstart','keydown','pointerdown'].forEach(function(t){" +
+  "addEventListener(t,function(){window.projectsMoved=true},{capture:true,passive:true,once:true})})";
+
 /**
  * The top picks are made here, on the server, with their drawings. The client part gets the list
  * without drawing text, so that no drawing travels twice as a prop.
@@ -19,6 +25,7 @@ export function Projects({ projects }: { projects: ProjectView[] }) {
 
   return (
     <section id="projects">
+      <script dangerouslySetInnerHTML={{ __html: NOTE_MOVES }} />
       <ArtMotion>
         <div className="wrap">
           <header className="head rise">

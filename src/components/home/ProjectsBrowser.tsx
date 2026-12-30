@@ -36,30 +36,40 @@ const onPhone = (changed: () => void) => {
 };
 const languageOf = (project: ProjectView) => project.language ?? "Other";
 
-/** Under this key: what the list showed when the visitor left, and where they were. */
-const LEFT = "projects-list";
+/** What the list showed when the visitor left, and where they were. */
 type Left = { all: boolean; language: string; y: number };
 
+declare global {
+  interface Window {
+    /** Set by the script in Projects.tsx: the visitor has scrolled, touched or used a key. */
+    projectsMoved?: boolean;
+  }
+}
+
 /**
- * A step back reads its own history entry, and a new visit has none. A reload reads sessionStorage:
- * an entry does not keep what is written to it while the page unloads for a reload.
+ * One item of sessionStorage for each history entry. A reload and a step back keep the key of the
+ * entry, a later visit gets a key of its own. An older browser has no keys and shares one item.
  */
-function kept(): Left | null | undefined {
+const slot = () => `projects-list ${window.navigation?.currentEntry?.key ?? ""}`;
+
+/** What was kept, on a reload or a step back only: a link to the same address keeps the key too. */
+function kept(): Left | null {
   const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  if (entry?.type !== "reload") return (history.state as { [LEFT]?: Left } | null)?.[LEFT];
+  if (entry?.type !== "reload" && entry?.type !== "back_forward") return null;
+  // Without keys, only the path tells a later visit inside this document from the return that made it.
+  if (!window.navigation && new URL(entry.name).pathname !== location.pathname) return null;
   try {
-    return JSON.parse(sessionStorage.getItem(LEFT) ?? "null") as Left | null;
+    return JSON.parse(sessionStorage.getItem(slot()) ?? "null") as Left | null;
   } catch {
     return null;
   }
 }
 
 function keep(left: Left) {
-  history.replaceState({ ...history.state, [LEFT]: left }, "");
   try {
-    sessionStorage.setItem(LEFT, JSON.stringify(left));
+    sessionStorage.setItem(slot(), JSON.stringify(left));
   } catch {
-    // Storage is blocked: a reload then counts as a new visit.
+    // Storage is blocked: each load then counts as a new visit.
   }
 }
 
@@ -119,7 +129,8 @@ export function ProjectsBrowser({
     // A reload or a step back returns the visitor by the height the page had. So the list takes the
     // shape it had then, also above the screen.
     const left = kept();
-    if (left) {
+    // A visitor who has moved stays there: above the screen the list then keeps the shape they see.
+    if (left && (!window.projectsMoved || list.getBoundingClientRect().top >= window.innerHeight)) {
       returnTo.current = left.y;
       setLanguage(left.language);
       setAll(left.all);
@@ -136,7 +147,9 @@ export function ProjectsBrowser({
     const top = returnTo.current;
     if (all === null || top === null) return;
     returnTo.current = null;
-    const jump = () => window.scrollTo({ top, behavior: "instant" });
+    const jump = () => {
+      if (!window.projectsMoved) window.scrollTo({ top, behavior: "instant" });
+    };
     jump();
     requestAnimationFrame(() => requestAnimationFrame(jump));
   }, [all]);

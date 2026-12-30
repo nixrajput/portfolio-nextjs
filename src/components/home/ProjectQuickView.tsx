@@ -64,6 +64,16 @@ export function ProjectQuickView({
                 from.closest("section")?.querySelector<HTMLElement>(".more button")?.focus();
               else from?.querySelector<HTMLElement>(".view")?.focus({ preventScroll: true });
             }}
+            onKeyDown={(event) => {
+              // Radix leaves Tab with the Option key alone, and Safari moves between links with it.
+              if (event.key !== "Tab" || !event.altKey) return;
+              const stops = panel.current!.querySelectorAll<HTMLElement>("a, button");
+              const ends = [stops[0]!, stops[stops.length - 1]!];
+              const [to, from] = event.shiftKey ? [ends[1]!, ends[0]!] : ends;
+              if (document.activeElement !== from) return;
+              event.preventDefault();
+              to!.focus();
+            }}
             onClick={(event) => {
               const target = event.target as Element;
               if (!panel.current?.contains(target) || target.closest(".shut"))

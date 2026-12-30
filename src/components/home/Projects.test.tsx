@@ -62,8 +62,8 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   document.documentElement.className = "";
-  history.replaceState(null, "");
   sessionStorage.clear();
+  delete window.projectsMoved;
 });
 
 describe("cards", () => {
@@ -213,20 +213,25 @@ describe("the list", () => {
 });
 
 describe("a return to the page", () => {
-  /** What the history entry holds after the visitor left it. */
-  const left = (all: boolean, language = "All", y = 3000) =>
-    history.replaceState({ "projects-list": { all, language, y } }, "");
+  const came = (type: string, name = location.href) =>
+    vi
+      .spyOn(performance, "getEntriesByType")
+      .mockReturnValue([{ type, name } as unknown as PerformanceEntry]);
+  /** The history entry the page is on. */
+  const entry = (key: string) => vi.stubGlobal("navigation", { currentEntry: { key } });
+  const left = (all: boolean, key = "a", language = "All", y = 3000) =>
+    sessionStorage.setItem(`projects-list ${key}`, JSON.stringify({ all, language, y }));
   /** Every row is above the screen, as on a reload far down the page. */
-  const above = () => {
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-      top: -5000,
-    } as DOMRect);
+  const above = (top = -5000) => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
     vi.stubGlobal("scrollTo", vi.fn());
   };
   const projects = [...list(8), ...list(2, "Dart")];
 
-  test("a folded list comes back folded, and the page where it was", async () => {
+  test.each(["reload", "back_forward"])("%s: the list and the page come back", async (type) => {
     above();
+    came(type);
+    entry("a");
     left(false);
     render(<Projects projects={projects} />);
     expect(row("Go-6")).not.toBeVisible();
@@ -242,34 +247,28 @@ describe("a return to the page", () => {
     expect(window.scrollTo).toHaveBeenCalledTimes(2);
   });
 
-  test("a reload takes what sessionStorage holds, not the older history entry", () => {
+  test("each history entry keeps its own list, choice and place", () => {
     above();
-    left(true, "All", 111);
-    sessionStorage.setItem("projects-list", '{"all":false,"language":"All","y":2000}');
-    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
-      { type: "reload" } as unknown as PerformanceEntry,
-    ]);
-    render(<Projects projects={projects} />);
-    expect(row("Go-6")).not.toBeVisible();
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 2000, behavior: "instant" });
-  });
-
-  test("leaving keeps the list, the choice and the place", () => {
-    above();
-    history.replaceState({ other: 1 }, "");
-    const { unmount } = render(<Projects projects={projects} />);
+    came("back_forward");
+    entry("a");
+    const first = render(<Projects projects={projects} />);
     fireEvent.click(screen.getByRole("button", { name: /^Dart/ }));
     vi.spyOn(window, "scrollY", "get").mockReturnValue(1234);
     fireEvent(window, new Event("pagehide"));
-    expect(history.state).toEqual({
-      other: 1,
-      "projects-list": { all: true, language: "Dart", y: 1234 },
+    expect(JSON.parse(sessionStorage.getItem("projects-list a")!)).toEqual({
+      all: true,
+      language: "Dart",
+      y: 1234,
     });
-    expect(JSON.parse(sessionStorage.getItem("projects-list")!)).toEqual(
-      history.state["projects-list"],
-    );
-    unmount();
+    first.unmount();
 
+    // Another entry, for example the same address one step later: nothing is kept for it.
+    entry("b");
+    const second = render(<Projects projects={projects} />);
+    expect(screen.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+    second.unmount();
+
+    entry("a");
     render(<Projects projects={projects} />);
     expect(screen.getByRole("button", { name: /^Dart/ })).toHaveAttribute("aria-pressed", "true");
     expect(row("Go-0")).not.toBeVisible();
@@ -277,9 +276,65 @@ describe("a return to the page", () => {
     expect(row("Go-7")).toBeVisible();
   });
 
+  test("a browser without entry keys still keeps the list", () => {
+    above();
+    came("reload");
+    vi.stubGlobal("navigation", undefined);
+    left(false, "");
+    render(<Projects projects={projects} />);
+    expect(row("Go-6")).not.toBeVisible();
+  });
+
+  test("without entry keys, a later visit from another page takes nothing", () => {
+    above();
+    came("reload", new URL("/testimonials/new", location.href).href);
+    vi.stubGlobal("navigation", undefined);
+    left(false, "");
+    render(<Projects projects={projects} />);
+    expect(row("Go-7")).toBeVisible();
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  test("a new visit does not take the old choice", () => {
+    above();
+    came("navigate");
+    entry("a");
+    left(false, "a", "Dart");
+    render(<Projects projects={projects} />);
+    expect(row("Go-7")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("a visitor who has moved already stays where they are", async () => {
+    above();
+    came("reload");
+    entry("a");
+    left(false, "a", "Dart");
+    window.projectsMoved = true;
+    render(<Projects projects={projects} />);
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    // The list is above the screen: a new shape there would move what they look at.
+    expect(row("Go-7")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("a visitor who has moved above the list still finds it as it was", () => {
+    above(5000);
+    came("reload");
+    entry("a");
+    left(true);
+    window.projectsMoved = true;
+    render(<Projects projects={projects} />);
+    expect(row("Go-7")).toBeVisible();
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
   test("a language that is gone by now gives all of the list", () => {
     above();
-    left(true, "COBOL");
+    came("reload");
+    entry("a");
+    left(true, "a", "COBOL");
     render(<Projects projects={projects} />);
     expect(screen.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
     expect(row("Go-7")).toBeVisible();
@@ -294,6 +349,15 @@ test("a count on the screen is painted already: it does not drop to 0", () => {
   const stars = row("siphon").querySelector(".num")!;
   expect(stars).not.toHaveClass("run");
   expect(stars).not.toHaveAttribute("data-now");
+});
+
+test("a script before the bundles notes that the visitor has moved", () => {
+  const { container } = render(<Projects projects={[project()]} />);
+  // React does not run a script it renders: the test runs it as the parser would.
+  new Function(container.querySelector("script")!.textContent!)();
+  expect(window.projectsMoved).toBe(false);
+  window.dispatchEvent(new Event("wheel"));
+  expect(window.projectsMoved).toBe(true);
 });
 
 test("the client part gets no drawing text", () => {
@@ -381,6 +445,18 @@ describe("quick view", () => {
     const stops = [...twin.querySelectorAll("a, button")];
     expect(stops).toHaveLength(3);
     for (const el of stops) expect(el).toHaveAttribute("tabindex", "-1");
+  });
+
+  test("Option and Tab go round too", () => {
+    render(<Projects projects={[pick({ homepage: "https://siphon.dev" })]} />);
+    open("lantern");
+    const stops = [...dialog().querySelectorAll<HTMLElement>(".panel a, .panel button")];
+    stops.at(-1)!.focus();
+    // Radix leaves Tab with the Option key alone, and Safari moves between links with just that.
+    fireEvent.keyDown(stops.at(-1)!, { key: "Tab", altKey: true });
+    expect(stops[0]).toHaveFocus();
+    fireEvent.keyDown(stops[0]!, { key: "Tab", altKey: true, shiftKey: true });
+    expect(stops.at(-1)).toHaveFocus();
   });
 
   test("a late drawing does not land in another project's view", async () => {
