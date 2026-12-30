@@ -7,20 +7,28 @@ export class SvgError extends Error {}
 
 const MAX_KB = 50;
 const MAX_PARTS = 1000;
-// Measured in Chrome and Firefox: below this cost, the first picture takes less than 1 second.
+// The costs come from the time to the first picture of an 800 x 520 px tile in Chrome, Firefox and
+// WebKit, and are as high as the owner's drawings and the logos of real programs allow.
 const MAX_COST = 1000;
-const LAYER = 5;
-const SLOW = 70;
+const LAYER = 15;
+const FUNCTION = 140;
+const REPEAT = 20;
+const BYTES = 400;
+const LETTERS = 25;
+const DASHES = 1000;
 // prettier-ignore
 const COSTS: Record<string, number> = {
   clippath: 6, mask: 8, pattern: 5,
-  filter: 10, feblend: 20, fecolormatrix: 20, fecomposite: 20, feflood: 20, femerge: 20,
-  feoffset: 20, fetile: 20,
-  fecomponenttransfer: 70, fediffuselighting: 70, fedisplacementmap: 70, fedropshadow: 70, fegaussianblur: 60, fespecularlighting: 70,
+  filter: 80, feblend: 10, fecolormatrix: 10, fecomposite: 10, feflood: 10, femerge: 10,
+  feoffset: 10, fetile: 10,
+  fecomponenttransfer: 70, fediffuselighting: 70, fedisplacementmap: 70, fedropshadow: 70, fegaussianblur: 50, fespecularlighting: 70,
   feturbulence: 500, femorphology: 2000, // Firefox needs more than 4 seconds for one with a large radius.
 };
 const MAX_ATTRIBUTES = 100;
-const MAX_DEPTH = 64;
+const MAX_DEPTH = 32;
+const MAX_STEPS = 24;
+// WebKit walks over all siblings for each ":nth-last-of-type" and "~".
+const MAX_SIGNS = 100;
 const UNREADABLE = "We couldn't read this SVG. Choose another file.";
 const TOO_COMPLEX = "This SVG has too many parts. Choose a simpler one.";
 const BAD_STYLE =
@@ -43,6 +51,8 @@ const RULES = {
   // The other aria attributes can name elements of the page.
   ALLOW_ARIA_ATTR: false,
   ADD_ATTR: ["data-loop", "aria-hidden", "aria-label"],
+  // Without this, a label with a colon counts as an address.
+  ADD_URI_SAFE_ATTR: ["aria-label"],
   RETURN_DOM: true as const,
 };
 
@@ -93,11 +103,15 @@ function read(text: string): Element {
   return root;
 }
 
-/** jsdom does not know "feDropShadow" and writes it in small letters, which XML does not accept. */
+/**
+ * jsdom does not know "feDropShadow" and writes it in small letters, which XML does not accept.
+ * WebKit 27.2 crashes on U+2028 and U+2029 in a text. A parser changes a carriage return.
+ */
 const write = (root: Element) =>
   new window.XMLSerializer()
     .serializeToString(root)
-    .replace(/(<\/?)fedropshadow\b/g, "$1feDropShadow");
+    .replace(/(<\/?)fedropshadow\b/g, "$1feDropShadow")
+    .replace(/[\r\u2028\u2029]/g, " ");
 
 const NAME = "[\\w\\u0080-\\u{10ffff}-]+";
 const WHOLE_NAME = new RegExp(`^${NAME}$`, "u");
@@ -113,11 +127,56 @@ const KEYFRAMES = new RegExp(`@(?:-webkit-)?keyframes (${NAME})`, "giu");
 const SELECTOR = /^[ .#:,>+~*()%\w\u0080-\u{10ffff}-]+$/u;
 const SELECTOR_NAME = new RegExp(`([.#])(${NAME})`, "gu");
 const DECLARATION = new RegExp(`^(${NAME}) ?: ?([^{}@]+)$`, "u");
-// They lie over the page, change its counters or transitions, draw a marker at every point, or hide
-// from "cost" which part uses a filter.
-const DROPPED =
-  /^(?:position|counter-.*|view-transition-.*|marker|marker-mid|text-shadow|all|(?:-webkit-)?backdrop-filter)$/i;
-const INHERIT = /^ ?inherit(?: ?!important)? ?$/i;
+// Every other property is dropped. A drawing needs no shadow, no background picture and no place on
+// the page, and its sizes stand in attributes.
+const PROPERTIES = new RegExp(
+  "^(?:--.+|fill(?:-opacity|-rule)?|stroke(?:-width|-opacity|-linecap|-linejoin|-miterlimit|-dasharray|-dashoffset)?|" +
+    "(?:stop|flood)-(?:color|opacity)|lighting-color|color(?:-interpolation(?:-filters)?)?|paint-order|vector-effect|" +
+    "(?:shape|text)-rendering|opacity|visibility|display|overflow|isolation|mix-blend-mode|background(?:-color)?|" +
+    "clip-path|clip-rule|mask|mask-type|filter|marker-start|marker-end|translate|rotate|scale|" +
+    "(?:-webkit-)?(?:transform(?:-box|-origin)?|animation(?:-.+)?)|" +
+    "font(?:-.+)?|(?:letter|word)-spacing|text-(?:anchor|transform|decoration)|white-space|direction|writing-mode|" +
+    "(?:dominant|alignment)-baseline|baseline-shift)$",
+  "i",
+);
+const CHECKED =
+  /^(?:fill|stroke|mask|clip-path|filter|marker-start|marker-end|stroke-dasharray|numoctaves)$/i;
+const REFERS = /^(?:mask|clip-path|filter|marker-start|marker-end)$/;
+const NOT_IN_FRAMES = /^(?:mask|filter|marker-start|marker-end|mix-blend-mode|stroke-dasharray)$/;
+const ONE_URL = new RegExp(`^url\\(#${NAME}\\)(?: ?! ?important)?$`, "iu");
+const PAINT = new RegExp(`^url\\(#${NAME}\\)(?!.*url\\()`, "iu");
+const NUMBER = /-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/gi;
+const DASH = /^(?:\d+(?:\.\d*)?|\.\d+)(?:px)?$/i;
+
+/**
+ * False drops a property, an error refuses the drawing. "cost" reads only what this lets through, so
+ * a reference, a filter and a dash stand here in one plain form.
+ */
+function usable(property: string, text: string, inFrames = false): boolean {
+  const name = property.toLowerCase();
+  const value = text.trim();
+  if (/\binherit\b/i.test(value) || (inFrames && NOT_IN_FRAMES.test(name))) return false;
+  const refers = /url\(/i.test(value);
+  let plain = !refers;
+  if (REFERS.test(name)) plain = refers ? ONE_URL.test(value) : !/var\(/i.test(value);
+  else if (name === "fill" || name === "stroke") plain ||= PAINT.test(value);
+  else if (name === "numoctaves") plain = /^[0-5]?$/.test(value);
+  // A picture of the page can stand in a variable. Without a size, it is drawn once.
+  else if (name === "background") plain &&= !value.includes("/");
+  else if (name === "stroke-dasharray" && value && !/^none\b/i.test(value)) {
+    const dashes = value.replace(/ ?! ?important$/i, "").split(/[ ,]+/);
+    plain = dashes.every((one) => DASH.test(one));
+    // The motion from "0 0" to another value would pass through very small dashes.
+    if (plain && !period(value)) return false;
+  }
+  if (!plain) throw new SvgError(BAD_STYLE);
+  return true;
+}
+
+const numbers = (text: string) => (text.match(NUMBER) ?? []).map((n) => Math.abs(Number(n)));
+const total = (all: number[]) => all.reduce((sum, n) => sum + n, 0);
+const period = (dashes: string) => total(numbers(dashes));
+
 const STEP = /^(?:from|to|[\d.]+%)(?: ?, ?(?:from|to|[\d.]+%))*$/i;
 
 // Every other function is refused, so nothing that loads a file (image-set, src, ...) gets through.
@@ -126,7 +185,7 @@ const FUNCTIONS = new Set(
     "url var calc min max clamp rgb rgba hsl hsla hwb lab lch oklab oklch color color-mix light-dark " +
     "translate translateX translateY translate3d rotate rotateX rotateY rotateZ scale scaleX scaleY " +
     "skew skewX skewY matrix matrix3d perspective cubic-bezier steps linear " +
-    "linear-gradient radial-gradient conic-gradient drop-shadow blur brightness contrast grayscale " +
+    "drop-shadow blur brightness contrast grayscale " +
     "hue-rotate invert opacity saturate sepia path polygon circle ellipse inset " +
     "not is where nth-child nth-last-child nth-of-type nth-last-of-type"
   )
@@ -138,6 +197,7 @@ const FUNCTIONS = new Set(
 class Names {
   private strings: string[] = [];
   private frames = new Set<string>();
+  private signs = 0;
 
   constructor(
     private from: string,
@@ -178,14 +238,13 @@ class Names {
     return text.replace(/"(\d+)"/g, (_, i) => this.strings[i]!);
   }
 
-  declarations(text: string): string {
+  declarations(text: string, inFrames = false): string {
     const kept: string[] = [];
     for (const part of text.split(";").map((p) => p.trim())) {
       if (!part) continue;
       const [, property, value] = DECLARATION.exec(part) ?? [];
       if (!property || !value || !balanced(part)) throw new SvgError(BAD_STYLE);
-      if (DROPPED.test(property) || INHERIT.test(value)) continue;
-      if (property.startsWith("--") && value.includes("url(")) throw new SvgError(BAD_STYLE);
+      if (!PROPERTIES.test(property) || !usable(property, value, inFrames)) continue;
       const animates = /^(-webkit-)?animation(-name)?$/i.test(property);
       const named = animates
         ? value.replace(new RegExp(NAME, "gu"), (w) => (this.frames.has(w) ? this.own(w) : w))
@@ -200,6 +259,8 @@ class Names {
     if (!SELECTOR.test(text) || text.includes("::") || !balanced(text))
       throw new SvgError(BAD_STYLE);
     const bare = this.from ? text.replaceAll(scope(this.from), "") : text;
+    this.signs += bare.match(/[:~+]/g)?.length ?? 0;
+    if (this.signs > MAX_SIGNS) throw new SvgError(TOO_COMPLEX);
     return splitCommas(bare)
       .map((one) => {
         if (!one) throw new SvgError(BAD_STYLE);
@@ -234,7 +295,7 @@ class Names {
       const frames = /^(@(?:-webkit-)?keyframes) (\S+)$/i.exec(head);
       if (inFrames) {
         if (!STEP.test(head) || body.includes("url(")) throw new SvgError(BAD_STYLE);
-        out += `${head}{${this.declarations(body)}}`;
+        out += `${head}{${this.declarations(body, true)}}`;
       } else if (frames && WHOLE_NAME.test(frames[2]!)) {
         out += `${frames[1]} ${this.own(frames[2]!)}{${this.rules(body, level + 1, true)}}`;
       } else if (/^@(media|supports)[ (][^@;}]*$/i.test(head) && balanced(head)) {
@@ -267,22 +328,30 @@ function splitCommas(text: string): string[] {
   return parts.map((p) => p.trim());
 }
 
+/** Not "classList", because jsdom needs time by the square of the count for it. */
+const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/[ \t\r\n\f]+/);
+
 function rename(root: Element, from: string, to: string): Element {
-  const hasPlay = !!root.parentNode?.querySelector(from ? `.play,.${from}-play` : ".play");
+  const all = [root, ...root.querySelectorAll("*")];
+  const hasPlay = all.some((el) =>
+    classes(el).some((c) => c === "play" || (from && c === `${from}-play`)),
+  );
   const names = new Names(from, to, hasPlay);
   const styles = [...root.querySelectorAll("style")].map(
     (style) => [style, names.lex(style.textContent ?? "")] as const,
   );
   for (const [style, css] of styles) style.textContent = names.words(names.rules(css));
 
-  for (const el of [root, ...root.querySelectorAll("*")]) {
+  for (const el of all) {
+    // A browser follows "href" when both exist.
+    if (el.hasAttribute("href")) el.removeAttribute("xlink:href");
     for (const { name, value } of [...el.attributes]) {
       if (name.startsWith("xmlns")) el.removeAttribute(name);
       else if (name === "id") {
         if (WHOLE_NAME.test(value)) el.id = names.own(value);
         else el.removeAttribute(name);
       } else if (name === "class") {
-        const kept = value.split(/[ \t\r\n\f]+/).filter((c) => WHOLE_NAME.test(c) && c !== from);
+        const kept = classes(el).filter((c) => WHOLE_NAME.test(c) && c !== from);
         if (kept.length) el.setAttribute(name, kept.map((c) => names.own(c)).join(" "));
         else el.removeAttribute(name);
       } else if (name === "href" || name === "xlink:href") {
@@ -293,10 +362,10 @@ function rename(root: Element, from: string, to: string): Element {
         const css = names.words(names.declarations(names.lex(value)));
         if (css) el.setAttribute(name, css);
         else el.removeAttribute(name);
-      } else if (!name.startsWith("aria-") && /[\\(*]|inherit/i.test(value)) {
+      } else if (CHECKED.test(name) || (!name.startsWith("aria-") && /[\\(*]/.test(value))) {
         const css = names.lex(value);
-        if (INHERIT.test(css)) el.removeAttribute(name);
-        else el.setAttribute(name, names.words(names.value(css)));
+        if (usable(name, css)) el.setAttribute(name, names.words(names.value(css)));
+        else el.removeAttribute(name);
       }
     }
   }
@@ -306,10 +375,8 @@ function rename(root: Element, from: string, to: string): Element {
   return root;
 }
 
-type Face = { tag: string; id: string; classes: Set<string> };
-
-/** The last part of a selector names the elements it can hit. What stands in parentheses is left out. */
-function hits(selector: string): (face: Face) => boolean {
+/** The last name of a selector, outside of parentheses. The rule counts for each element with it. */
+function lastName(selector: string): string {
   let last = "";
   let open = 0;
   for (const c of selector) {
@@ -317,30 +384,51 @@ function hits(selector: string): (face: Face) => boolean {
     else if (c === ")") open--;
     else if (!open) last = /[ >+~]/.test(c) ? "" : last + c;
   }
-  const tag = /^[\w-]+/.exec(last)?.[0].toLowerCase();
-  const names = [...last.matchAll(SELECTOR_NAME)];
-  return (face) =>
-    (!tag || tag === face.tag) &&
-    names.every(([, sign, name]) => (sign === "#" ? face.id === name : face.classes.has(name!)));
+  const name = [...last.matchAll(SELECTOR_NAME)].at(-1)?.[0];
+  return name ?? /^[\w-]+/.exec(last)?.[0].toLowerCase() ?? "*";
 }
 
-/** What a list of declarations refers to, and what its layers and filter functions cost. */
-function readReferences(css: string) {
-  const passedOn: string[] = [];
-  const kept: string[] = [];
-  let layers = 0;
+type Style = { ids: string[]; layers: number; period: number; font: number };
+
+/** What a list of declarations refers to, and what its layers, filter functions and length cost. */
+function readStyle(css: string, frames: number): Style {
+  const style: Style = { ids: [], layers: css.length / BYTES, period: Infinity, font: 16 };
+  for (const [id] of css.matchAll(LOCAL_URL)) style.ids.push(id.slice(5, -1));
   for (const one of css.split(";")) {
     const colon = one.indexOf(":");
-    const property = one.slice(0, colon).trim();
+    const property = one.slice(0, colon).trim().toLowerCase();
     const value = one.slice(colon + 1);
-    const ids = [...value.matchAll(LOCAL_URL)].map((m) => m[1]!);
-    (/^(?:fill|stroke|marker-)/i.test(property) ? passedOn : kept).push(...ids);
-    if (/^(?:opacity|(?:-webkit-)?animation)/i.test(property)) layers += LAYER;
-    if (/^mix-blend-mode$/i.test(property)) layers += 3 * LAYER;
-    if (/filter$/i.test(property))
-      layers += 2 * SLOW * (value.match(/[\w-]+\((?!#)/g)?.length ?? 0);
+    if (property === "opacity" || property === "isolation") style.layers += LAYER;
+    else if (/^(?:-webkit-)?animation/.test(property)) style.layers += LAYER + frames;
+    else if (property === "mix-blend-mode") style.layers += 2 * LAYER;
+    else if (property === "filter")
+      style.layers += FUNCTION * (style.ids.length ? 0 : value.split("(").length - 1);
+    else if (property === "stroke-dasharray") style.period = period(value) || Infinity;
+    else if (property === "font" || property === "font-size")
+      // No browser draws a font larger than 10,000 px.
+      style.font = /\d(?!px)[a-z%]|\(/i.test(value) ? 10_000 : Math.max(16, ...numbers(value));
   }
-  return { passedOn, kept, layers };
+  return style;
+}
+
+const SHAPE = /^(?:path|rect|circle|ellipse|line|polyline|polygon)$/;
+const GEOMETRY = /^(?:d|points|pathLength|[xy][12]?|c[xy]|r[xy]?|width|height)$/;
+
+/** Never less than the length of the lines that an element draws. */
+function reach(el: Element, font: number, side: number): number {
+  if (el.localName === "text") return el.textContent!.length * 10 * font;
+  if (!SHAPE.test(el.localName)) return 0;
+  let sum = 0;
+  for (const { name, value } of el.attributes) {
+    if (!GEOMETRY.test(name)) continue;
+    if (value.includes("(")) return Infinity;
+    const all = numbers(value);
+    // Each "t" of a path can swing further out than the one before.
+    const swing = name === "d" && /t/i.test(value) ? all.length : 1;
+    const unit = name !== "d" && /[a-z%]/i.test(value) ? Math.max(100, side) : 1;
+    sum += total(all) * swing * unit;
+  }
+  return 7 * sum;
 }
 
 const own = (el: Element) => COSTS[el.localName.toLowerCase()] ?? 1;
@@ -367,16 +455,15 @@ function steps(filter: Element): number {
     most = Math.max(most, last);
     results.set(step.getAttribute("result") ?? "", last);
   }
-  return own(filter) + most;
+  return most;
 }
 
 /**
- * What the drawing costs a browser, or more, never less. A part costs 1, a layer or a step of a
- * filter more. An element that refers to another one (use, mask, pattern, clip path, marker, filter) draws it
- * again. The parts inside an element inherit fill, stroke and markers, so these count for each of them.
- * A circle counts as endless.
+ * What the drawing costs a browser, or more, never less. A part costs 1, and a layer, a step of a
+ * filter, a long path and many dashes cost more. An element that refers to another one (use, mask,
+ * pattern, clip path, marker, filter) draws it again. A circle counts as endless.
  */
-function cost(root: Element): number {
+function cost(root: Element, side: number): number {
   const all = [root, ...root.querySelectorAll("*")];
   const targets = new Map(
     all
@@ -384,62 +471,71 @@ function cost(root: Element): number {
       .map((el) => [el.id, el] as const)
       .reverse(),
   );
-  const rules = all
-    .filter((el) => el.localName === "style")
-    .flatMap((style) => style.textContent!.split("}"))
-    .map((rule) => rule.split("{"))
-    .filter(
-      (block) => block.length > 1 && /url\(|filter|opacity|blend|animation/i.test(block.at(-1)!),
-    )
-    .flatMap((block) => {
-      const found = readReferences(block.at(-1)!);
-      return splitCommas(block.at(-2)!).map((selector) => ({ hit: hits(selector), ...found }));
-    });
-  const found = new Map(
+  const text = root.outerHTML;
+  // A marker can take a pattern from its path, and a line without scaling gets longer with a "scale".
+  if (/<pattern/i.test(text) && /context-(?:fill|stroke)/i.test(text)) return Infinity;
+  if (/stroke-dasharray/i.test(text) && /non-scaling/i.test(text)) return Infinity;
+
+  const css = all.filter((el) => el.localName === "style").map((el) => el.textContent!);
+  const frames = css.join("").length / BYTES;
+  const rules = new Map<string, Set<Style>>();
+  for (const rule of css.flatMap((one) => one.split("}"))) {
+    const [body, selectors] = rule.split("{").reverse();
+    if (selectors === undefined) continue;
+    const style = readStyle(body!, frames);
+    for (const name of new Set(splitCommas(selectors).map(lastName)))
+      rules.set(name, (rules.get(name) ?? new Set()).add(style));
+  }
+  const attributes = new Map(
     all.map((el) => {
-      const face = { tag: el.localName.toLowerCase(), id: el.id, classes: new Set(el.classList) };
-      const css = [...el.attributes].map(({ name, value }) =>
+      const own = [...el.attributes].map(({ name, value }) =>
         name === "style" ? value : `${name}:${value}`,
       );
-      return [el, [readReferences(css.join(";")), ...rules.filter((rule) => rule.hit(face))]];
+      return [el, readStyle(own.join(";"), frames)];
     }),
   );
+  const styles = [...attributes.values(), ...[...rules.values()].flatMap((one) => [...one])];
+  const dash = styles.reduce((least, one) => Math.min(least, one.period), Infinity);
+  const font = styles.reduce((most, one) => Math.max(most, one.font), 0);
 
-  const known = (of: (el: Element) => number) => {
-    const values = new Map<Element, number>();
-    return (el: Element): number => {
-      const value = values.get(el);
+  const known = <T>(of: (key: T) => number) => {
+    const values = new Map<T, number>();
+    return (key: T): number => {
+      const value = values.get(key);
       if (value !== undefined) return value;
-      values.set(el, Infinity);
-      const found = of(el);
-      values.set(el, found);
+      values.set(key, Infinity);
+      const found = of(key);
+      values.set(key, found);
       return found;
     };
   };
+  // WebKit draws each stop of a gradient that repeats again.
+  const gradient = /spreadMethod/i.test(text) ? REPEAT : 0;
   const target = (id: string | undefined): number => {
     const el = id && targets.get(id);
-    if (!el || /Gradient$/.test(el.localName)) return 0;
-    let sum = whole(el);
-    for (let up = el; up !== root;) sum *= inherited((up = up.parentElement!));
-    return sum;
+    if (!el) return 0;
+    return /Gradient$/.test(el.localName) ? gradient : whole(el);
   };
-  const hasPattern = !!root.querySelector("pattern");
-  // Multiplied, because the parts of a marker can take the fill and the stroke of its path.
-  const inherited = known((el) =>
-    found
-      .get(el)!
-      .reduce((all, { passedOn }) => passedOn.reduce((n, id) => n * (1 + target(id)), all), 1),
+  const styled = known((style: Style) => total([style.layers, ...style.ids.map(target)]));
+  const named = known((name: string) => total([...(rules.get(name) ?? [])].map(styled)));
+  const paints = (style: Style) =>
+    style.ids.some((id) => /^(?:pattern|marker)$/.test(targets.get(id)?.localName ?? ""));
+  const painting = new Set(
+    [...rules].filter(([, one]) => [...one].some(paints)).map(([name]) => name),
   );
-  const whole = known((el) => {
-    let sum = own(el) + target(el.getAttribute("href")?.slice(1));
+  const whole = known((el: Element) => {
+    const names = ["*", el.localName.toLowerCase(), `#${el.id}`];
+    for (const one of classes(el)) names.push(`.${one}`);
+    // Every part inside would inherit it, and every letter paints it again.
+    if (!SHAPE.test(el.localName))
+      if (paints(attributes.get(el)!) || names.some((name) => painting.has(name))) return Infinity;
+    let sum = own(el) + styled(attributes.get(el)!) + total(names.map(named));
+    sum += target(el.getAttribute("href")?.slice(1)) + reach(el, font, side) / dash / DASHES;
+    if (el.localName === "text") sum += el.textContent!.length / LETTERS;
+    if (el.localName === "filter")
+      return el.children.length > MAX_STEPS ? Infinity : sum + steps(el);
     // A filter draws only where it is used.
     for (const child of el.children) if (child.localName !== "filter") sum += whole(child);
-    if (el.localName === "filter") sum = Math.max(sum, steps(el));
-    // Each letter paints a pattern again.
-    if (hasPattern && /^t/.test(el.localName)) sum += el.textContent!.length;
-    sum *= inherited(el);
-    for (const { kept, layers } of found.get(el)!)
-      sum += kept.reduce((all, id) => all + target(id), layers);
     return sum;
   });
   return whole(root);
@@ -477,8 +573,7 @@ export function cleanSvg(text: string): string {
     throw new SvgError(
       `This SVG has too many styles and names for ${MAX_KB} KB. Choose a simpler one.`,
     );
-  // After the size, because the time of this count grows with the number of rules.
-  if (cost(root) > MAX_COST) throw new SvgError(TOO_COMPLEX);
+  if (cost(root, Math.max(...box)) > MAX_COST) throw new SvgError(TOO_COMPLEX);
   // A text that reads differently the second time is a text that a browser may read differently.
   if (write(rename(read(out), mark, mark)) !== out) throw new SvgError(UNREADABLE);
   return out;

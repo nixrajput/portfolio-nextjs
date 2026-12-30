@@ -230,6 +230,24 @@ test.each([
       (id, use) => `<pattern id="${id}"><text fill="url(#${use})">MWMW</text></pattern>`,
     ).replace("mask=", "fill="),
   ],
+  [
+    "masks in a rule for a class that is not another one",
+    chain(
+      (id, use) => `<mask id="${id}">${four(`class="${use}"`)}</mask>`,
+      [0, 1, 2, 3, 4, 5].map((i) => `.c${i}:not(.d){mask:url(#c${i})}`).join(""),
+    ),
+  ],
+  [
+    "a target with the id of a harmless part",
+    `<mask id="a">${"<rect/>".repeat(60)}</mask><mask id="a"/>${`<rect mask="url(#a)"/>`.repeat(60)}`,
+  ],
+  ["a pattern on a group", `<pattern id="a"/><g fill="url(#a)">${"<rect/>".repeat(9)}</g>`],
+  ["a pattern in letters", `<pattern id="a"/><style>text{fill:url(#a)}</style><text>MWM</text>`],
+  ["a marker on a group", `<marker id="a"/><g marker-end="url(#a)"><path d="M0 0h9"/></g>`],
+  [
+    "a pattern that a marker takes from its path",
+    `<pattern id="a"/><marker id="b"><path fill="context-stroke"/></marker><path stroke="url(#a)" marker-end="url(#b)"/>`,
+  ],
   ["a mask of itself", `<mask id="a"><rect mask="url(#a)"/></mask><rect mask="url(#a)"/>`],
 ])("refuses a chain that freezes the page: %s", (_, inside) =>
   expect(() => cleanSvg(wrap(inside))).toThrow(
@@ -247,18 +265,93 @@ test.each([
 test("keeps no way to inherit a mask or a filter", () => {
   const svg = cleanSvg(
     wrap(
-      `<style>rect{mask:inherit;filter: inherit !important;all:inherit;fill:red}</style><g mask="inherit"><rect style="clip-path:inherit" filter="Inherit/**/"/></g>`,
+      `<style>rect{mask:inherit;filter: inherit !important;mask:inherit ! important;mask:inherit/**/!/**/important;mask:var(--z,inherit);all:inherit;fill:red}</style>` +
+        `<g mask="inherit"><rect style="clip-path:inherit" filter="Inherit/**/" mask="inherit ! important"/></g>`,
     ),
   );
   expect(svg).not.toMatch(/inherit|all:/i);
   expect(svg).toContain("{fill:red}");
 });
 
+const NOT_PLAIN =
+  "This SVG has a style that loads a file or that we can't check. Export it with plain styles.";
+
+test.each([
+  ["a gradient as a background", `<style>svg{background:linear-gradient(red,blue)}</style>`],
+  ["a mask from a variable", `<style>rect{mask:var(--m)}</style>`],
+  ["a mask with a size", `<style>rect{mask:url(#m) 0 0/1px 1px}</style>`],
+  ["two masks", `<style>rect{mask:url(#m),url(#m)}</style>`],
+  ["a mask from a variable in an attribute", `<rect mask="var(--m)"/>`],
+  ["a clip path from a variable", `<style>rect{clip-path:var(--m)}</style>`],
+  ["a marker from a variable", `<path style="marker-end:var(--m)"/>`],
+  ["filter functions from a variable", `<style>rect{--f:blur(9px);filter:var(--f)}</style>`],
+  ["a filter from a variable in an attribute", `<rect filter="var(--f, blur(9px))"/>`],
+  ["a filter with a function", `<style>rect{filter:url(#m) blur(9px)}</style>`],
+  ["two fills", `<style>rect{fill:url(#m) url(#m)}</style>`],
+  ["a fill from the fallback of a variable", `<style>rect{fill:var(--a,url(#m))}</style>`],
+  [
+    "a gradient that repeats",
+    `<style>svg{background:linear-gradient(red,blue) 0 0/1px 1px}</style>`,
+  ],
+  ["a gradient of the page that repeats", `<style>svg{background:var(--g) 0 0/1px 1px}</style>`],
+  ["many octaves", `<filter id="m"><feTurbulence numOctaves="6"/></filter>`],
+  ["octaves in another form", `<filter id="m"><feTurbulence numOctaves="1e5"/></filter>`],
+  ["dashes in another unit", `<style>rect{stroke-dasharray:.001%}</style>`],
+  ["dashes from a variable", `<rect stroke-dasharray="var(--d)"/>`],
+])("refuses %s", (_, inside) => expect(() => cleanSvg(wrap(inside + shape))).toThrow(NOT_PLAIN));
+
+test("keeps the plain forms of a reference, a filter, a dash and an octave", () => {
+  const css =
+    ".a{mask:url(#m)!important;clip-path:circle(9px);fill:url(#g) #fff;stroke:var(--c,red);filter:blur(2px);background:var(--c);stroke-dasharray:4px,2 !important}" +
+    ".b{mask:none;filter:none;clip-path:none;stroke-dasharray:none}";
+  const svg = cleanSvg(
+    wrap(
+      `<style>${css}</style><linearGradient id="g"/><mask id="m"/><filter id="f"><feTurbulence numOctaves="5"/></filter><rect class="a" stroke-dasharray="1 7"/>`,
+    ),
+  );
+  expect(plain(svg)).toContain(css);
+  expect(svg).toContain('numOctaves="5"');
+  expect(svg).toContain('stroke-dasharray="1 7"');
+});
+
+test("drops what a drawing does not need or what the count cannot see", () => {
+  const svg = cleanSvg(
+    wrap(
+      `<style>.a{marker:url(#m);marker-mid:url(#m);all:unset;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);` +
+        `box-shadow:0 0 9px red;background-size:1px 1px;will-change:transform;transition:all 9s;z-index:9;stroke-dasharray:0 0;fill:red}` +
+        `@keyframes k{to{filter:blur(9px);mask:none;mix-blend-mode:hue;stroke-dasharray:1 2;opacity:0}}</style>` +
+        `<marker id="m"/><path class="a" marker-mid="url(#m)"/><filter id="f"><feConvolveMatrix/></filter>`,
+    ),
+  );
+  expect(plain(svg)).toContain("<style>.a{fill:red}@keyframes k{to{opacity:0}}</style>");
+  expect(svg).not.toMatch(/marker-mid|feConvolveMatrix/);
+});
+
+test("a line separator becomes a space, because it closes the page in WebKit", () => {
+  const svg = cleanSvg(wrap(`<text aria-label="a&#x2029;b">a&#x2028;b\u2028c\u2029d&#13;e</text>`));
+  expect(svg).toContain('aria-label="a b">a b c d e</text>');
+  expect(cleanSvg(svg)).toBe(svg);
+});
+
+test("keeps a label with a colon", () =>
+  expect(cleanSvg(wrap(`<g aria-label="Siphon: a tool">${shape}</g>`))).toContain(
+    'aria-label="Siphon: a tool"',
+  ));
+
+test.each(['href="#a" xlink:href="#b"', 'xlink:href="#b" href="#a"'])(
+  "follows href like a browser: %s",
+  (links) => {
+    const svg = cleanSvg(wrap(`<rect id="a"/><rect id="b"/><use ${links}/>`));
+    expect(svg).toContain(`<use href="#${markOf(svg)}-a"/>`);
+  },
+);
+
 test.each([
   [
     "steps of one filter",
     `<filter id="f">${"<feGaussianBlur/>".repeat(30)}</filter><rect filter="url(#f)"/>`,
   ],
+  ["steps in a row", `<filter id="f">${"<feTile/>".repeat(25)}</filter><rect filter="url(#f)"/>`],
   [
     "shapes with a filter",
     `<filter id="f"><feMorphology/></filter>${`<rect filter="url(#f)"/>`.repeat(30)}`,
@@ -286,6 +379,43 @@ test.each([
     "parts in motion",
     `<style>rect{animation:a 1s}@keyframes a{to{opacity:0}}</style>${"<rect/>".repeat(200)}`,
   ],
+  [
+    "uses of a long path",
+    `<path id="p" d="M0 0${"L400 260".repeat(4_500)}"/>${`<use href="#p"/>`.repeat(200)}`,
+  ],
+  [
+    "shapes with a long clip path",
+    `<style>rect{clip-path:polygon(${"0 0,9px 9px,".repeat(3_000)}0 0)}</style>${"<rect/>".repeat(200)}`,
+  ],
+  [
+    "shapes with long keyframes",
+    `<style>rect{animation:a 1s}@keyframes a{to{clip-path:polygon(${"0 0,9px 9px,".repeat(3_000)}0 0)}}</style>${"<rect/>".repeat(20)}`,
+  ],
+  ["letters", `<text id="t">${"MW ".repeat(9_000)}</text><use href="#t"/>`],
+  ["dashes", `<rect width="400" height="260" stroke-dasharray=".001"/>`],
+  ["dashes from a group", `<g style="stroke-dasharray:.001"><rect width="400" height="260"/></g>`],
+  ["dashes on a long line", `<path d="M0 0L1e9 0" stroke-dasharray="4"/>`],
+  ["dashes in per cent", `<rect width="9999%" height="9" stroke-dasharray="4"/>`],
+  ["dashes for a path length", `<path d="M0 0h9" pathLength="1e9" stroke-dasharray="4"/>`],
+  [
+    "dashes on a curve that swings out",
+    `<path d="M0 0q9 9 9 0${"t1 0t-1 0".repeat(4_000)}" stroke-dasharray="1"/>`,
+  ],
+  [
+    "dashes on large letters",
+    `<style>text{font:900em x;stroke-dasharray:1}</style><text>${"MW".repeat(300)}</text>`,
+  ],
+  [
+    "dashes on a line without scaling",
+    `<path transform="scale(1e9)" vector-effect="non-scaling-stroke" d="M0 0h9" stroke-dasharray="4"/>`,
+  ],
+  ["dashes on a calculated line", `<rect width="calc(9px*99*99*99*99)" stroke-dasharray="4"/>`],
+  [
+    "shapes with a gradient that repeats",
+    `<linearGradient id="g" spreadMethod="repeat"/>${`<rect fill="url(#g)"/>`.repeat(60)}`,
+  ],
+  ["groups in each other", `${"<g>".repeat(32)}<rect/>${"</g>".repeat(32)}`],
+  ["selectors that count", `<style>${"rect:last-of-type{fill:red}".repeat(101)}</style><rect/>`],
   ["filter functions", `<style>rect{filter:${"blur(9px) ".repeat(30)}}</style><rect/>`],
   [
     "shapes with a filter function",
@@ -532,6 +662,20 @@ test.each([
     "many references in one rule",
     `<style>.b{x:${"url(#a) ".repeat(3_500)}}</style>` + `<g class="b"/>`.repeat(990),
   ],
+  [
+    "many selectors, references and elements",
+    `<style>${"*,".repeat(401)}*{x:${"url(#a) ".repeat(1_500)}}</style>` + "<g/>".repeat(500),
+  ],
+  [
+    "many selectors, declarations and elements",
+    `<style>${"*,".repeat(401)}*{${"fill:url(#a);".repeat(1_500)}}</style>` + "<g/>".repeat(500),
+  ],
+  [
+    "references to a deep target",
+    `<style>*{${"fill:url(#a);".repeat(2_000)}}</style>${"<g>".repeat(60)}<g id="a"/>${"</g>".repeat(60)}` +
+      "<g/>".repeat(800),
+  ],
+  ["many dashes", `<g stroke-dasharray="${"1".repeat(40_000)}x"/>`],
   ["many rules", `<style>${".a{}".repeat(12_000)}</style>`],
   [
     "many keyframes",
