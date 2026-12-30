@@ -441,11 +441,6 @@ body {
     opacity: 1 !important;
     transform: none !important;
   }
-  /* The fixed bar would be painted over the text of every page. Not display: none, because the
-     other marks of the logo take their gradient from the one in the bar. */
-  nav[aria-label="Primary"] {
-    opacity: 0 !important;
-  }
   /* Paper has no backgrounds, so ink that is clipped to the text would not print. */
   .gradient-text {
     color: var(--accent-on-chip);
