@@ -9,6 +9,7 @@ import {
   getFundingLinks,
   getRandomTagline,
 } from "@/lib/queries";
+import { viewOf } from "@/lib/projects";
 import { Hero } from "@/components/home/Hero";
 import { Drop } from "@/components/home/Drop";
 import { Bar } from "@/components/navbar/Bar";
@@ -110,7 +111,7 @@ export default async function Home() {
 
       {show("experience") && <Experience experiences={experiences} />}
 
-      {show("projects") && <Projects projects={projects} />}
+      {show("projects") && <Projects projects={await Promise.all(projects.map(viewOf))} />}
 
       {show("services") && <Services services={services} />}
 
