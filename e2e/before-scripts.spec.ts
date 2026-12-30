@@ -115,7 +115,11 @@ test("the bar keeps its background after a reload in mid page", async ({ page })
   // Retried: a scroll before React runs reaches no listener.
   await expect(async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.evaluate(() => window.scrollTo(0, 1500));
+    // Past section 2: the bar has no background while the drop lies under it.
+    await page.locator("#about").evaluate((el) => {
+      el.scrollIntoView({ behavior: "instant" });
+      window.scrollBy({ top: 300, behavior: "instant" });
+    });
     await expect(backdrop).toHaveCSS("opacity", "1", { timeout: 500 });
   }).toPass();
 

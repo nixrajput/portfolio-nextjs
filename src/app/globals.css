@@ -409,25 +409,6 @@ body {
   }
 }
 
-/* First-screen entrances are CSS, not framer-motion: they run before (or without) the scripts.
-   `backwards` holds the start frame through the delay and leaves no transform behind. */
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--enter-y, 22px));
-  }
-}
-.enter-bar {
-  --enter-y: -14px;
-  --enter-delay: 0.2s;
-  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) backwards;
-}
-@media (prefers-reduced-motion: reduce) {
-  .enter-bar {
-    animation: none;
-  }
-}
-
 /* Printing does not scroll, so content that is waiting below the screen must show anyway. */
 @media print {
   [data-reveal] {
