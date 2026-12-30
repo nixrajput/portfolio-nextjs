@@ -86,4 +86,14 @@
     height: auto;
     opacity: 1;
   }
+  /* Paper shows every answer. */
+  @media print {
+    .ask::details-content,
+    .live .ask::details-content {
+      height: auto;
+      opacity: 1;
+      content-visibility: visible;
+      transition: none;
+    }
+  }
 }

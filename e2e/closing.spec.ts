@@ -63,6 +63,32 @@ test("a service card opens and closes as a whole, and its arrow turns", async ({
   await expect(turn(page)).toHaveAttribute("aria-expanded", "true");
 });
 
+// Chrome selects nothing for a drag from just above the first line, so only the way of the mouse
+// tells it from a click.
+test("a drag from above the first line of an open card keeps it open", async ({ page }) => {
+  await open(page);
+  await to(page, "#services");
+  await turn(page).click();
+  const still = () =>
+    card(page).evaluate((el) =>
+      el.getAnimations({ subtree: true }).every((a) => !("transitionProperty" in a)),
+    );
+  await expect.poll(still).toBe(true);
+  const line = await card(page)
+    .locator(".tale")
+    .evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const { x, y } = range.getClientRects()[0];
+      return { x, y: y - 4 };
+    });
+  await page.mouse.move(line.x - 8, line.y);
+  await page.mouse.down();
+  await page.mouse.move(line.x + 150, line.y, { steps: 5 });
+  await page.mouse.up();
+  await expect(turn(page)).toHaveAttribute("aria-expanded", "true");
+});
+
 test("the drawings of the services run while they are in view", async ({ page }) => {
   await open(page);
   const drawing = card(page).locator("svg.sv");
@@ -163,6 +189,30 @@ test("the surface of the contact section is a wave, and moves with the scroll", 
   await page.mouse.wheel(0, -200);
   await expect.poll(surface).not.toBe(still);
 });
+
+test("switching motion off on an open page stills the surface", async ({ page }) => {
+  await open(page);
+  await to(page, "#contact");
+  const contact = page.locator("#contact");
+  await expect(contact).toHaveCSS("clip-path", /^path\(/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(contact).toHaveCSS("clip-path", /^ellipse\(/);
+});
+
+for (const [name, link] of [
+  ["the email button", "#contact .mail"],
+  ["a social link of the footer", "footer .social a"],
+]) {
+  test(`${name} has a white ring under the keyboard`, async ({ page }) => {
+    await page.goto("/");
+    const target = page.locator(link).first();
+    // After a key press, a focus counts as one of the keyboard.
+    await page.keyboard.press("Shift");
+    await target.focus();
+    await expect(target).toHaveCSS("outline-style", "solid");
+    await expect(target).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+  });
+}
 
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });

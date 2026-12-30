@@ -170,6 +170,12 @@
       visibility: visible;
     }
   }
+  @media print {
+    .svc .flood {
+      color: var(--fg);
+      background: none;
+    }
+  }
   @media (min-width: 700px) {
     .svc-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));

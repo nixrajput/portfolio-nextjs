@@ -28,8 +28,7 @@ export function ServiceCard({ service, k = 0 }: { service: ServiceRow; k?: numbe
     );
 
   return (
-    <ServicesMotion name={service.title} controls={id} style={style}>
-      {face}
+    <ServicesMotion name={service.title} controls={id} style={style} face={face}>
       <div className="flood">
         <div className="same" aria-hidden="true">
           {service.title}

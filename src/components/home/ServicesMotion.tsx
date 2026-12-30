@@ -12,14 +12,19 @@ export default function ServicesMotion({
   name,
   controls,
   style,
+  face,
   children,
 }: {
   name: string;
   controls: string;
   style: CSSProperties;
+  face: ReactNode;
+  /** The full text. It follows the button, so that a screen reader meets the button first. */
   children: ReactNode;
 }) {
   const card = useRef<HTMLElement>(null);
+  // Where the mouse went down. A finger moves a little in a tap, and selects by a long press.
+  const down = useRef<{ x: number; y: number }>(null);
   // Undefined until the script runs. A card that the browser makes is folded from the start.
   const [open, setOpen] = useState<boolean | undefined>(useMounted() ? false : undefined);
 
@@ -36,9 +41,15 @@ export default function ServicesMotion({
       style={style}
       data-ready={open === undefined ? undefined : ""}
       data-folded={open === false ? "" : undefined}
+      onPointerDown={(e) => {
+        down.current = e.pointerType === "mouse" ? { x: e.clientX, y: e.clientY } : null;
+      }}
       onClick={(e) => {
-        // A click that ends a selection of text is not a wish to close.
-        if ((e.target as Element).closest("button") || !String(window.getSelection()))
+        const from = down.current;
+        down.current = null;
+        // A drag or a selection of text is no wish to close. A drag can select nothing in Chrome.
+        const dragged = from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4;
+        if ((e.target as Element).closest("button") || (!dragged && !String(window.getSelection())))
           setOpen(!open);
       }}
       onKeyDown={(e) => {
@@ -47,7 +58,7 @@ export default function ServicesMotion({
         setOpen(false);
       }}
     >
-      {children}
+      {face}
       <button
         type="button"
         className="svc-turn"
@@ -57,6 +68,7 @@ export default function ServicesMotion({
       >
         <ChevronUp className="i" aria-hidden />
       </button>
+      {children}
     </article>
   );
 }

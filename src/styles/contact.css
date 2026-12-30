@@ -122,6 +122,28 @@
     font-size: 13px;
   }
 
+  /* Paper has no fills, so what stands on the brand colour takes the text colour. */
+  @media print {
+    #contact {
+      clip-path: none !important; /* ContactMotion sets it inline. */
+    }
+    #contact,
+    .site-foot {
+      background: none;
+    }
+    #contact,
+    .site-foot,
+    #contact :is(p, .label, .label b, .social a),
+    .site-foot .social a {
+      color: var(--fg);
+    }
+    .social.big a {
+      box-shadow: inset 0 0 0 1.5px var(--fg);
+    }
+    .site-foot .logo path {
+      stroke: var(--fg);
+    }
+  }
   @media (max-width: 479px) {
     .site-foot .foot {
       flex-direction: column;

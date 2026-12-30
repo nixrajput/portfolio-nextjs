@@ -95,6 +95,50 @@ describe("ServiceCard", () => {
     expect(button).toHaveAttribute("aria-expanded", "true");
   });
 
+  // Chrome selects nothing when the drag starts left of the first line.
+  it("stays open when the mouse was dragged, and closes on a shaky click or a tap", () => {
+    place(2000);
+    render(<ServiceCard service={service()} />);
+    const { button } = parts();
+    const text = screen.getByText(/from the first/);
+    const press = (pointerType: string, moved: number) => {
+      fireEvent.pointerDown(text, { pointerType, clientX: 10, clientY: 10 });
+      fireEvent.click(text, { detail: 1, clientX: 10 + moved, clientY: 10 });
+    };
+    fireEvent.click(button);
+    press("mouse", 40);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    press("mouse", 3);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    press("touch", 12);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps the Escape that closes it to itself", async () => {
+    place(2000);
+    const user = userEvent.setup();
+    const above = vi.fn();
+    render(
+      <div onKeyDown={(e) => above(e.key)}>
+        <ServiceCard service={service()} />
+      </div>,
+    );
+    const { button } = parts();
+    await user.click(button);
+    await user.keyboard("{Escape}");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(above).not.toHaveBeenCalled();
+    // A closed card has nothing to close.
+    await user.keyboard("{Escape}");
+    expect(above).toHaveBeenCalledWith("Escape");
+  });
+
+  it("has its button before the full text, so that a screen reader meets them in this order", () => {
+    render(<ServiceCard service={service()} />);
+    const after = parts().button.compareDocumentPosition(screen.getByText(/from the first/));
+    expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("folds only when it is not on the screen as the script arrives", () => {
     for (const [top, open] of [
       [100, "true"],
