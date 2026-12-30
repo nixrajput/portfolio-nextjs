@@ -25,6 +25,9 @@ const base: MergedProject = {
   htmlUrl: "https://github.com/nixrajput/rippl",
   coverImage: null,
   screenshots: [],
+  kind: null,
+  art: null,
+  artSvg: null,
   readmeExcerpt: null,
 };
 

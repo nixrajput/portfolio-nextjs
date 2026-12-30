@@ -1,17 +1,31 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 // Hoist mockAuth AND db mock fns so they can be used inside vi.mock factories
-const { mockAuth, mockWhere, mockSet, mockUpdate, mockDeleteWhere, mockDelete } = vi.hoisted(() => {
-  const mockWhere = vi.fn().mockResolvedValue(undefined);
+const {
+  mockAuth,
+  mockReturning,
+  mockWhere,
+  mockSet,
+  mockUpdate,
+  mockTransaction,
+  mockDeleteWhere,
+  mockDelete,
+} = vi.hoisted(() => {
+  const mockReturning = vi.fn();
+  const mockWhere = vi.fn(() => ({ returning: mockReturning }));
   const mockSet = vi.fn().mockReturnValue({ where: mockWhere });
   const mockUpdate = vi.fn().mockReturnValue({ set: mockSet });
   const mockDeleteWhere = vi.fn().mockResolvedValue(undefined);
   const mockDelete = vi.fn().mockReturnValue({ where: mockDeleteWhere });
   return {
     mockAuth: vi.fn(),
+    mockReturning,
     mockWhere,
     mockSet,
     mockUpdate,
+    mockTransaction: vi.fn((run: (tx: { update: typeof mockUpdate }) => Promise<void>) =>
+      run({ update: mockUpdate }),
+    ),
     mockDeleteWhere,
     mockDelete,
   };
@@ -22,6 +36,7 @@ vi.mock("@/db/client", () => ({
   db: {
     update: mockUpdate,
     delete: mockDelete,
+    transaction: mockTransaction,
   },
 }));
 
@@ -34,6 +49,7 @@ vi.mock("@/auth", () => ({ auth: mockAuth }));
 // Mock revalidate so revalidatePortfolio is a no-op
 vi.mock("@/lib/revalidate", () => ({ revalidatePortfolio: vi.fn() }));
 
+import { revalidatePortfolio } from "@/lib/revalidate";
 import {
   approveTestimonial,
   rejectTestimonial,
@@ -52,7 +68,7 @@ function authedSession() {
 beforeEach(() => {
   vi.clearAllMocks();
   // Restore default mock return values after clearAllMocks
-  mockWhere.mockResolvedValue(undefined);
+  mockReturning.mockResolvedValue([{ id: VALID_UUID }]);
   mockSet.mockReturnValue({ where: mockWhere });
   mockUpdate.mockReturnValue({ set: mockSet });
   mockDeleteWhere.mockResolvedValue(undefined);
@@ -164,11 +180,33 @@ describe("reorderTestimonials", () => {
     expect(mockSet).toHaveBeenNthCalledWith(2, { order: 1 });
   });
 
+  it("a reorder with one unknown id changes nothing", async () => {
+    mockReturning.mockResolvedValueOnce([{ id: VALID_UUID }]).mockResolvedValueOnce([]);
+    await expect(reorderTestimonials([VALID_UUID, VALID_UUID_2])).rejects.toThrow(
+      "This entry no longer exists.",
+    );
+    await expect(mockTransaction.mock.results[0]!.value).rejects.toThrow();
+    expect(revalidatePortfolio).not.toHaveBeenCalled();
+  });
+
   it("rejects empty array", async () => {
     await expect(reorderTestimonials([])).rejects.toThrow();
   });
 
   it("rejects array containing non-UUID strings", async () => {
     await expect(reorderTestimonials(["not-a-uuid"])).rejects.toThrow();
+  });
+});
+
+describe("a deleted testimonial", () => {
+  it.each([
+    ["approve", () => approveTestimonial(VALID_UUID)],
+    ["reject", () => rejectTestimonial(VALID_UUID)],
+    ["feature", () => toggleFeatured(VALID_UUID, true)],
+  ])("cannot %s", async (_, act) => {
+    mockAuth.mockResolvedValue(authedSession());
+    mockReturning.mockResolvedValue([]);
+    await expect(act()).rejects.toThrow("This entry no longer exists.");
+    expect(revalidatePortfolio).not.toHaveBeenCalled();
   });
 });

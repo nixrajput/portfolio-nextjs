@@ -45,15 +45,26 @@ describe("uploadAvatar", () => {
     );
   });
 
-  it("still stores an SVG raw", async () => {
+  it.each([
+    ["avatar", (f: File) => uploadAvatar(f)],
+    ["skills", (f: File) => uploadIcon(f, "skills")],
+  ])("stores an SVG in %s without its script", async (folder, upload) => {
     putMock.mockResolvedValue({ url: "https://blob.test/x.svg" });
-    const url = await uploadAvatar(fakeFile("image/svg+xml", 100, "a.svg"));
+    const text = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" onload="alert(1)"><script>alert(1)</script><rect width="9" height="9"/></svg>`;
+    const url = await upload(new File([text], "a.svg", { type: "image/svg+xml" }));
     expect(url).toBe("https://blob.test/x.svg");
-    expect(putMock).toHaveBeenCalledWith(
-      expect.stringMatching(/^avatar\/.+\.svg$/),
-      expect.any(Buffer),
-      expect.objectContaining({ contentType: "image/svg+xml" }),
-    );
+    const [key, body, options] = putMock.mock.calls[0]!;
+    expect(key).toMatch(new RegExp(`^${folder}/.+\\.svg$`));
+    expect(String(body)).toContain('<rect width="9" height="9"/>');
+    expect(String(body)).not.toMatch(/script|onload/);
+    expect(options).toMatchObject({ access: "public", contentType: "image/svg+xml" });
+  });
+
+  it("stores nothing when the SVG cannot be read", async () => {
+    const file = fakeFile("image/svg+xml", 100, "a.svg");
+    await expect(uploadIcon(file, "skills")).rejects.toThrow("We couldn't read this SVG.");
+    await expect(uploadAvatar(file)).rejects.toThrow("We couldn't read this SVG.");
+    expect(putMock).not.toHaveBeenCalled();
   });
 
   it("rejects oversize files", async () => {

@@ -25,11 +25,11 @@ describe("optimizeAndUploadAvatar", () => {
     putMock.mockReset().mockResolvedValue({ url: "https://blob.test/x.webp" });
   });
 
-  it("optimizes to 256px square webp and returns the blob url", async () => {
+  it("optimizes to 512px square webp and returns the blob url", async () => {
     const url = await optimizeAndUploadAvatar(fakeFile("image/png", 1000));
     expect(url).toBe("https://blob.test/x.webp");
     const chain = (sharp as unknown as ReturnType<typeof vi.fn>).mock.results[0]!.value;
-    expect(chain.resize).toHaveBeenCalledWith(256, 256, {
+    expect(chain.resize).toHaveBeenCalledWith(512, 512, {
       fit: "cover",
       position: "center",
     });

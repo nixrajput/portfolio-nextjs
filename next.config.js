@@ -53,8 +53,8 @@ const nextConfig = {
   // optimization in src/lib/blob.ts). Mark it external so Next loads it via a
   // plain require from node_modules at runtime instead of letting Turbopack
   // rewrite it into a hashed external module it cannot dlopen on Vercel
-  // (see vercel/next.js#86866).
-  serverExternalPackages: ["sharp"],
+  // (see vercel/next.js#86866). jsdom (src/lib/art/clean.ts) resolves a file of its own.
+  serverExternalPackages: ["sharp", "jsdom"],
   // Enforce the apex (non-www) host so the www subdomain is not served/indexed
   // as a separate origin. The canonical tag is only a hint; this 308 makes the
   // apex authoritative. Skipped when NEXT_PUBLIC_SITE_URL is absent/invalid.

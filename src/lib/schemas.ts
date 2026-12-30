@@ -1,5 +1,25 @@
 import { z } from "zod";
 
+export const ART_KINDS = [
+  "cli",
+  "package",
+  "mobile",
+  "web",
+  "api",
+  "desktop",
+  "database",
+  "card",
+] as const;
+export const SERVICE_DRAWINGS = [
+  "mobile",
+  "web",
+  "backend",
+  "strategy",
+  "devops",
+  "database",
+] as const;
+export const FUNDING_DRAWINGS = ["heart", "cup", "mug"] as const;
+
 // ---------- Table insert/update validators (admin form input) ----------
 
 export const profileInsertSchema = z.object({
@@ -36,6 +56,15 @@ export const projectInsertSchema = z.object({
     .nullable()
     .optional(),
   screenshots: z.array(z.httpUrl()).max(6).default([]),
+  kind: z.enum(ART_KINDS).nullable().optional(),
+  // The server reads public/art/<art>.svg, so this can never be a path.
+  art: z
+    .string()
+    .regex(/^\w[\w.-]*$/, "Choose an art from the list.")
+    .nullable()
+    .optional(),
+  // The actions run cleanSvg on it.
+  artSvg: z.string().nullable().optional(),
 });
 
 export const experienceInsertSchema = z.object({
@@ -61,6 +90,7 @@ export const serviceInsertSchema = z.object({
   description: z.string().min(1),
   shortDescription: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
+  drawing: z.enum(SERVICE_DRAWINGS).nullable().optional(),
   order: z.number().int().nonnegative().default(0),
 });
 
@@ -75,11 +105,12 @@ export const fundingLinkInsertSchema = z.object({
   label: z.string().min(1),
   url: z.httpUrl(),
   primary: z.boolean().default(false),
+  drawing: z.enum(FUNDING_DRAWINGS).nullable().optional(),
   order: z.number().int().nonnegative().default(0),
 });
 
 export const taglineInsertSchema = z.object({
-  text: z.string().min(1),
+  text: z.string().min(1).max(40, "Use up to 40 characters."),
   active: z.boolean().default(true),
   order: z.number().int().nonnegative().default(0),
 });
@@ -94,6 +125,8 @@ export const faqInsertSchema = z.object({
 export const reorderSchema = z.object({
   items: z.array(z.object({ id: z.number().int(), order: z.number().int() })),
 });
+
+export const reorderTaglinesSchema = z.array(z.uuid()).min(1);
 
 // ---------- GitHub REST API response ----------
 // https://docs.github.com/en/rest/repos/repos#get-a-repository
