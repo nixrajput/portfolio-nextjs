@@ -589,4 +589,10 @@
   ::view-transition-old(looks) {
     display: none;
   }
+  /* A fixed bar prints on every page, over the text. */
+  @media print {
+    .bar {
+      position: absolute;
+    }
+  }
 }

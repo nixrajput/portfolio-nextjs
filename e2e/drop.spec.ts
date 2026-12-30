@@ -230,6 +230,11 @@ test("the glow rests while the drop covers the screen", async ({ page }) => {
 
   await scrollRun(page, 0.3);
   await expect.poll(() => moves(page, "#glow i", 0.3)).toBeGreaterThan(3);
+
+  // A jump from the covered screen to the end of the page: the drop goes without a last frame.
+  await scrollRun(page, 1);
+  await expect.poll(() => moves(page, "#glow i", 1)).toBe(1);
+  await expect.poll(() => moves(page, "#glow i", 100)).toBeGreaterThan(3);
 });
 
 test("paper gets the calm band, also from the middle of the run", async ({ page }) => {
@@ -242,9 +247,33 @@ test("paper gets the calm band, also from the middle of the run", async ({ page 
   await expect(sea(page)).toHaveCSS("clip-path", /^ellipse\(/);
   await expect(page.locator("#drop .sea .say")).toHaveCSS("opacity", "1");
   await expect(page.locator(".bar .dip")).toHaveCSS("display", "none");
+  // A fixed bar prints on every page, over the text.
+  await expect(page.locator(".bar")).toHaveCSS("position", "absolute");
   const height = (selector: string) =>
     page.locator(selector).evaluate((el) => (el as HTMLElement).offsetHeight);
   expect(await height("#drop")).toBe(await height("#drop .pin"));
+});
+
+test("leaving the home page without a load throws nothing", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page);
+  for (const path of ["/testimonials/new", "/"]) {
+    await page.evaluate((path) => {
+      // A scroll event in the moment between the removal of the page and the end of its effects.
+      const bar = document.querySelector(".bar");
+      if (bar)
+        new MutationObserver((_, observer) => {
+          if (bar.isConnected) return;
+          observer.disconnect();
+          dispatchEvent(new Event("scroll"));
+        }).observe(document.body, { childList: true, subtree: true });
+      const next = (window as unknown as { next: { router: { push(to: string): void } } }).next;
+      next.router.push(path);
+    }, path);
+    await expect(page.locator("#hero")).toHaveCount(path === "/" ? 1 : 0);
+  }
+  expect(errors).toEqual([]);
 });
 
 test.describe("without JavaScript", () => {

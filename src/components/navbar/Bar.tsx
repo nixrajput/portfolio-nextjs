@@ -83,7 +83,8 @@ export function Bar({
 
   useEffect(() => {
     // On mount too: a reload can restore a place in mid page without a scroll event.
-    const scrolled = () => bar.current!.classList.toggle("on", window.scrollY > 10);
+    // Not "current!": a scroll can come after React took the ref, before this effect ends.
+    const scrolled = () => bar.current?.classList.toggle("on", window.scrollY > 10);
     scrolled();
     addEventListener("scroll", scrolled, { passive: true });
     return () => removeEventListener("scroll", scrolled);
