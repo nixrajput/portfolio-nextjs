@@ -132,15 +132,11 @@ export function MenuOverlay({
         if (next === !shut) return;
         clearTimeout(timer);
         shut = !next;
+        // Read on a close too: the screen can have another size by now.
+        const r = button.current!.getBoundingClientRect();
+        at = { x: r.right - 26, y: r.top + r.height / 2, W: root.clientWidth, H: innerHeight };
         if (next) {
           after.current = null;
-          const r = button.current!.getBoundingClientRect();
-          at = {
-            x: r.right - 26,
-            y: r.top + r.height / 2,
-            W: root.clientWidth,
-            H: innerHeight,
-          };
           menu.setAttribute("data-shown", "");
           marker.current?.go(true);
         }
@@ -156,7 +152,10 @@ export function MenuOverlay({
         }
         if (next) {
           const link = list.current!.querySelector<HTMLElement>("[aria-current]");
-          (link ?? list.current!.querySelector("a"))?.focus({ preventScroll: true });
+          const first = link ?? list.current!.querySelector("a")!;
+          first.focus({ preventScroll: true });
+          // On a short screen the list scrolls, and the link can lie below the fold.
+          first.scrollIntoView({ block: "nearest" });
         } else if (back) button.current!.focus({ preventScroll: true });
       },
       off() {

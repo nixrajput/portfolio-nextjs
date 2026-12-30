@@ -33,6 +33,9 @@ beforeEach(() => {
     },
   );
   window.scrollY = 0;
+  // jsdom has none.
+  Element.prototype.scrollIntoView = () => {};
+  history.replaceState(null, "", "/");
 });
 afterEach(cleanup);
 
@@ -79,6 +82,49 @@ describe("Bar", () => {
       "06",
       "07",
     ]);
+  });
+
+  it("has a skip link to the first section that shows", () => {
+    show(["about"]);
+    expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute(
+      "href",
+      "#skills",
+    );
+  });
+
+  it("leaves a click with Cmd or Ctrl to the browser", () => {
+    show();
+    document.body.append(Object.assign(document.createElement("section"), { id: "about" }));
+    const open = button("Open menu");
+    fireEvent.click(open);
+    const link = screen.getAllByTestId("menu-section-link")[1];
+    const push = vi.spyOn(history, "pushState");
+    // True: nothing called preventDefault.
+    expect(fireEvent.click(link, { metaKey: true })).toBe(true);
+    expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    expect(open).toHaveAttribute("aria-expanded", "true");
+    push.mockRestore();
+    document.getElementById("about")!.remove();
+  });
+
+  it("closes the menu also when the section of the link is not on the page", () => {
+    show();
+    const open = button("Open menu");
+    fireEvent.click(open);
+    fireEvent.click(screen.getAllByTestId("menu-section-link")[1]);
+    expect(open).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("adds one history entry for many clicks on the same link", () => {
+    show();
+    document.body.append(Object.assign(document.createElement("section"), { id: "hero" }));
+    const push = vi.spyOn(history, "pushState");
+    fireEvent.click(screen.getByRole("link", { name: "Home" }));
+    fireEvent.click(screen.getByRole("link", { name: "Home" }));
+    expect(push).toHaveBeenCalledOnce();
+    push.mockRestore();
+    document.getElementById("hero")!.remove();
   });
 
   it("names a social link after its platform, in the order of the admin", () => {

@@ -63,7 +63,10 @@ test.describe("with JavaScript off", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator("#hero h1 > span > span").first()).toBeInViewport({ ratio: 0.9 });
     await expect(page.getByRole("link", { name: /view work/i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /open menu/i })).toBeVisible();
+    // They need a script, so they do not show without one.
+    await expect(page.locator("nav[aria-label=Primary] > .row > .tools > button")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: /open menu/i })).toBeHidden();
+    await expect(page.locator("nav[aria-label=Primary] > .row > .tools")).toBeHidden();
 
     const headings = page.locator("main > section h2");
     await expect.poll(() => headings.count()).toBeGreaterThan(3);
