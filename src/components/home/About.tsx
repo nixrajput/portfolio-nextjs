@@ -1,86 +1,77 @@
-import { Reveal } from "@/components/motion/Reveal";
+import { Num } from "@/components/motion/Num";
+import { TextEffect } from "@/components/motion/TextEffect";
+import { words } from "@/components/motion/words";
+import { AboutMotion } from "./AboutMotion";
 import { AvatarPortrait } from "./AvatarPortrait";
-import { Section, SectionHeading } from "@/components/ui/Section";
-import { Card } from "@/components/ui/Card";
-import { AnimatedStat } from "./AnimatedStat";
-import { cn } from "@/utils/cn";
+import "@/styles/about.css";
+
+type Stat = number | null;
 
 export type AboutProfile = {
   bio: string;
-  stats: { years: number; repos: number; stars: number; followers: number };
+  /** null: the number is not known. It is left out, never shown as 0. */
+  stats: { years: Stat; repos: Stat; stars: Stat; followers: Stat };
   name?: string;
   avatarUrl?: string;
 };
 
-type StatGridProps = {
-  stats: AboutProfile["stats"];
-  className?: string;
-};
-
-function StatGrid({ stats, className }: StatGridProps) {
-  const items: { value: number; label: string }[] = [
-    { value: stats.years, label: "Years of experience" },
-    { value: stats.repos, label: "Public repos" },
-    { value: stats.stars, label: "GitHub stars" },
-    { value: stats.followers, label: "GitHub followers" },
-  ];
-
-  return (
-    // 2x2 on mobile, 4-across from md up. divide-y separates the mobile rows;
-    // the vertical dividers only apply once the grid is a single row (md).
-    <Card
-      className={cn(
-        "divide-border mt-12 grid grid-cols-2 divide-x divide-y p-0 md:grid-cols-4 md:divide-y-0",
-        className,
-      )}
-    >
-      {items.map(({ value, label }, i) => (
-        <AnimatedStat key={label} value={value} label={label} delay={0.1 + i * 0.08} />
-      ))}
-    </Card>
-  );
-}
-
 export function About({ profile }: { profile: AboutProfile }) {
+  const { years, repos, stars, followers } = profile.stats;
+  const stats = [
+    { value: years, label: "Years of experience" },
+    { value: repos, label: "Public repos" },
+    { value: stars, label: "GitHub stars" },
+    { value: followers, label: "GitHub followers" },
+  ].filter((s): s is { value: number; label: string } => s.value !== null);
+  const paragraphs = profile.bio
+    .split(/\n\s*\n/)
+    .map((para) => para.trim())
+    .filter(Boolean);
+  // The words of the whole bio are numbered through, for the ink that follows the scroll.
+  const firstWord = paragraphs.map((_, i) =>
+    paragraphs.slice(0, i).reduce((sum, para) => sum + para.split(/\s+/).length, 0),
+  );
+
   return (
-    <Section id="about" className="scroll-mt-24">
-      <div>
-        <Reveal>
-          <SectionHeading number="02" eyebrow="About" title="A bit about me" />
-        </Reveal>
+    <section id="about">
+      <div className="wrap">
+        <header className="head rise">
+          <p className="label">
+            <span>
+              <b>02</b>About
+            </span>
+            <i />
+          </p>
+          <h2>
+            <TextEffect kind="letters">A bit about me</TextEffect>
+          </h2>
+        </header>
 
-        <div className="flex flex-col-reverse items-start gap-10 md:flex-row md:gap-14">
-          <Reveal delay={0.08} className="min-w-0 flex-1">
-            <div className="max-w-2xl space-y-4">
-              {profile.bio
-                .split(/\n\s*\n/)
-                .map((para) => para.trim())
-                .filter(Boolean)
-                .map((para, i) => (
-                  <p
-                    key={`bio-${i}`}
-                    className={
-                      i === 0
-                        ? "text-foreground/90 text-xl leading-relaxed font-medium sm:text-2xl"
-                        : "text-muted text-base leading-relaxed sm:text-lg"
-                    }
-                  >
-                    {para}
-                  </p>
-                ))}
-            </div>
-          </Reveal>
-
+        <AboutMotion>
+          <div className="bio rise">
+            {paragraphs.map((para, i) => (
+              <p key={i}>{words(para, firstWord[i])}</p>
+            ))}
+          </div>
           {profile.avatarUrl && (
-            <Reveal delay={0.14} className="mx-auto shrink-0 md:mx-0">
-              <AvatarPortrait src={profile.avatarUrl} name={profile.name ?? "Nikhil Rajput"} />
-            </Reveal>
+            <AvatarPortrait src={profile.avatarUrl} name={profile.name ?? "Nikhil Rajput"} />
           )}
-        </div>
+        </AboutMotion>
 
-        <StatGrid stats={profile.stats} />
+        {stats.length > 0 && (
+          <dl className="stats rise">
+            {stats.map(({ value, label }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <Num value={value >= 100 ? `${value}+` : value} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
-    </Section>
+    </section>
   );
 }
 

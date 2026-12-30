@@ -59,7 +59,12 @@ export async function getProfile(): Promise<{
   resumeUrl: string;
   heroTagline: string | null;
   sectionVisibility: Record<string, boolean>;
-  stats: { years: number; repos: number; stars: number; followers: number };
+  stats: {
+    years: number | null;
+    repos: number | null;
+    stars: number | null;
+    followers: number | null;
+  };
 }> {
   const rows = await db.select().from(profile);
   const row = rows[0];
@@ -70,16 +75,18 @@ export async function getProfile(): Promise<{
   // Served from the last-known-good cache row so they never flash blank, falling back to the
   // seeded stats only on a cold cache with a failed first fetch.
   const userStats = await getCachedUserStats(GITHUB_USERNAME);
-  const followers = userStats ? userStats.followers : Number(s.followers ?? 0);
+  // null, not 0, when neither GitHub nor the profile has the number.
+  const followers = userStats ? userStats.followers : Number(s.followers) || null;
   const repos =
-    userStats && userStats.publicRepos > 0 ? userStats.publicRepos : Number(s.repos ?? 0);
-  const stars = userStats && userStats.totalStars > 0 ? userStats.totalStars : Number(s.stars ?? 0);
+    userStats && userStats.publicRepos > 0 ? userStats.publicRepos : Number(s.repos) || null;
+  const stars =
+    userStats && userStats.totalStars > 0 ? userStats.totalStars : Number(s.stars) || null;
 
   // Years is NOT GitHub-derived: it is professional experience, taken from the experience
   // rows. GitHub's first-contribution year answers a different question (how long the
   // account has existed) and counted hobby years as professional ones.
   const periods = await db.select({ period: experiences.period }).from(experiences);
-  const years = professionalYears(periods.map((p) => p.period)) ?? Number(s.years ?? 0);
+  const years = professionalYears(periods.map((p) => p.period)) ?? (Number(s.years) || null);
 
   return {
     name: row.name,

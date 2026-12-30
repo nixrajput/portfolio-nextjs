@@ -1,0 +1,231 @@
+@layer theme, base, components, utilities;
+
+/* About: the bio, the portrait as a drop with a living edge, and the four numbers. */
+@layer components {
+  #about {
+    padding-block: var(--pad);
+    scroll-margin-top: calc(100px - var(--pad));
+    overflow-x: clip;
+  }
+  /* The wave of section 2 hangs into this section while it passes. */
+  .live #drop + #about {
+    --lift: calc(100lvh - 100svh + var(--skirt) * 0.72);
+    padding-top: calc(var(--pad) + var(--lift));
+    scroll-margin-top: calc(100px - var(--pad) - var(--lift));
+  }
+
+  .about {
+    display: grid;
+    gap: 44px 56px;
+    justify-items: center;
+  }
+  .bio {
+    overflow-wrap: anywhere;
+  }
+  .bio p {
+    font-size: clamp(16px, 1.25vw, 20px);
+    line-height: 1.65;
+    color: var(--soft);
+  }
+  .bio p:first-child {
+    font-size: clamp(20px, 1.75vw, 28px);
+    line-height: 1.5;
+    font-weight: 500;
+    color: var(--fg);
+    margin-bottom: 18px;
+  }
+  .live .bio.scrub .w {
+    opacity: clamp(0.22, calc(var(--p, 0) - var(--i)), 1);
+  }
+
+  .face {
+    position: relative;
+    order: -1;
+    width: min(100%, 330px);
+  }
+  .face::before {
+    content: "";
+    position: absolute;
+    inset: -52px;
+    background: radial-gradient(closest-side, rgb(var(--brand-mid-rgb) / 0.36), transparent);
+  }
+  .face button {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    cursor: zoom-in;
+    border-radius: 32%;
+  }
+  .face button > * {
+    position: absolute;
+    inset: 0;
+  }
+  .face .far,
+  .face .near,
+  .face .pic {
+    clip-path: inset(0 round 46% 12% 46% 46%);
+  }
+  .face .far {
+    background: var(--fill);
+    transform: rotate(-4deg) scale(1.05);
+  }
+  .face .near {
+    background: linear-gradient(200deg, var(--brand-bright), var(--brand-fill));
+    transform: scale(1.018);
+  }
+  .face img {
+    transform: scale(1.03);
+  }
+  .face .shine {
+    position: absolute;
+    left: -55%;
+    top: -55%;
+    width: 110%;
+    height: 110%;
+    background: radial-gradient(
+      closest-side,
+      rgb(255 255 255 / 0.5),
+      rgb(255 255 255 / 0.12) 45%,
+      transparent
+    );
+    mix-blend-mode: soft-light;
+    transform: translate(30%, 20%);
+  }
+  .face .bead1 {
+    inset: auto;
+    left: -3%;
+    bottom: 5%;
+    width: 9%;
+    height: 9%;
+    border-radius: 50%;
+    background: linear-gradient(200deg, var(--brand-bright), var(--brand-fill));
+  }
+  .face .open {
+    inset: auto;
+    left: 50%;
+    bottom: 20px;
+    translate: -50% 0;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 7px 12px;
+    border-radius: 99px;
+    background: rgb(0 0 0 / 0.72);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .face .open svg {
+    width: 1em;
+    height: 1em;
+  }
+  .face button:is(:hover, :focus-visible) .open {
+    opacity: 1;
+  }
+
+  .stats {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 44px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--r2);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .stats div {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 2px;
+    padding: 20px 12px 26px;
+    text-align: center;
+  }
+  /* A missing number leaves no empty cell. */
+  .stats div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .stats div:nth-child(even) {
+    border-left: 1px solid var(--border-color);
+  }
+  .stats div:nth-child(n + 3) {
+    border-top: 1px solid var(--border-color);
+  }
+  .stats dd {
+    font-size: clamp(32px, 3.6vw, 48px);
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .stats .num > span,
+  .stats .num::after {
+    background: var(--gradient-ink);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .stats dt {
+    font-size: 14px;
+    color: var(--soft);
+  }
+  .stats::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 12px;
+    background: linear-gradient(90deg, var(--brand-deep), var(--brand-fill), var(--brand-bright));
+    -webkit-mask: var(--ripple) 0 0 / 60px 12px repeat-x;
+    mask: var(--ripple) 0 0 / 60px 12px repeat-x;
+    opacity: 0.85;
+  }
+  .live .stats::after {
+    clip-path: inset(0);
+    -webkit-mask-position: 120px 0;
+    mask-position: 120px 0;
+    transition:
+      clip-path 1.2s var(--out) 0.1s,
+      mask-position 1.4s var(--out) 0.1s,
+      -webkit-mask-position 1.4s var(--out) 0.1s;
+  }
+  .live .stats.wait::after {
+    clip-path: inset(0 100% 0 0);
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    transition: none;
+  }
+
+  @media (min-width: 800px) {
+    .about {
+      grid-template-columns: minmax(0, 46rem) auto;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .face {
+      order: 0;
+      width: clamp(290px, 28vw, 440px);
+      margin-right: 10px;
+    }
+    .stats {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+    .stats div:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+    .stats div:nth-child(n + 3) {
+      border-top: 0;
+    }
+    .stats div + div {
+      border-left: 1px solid var(--border-color);
+    }
+  }
+  @media print {
+    .live .bio .w {
+      opacity: 1;
+    }
+  }
+}

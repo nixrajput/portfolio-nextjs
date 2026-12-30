@@ -1,0 +1,177 @@
+@layer theme, base, components, utilities;
+
+/* Experience: the tube fills with the scroll, and each job is flooded from its bead. Only
+ * ".rail.moving" starts empty, so a rail without its script shows every job filled. */
+@layer components {
+  #experience {
+    padding-block: var(--pad);
+    scroll-margin-top: calc(100px - var(--pad));
+  }
+  .work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px 64px;
+  }
+  .work-head .head {
+    margin-bottom: 16px;
+  }
+  .work-head p.soft {
+    max-width: 26rem;
+    color: var(--soft);
+  }
+  .rail {
+    position: relative;
+    padding-left: 34px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 14px;
+  }
+  .job {
+    position: relative;
+    isolation: isolate;
+    padding: 18px 20px 20px;
+    border-radius: var(--r2);
+    overflow-wrap: anywhere;
+  }
+  .tube {
+    position: absolute;
+    left: 5px;
+    top: 24px;
+    bottom: 0;
+    width: 6px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--fg) 13%, transparent);
+  }
+  .tube i {
+    display: block;
+    height: 100%;
+    border-radius: 9px;
+    background: linear-gradient(var(--brand-deep), var(--brand-mid) 60%, var(--brand-bright));
+  }
+  .dark .tube i {
+    background: linear-gradient(var(--brand-mid), var(--brand-bright));
+  }
+  .bead {
+    position: absolute;
+    left: -34px;
+    top: 20px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--bg);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--fg) 42%, transparent);
+  }
+  .bead::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--brand-mid);
+  }
+  .dark .bead::after {
+    background: var(--brand-bright);
+  }
+  .live .moving .bead::after {
+    transform: scale(0);
+    transition: transform 0.22s var(--press);
+  }
+  .live .moving .bead.full::after {
+    transform: none;
+    transition: transform 0.42s var(--out);
+  }
+  .job::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    border: 1px solid rgb(var(--brand-mid-rgb) / 0.3);
+    background: linear-gradient(
+      100deg,
+      rgb(var(--brand-mid-rgb) / 0.15),
+      rgb(var(--brand-bright-rgb) / 0.05) 75%
+    );
+  }
+  .live .moving .job::before {
+    clip-path: circle(0 at 0 28px);
+    transition: clip-path 0.45s ease-in;
+  }
+  .live .moving .job:has(.bead.full)::before {
+    clip-path: circle(calc(142% + 60px) at 0 28px);
+    transition: clip-path 0.95s cubic-bezier(0.3, 0.6, 0.3, 1);
+  }
+  .when {
+    font:
+      500 13px/1.5 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--period);
+  }
+  .job h3 {
+    font-size: 20px;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .org {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    font-size: 15px;
+    color: var(--soft);
+    margin-top: 2px;
+  }
+  .org span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .org svg {
+    width: 1em;
+    height: 1em;
+    flex: none;
+  }
+  .job ul {
+    margin-top: 12px;
+    display: grid;
+    gap: 6px;
+    max-width: 72ch;
+  }
+  .job li {
+    position: relative;
+    padding-left: 18px;
+    font-size: 15px;
+    color: var(--soft);
+  }
+  .job li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.56em;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--brand-mid);
+  }
+  @media (min-width: 960px) {
+    .work {
+      grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    }
+    .work-head {
+      position: sticky;
+      top: 104px;
+      align-self: start;
+    }
+  }
+  @media print {
+    .live .moving .job::before {
+      clip-path: none;
+    }
+    .live .moving .bead::after {
+      transform: none;
+    }
+  }
+}

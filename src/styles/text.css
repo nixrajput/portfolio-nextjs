@@ -1,0 +1,104 @@
+@layer theme, base, components, utilities;
+
+/* Text and numbers that move (components/motion). Each hides only what a script has marked. */
+@layer components {
+  /* The true number stays in the text and keeps the width, the running one lies over it. */
+  .num {
+    position: relative;
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+  }
+  .num.run > span {
+    opacity: 0;
+  }
+  .num.run::after {
+    content: attr(data-now);
+    content: attr(data-now) / "";
+    position: absolute;
+    inset: 0;
+    text-align: right;
+  }
+
+  .fx-letters,
+  .fx-wipe,
+  .fx-level {
+    display: block;
+  }
+  .wd {
+    white-space: nowrap;
+  }
+  .wd i {
+    display: inline-block;
+    font-style: normal;
+  }
+  .live .fx-letters.wait i {
+    opacity: 0;
+  }
+  .live .fx-letters.said i {
+    animation-name: drip;
+    animation-duration: 0.62s;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation-delay: calc(var(--i) * 22ms);
+    animation-fill-mode: backwards;
+  }
+  @keyframes drip {
+    0% {
+      opacity: 0;
+      transform: translateY(-0.55em) scale(0.8, 1.25);
+    }
+    55% {
+      opacity: 1;
+      transform: translateY(0.05em) scale(1.08, 0.9);
+    }
+  }
+  .live .fx-wipe.wait {
+    clip-path: inset(-10% 100% -20% -2%);
+  }
+  .live .fx-wipe.said {
+    clip-path: inset(-10% -2% -20% -2%);
+    transition: clip-path 0.9s cubic-bezier(0.5, 0.1, 0.1, 1);
+  }
+  .live .fx-level.wait {
+    color: transparent;
+    background: linear-gradient(
+      to top,
+      var(--fg) calc(var(--p, 0) * 100%),
+      color-mix(in srgb, var(--fg) 20%, transparent) calc(var(--p, 0) * 100% + 0.5px)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    padding-bottom: 0.12em;
+    margin-bottom: -0.12em;
+  }
+  .live .fx-flow.wait .w {
+    opacity: 0.14;
+  }
+  .live .fx-flow.said .w {
+    animation-name: ink-in;
+    animation-duration: 0.5s;
+    animation-delay: calc(var(--i) * 44ms);
+    animation-fill-mode: backwards;
+  }
+  @keyframes ink-in {
+    from {
+      opacity: 0.14;
+    }
+  }
+
+  @media print {
+    .num.run > span,
+    .live .fx-letters i,
+    .live .fx-flow .w {
+      opacity: 1;
+    }
+    .num.run::after {
+      display: none;
+    }
+    .live .fx-wipe {
+      clip-path: none;
+    }
+    .live .fx-level.wait {
+      color: var(--fg);
+    }
+  }
+}

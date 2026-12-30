@@ -88,6 +88,12 @@
   .head {
     margin-bottom: clamp(24px, 3vw, 40px);
   }
+  .head h2 {
+    font-size: clamp(34px, 4.4vw, 56px);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
   .label {
     display: flex;
     align-items: center;
