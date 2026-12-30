@@ -312,6 +312,24 @@ test("on a short screen the focused link of the menu is on the screen", async ({
   await expect(current).toBeFocused();
   await expect(current).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => scrollY)).toBe(from);
+
+  // The list keeps its scroll, so the next open has to scroll back: the link must clear the bar.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#site-menu")).toHaveCSS("visibility", "hidden");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await openButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(current).toHaveAttribute("href", "#hero");
+  await expect(current).toBeFocused();
+  await expect
+    .poll(() =>
+      current.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const bar = document.querySelector(".bar")!.getBoundingClientRect();
+        return box.top >= bar.bottom && box.bottom <= innerHeight;
+      }),
+    )
+    .toBe(true);
 });
 
 test("a wheel past the end of the appearance panel does not scroll the page", async ({ page }) => {
@@ -333,4 +351,36 @@ test("a wheel past the end of the appearance panel does not scroll the page", as
   }
   await expect(look).toHaveAttribute("aria-expanded", "true");
   expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("the Appearance button in the middle of a spread picks no option of a scrolled panel", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await hydrated(page);
+  const look = page.getByRole("button", { name: "Appearance settings" });
+  await look.click();
+  // To the end: options that are scrolled out now lie over the bar, under the button.
+  await page.locator("#looks").evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const button = (await look.boundingBox())!;
+  await page.getByRole("button", { name: "Ember", exact: true }).click();
+  await page.waitForFunction(() => {
+    const running = document
+      .getAnimations()
+      .filter((a) =>
+        (a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition-new"),
+      );
+    running.forEach((a) => a.pause());
+    return running.length > 0;
+  });
+  const chosen = () =>
+    page.evaluate(() => {
+      const { dataset, classList } = document.documentElement;
+      return [dataset.palette, classList.contains("dark")];
+    });
+
+  await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+  await expect(look).toHaveAttribute("aria-expanded", "false");
+  expect(await chosen()).toEqual(["ember", false]);
 });
