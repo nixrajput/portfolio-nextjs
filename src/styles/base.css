@@ -1,0 +1,383 @@
+@layer theme, base, components, utilities;
+
+/* Base styles of the liquid design. Every rule is in the components layer, so that a Tailwind
+ * utility on the same element wins. Colour, type and radius tokens are in app/globals.css.
+ *
+ * .wet   hover and focus: liquid comes in where the mouse comes in (--ex, --ey).
+ *        --wet is its colour, --wet-ink the text on it.
+ * .link  text link: .wet as a wash, a wave under the word, --period as text colour.
+ * .lit   a light follows the mouse. --spot and --spot-2 are its colours, --size its width.
+ *        The light is a child <i class="lit-light">, not "light": next-themes puts that on <html>.
+ * .pill  selection: a liquid pill that runs to the chosen .opt (lib/liquid/pill.ts).
+ * "live" on <html> = motion is on. */
+@layer components {
+  :root {
+    --gut: max(24px, 6vw, (100vw - 1680px) / 2);
+    --bar: 64px;
+    --pad: clamp(40px, 4.3vw, 62px);
+    --skirt: clamp(64px, 11vw, 168px);
+    --wave-x: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 240 16%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 0H240V8Q210 20 180 8T120 8T60 8T0 8Z%27/%3E%3C/svg%3E");
+    --wave-y: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 240%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 0V240H8Q20 210 8 180T8 120T8 60T8 0Z%27/%3E%3C/svg%3E");
+    --wave-l: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 240%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M16 0V240H8Q-4 210 8 180T8 120T8 60T8 0Z%27/%3E%3C/svg%3E");
+    --ripple: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 60 12%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 6Q7.5 1 15 6T30 6T45 6T60 6V12H0Z%27/%3E%3C/svg%3E");
+    --line: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 6%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M-6 3Q-3 0 0 3T6 3T12 3T18 3T24 3T30 3%27 fill=%27none%27 stroke=%27%23000%27 stroke-width=%272.4%27/%3E%3C/svg%3E");
+    --spot: rgb(var(--brand-mid-rgb) / 0.34);
+    --spot-2: rgb(var(--brand-bright-rgb) / 0.26);
+    --shade-1: 0 10px 30px -14px rgb(var(--brand-deep-rgb) / 0.7);
+    --shade-2: 0 24px 60px -24px rgb(var(--brand-deep-rgb) / 0.45);
+    --wash: color-mix(in srgb, var(--brand-mid) 20%, transparent);
+    --press: cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  .dark {
+    --wash: color-mix(in srgb, var(--brand-mid) 42%, transparent);
+    --spot: rgb(var(--brand-bright-rgb) / 0.3);
+    --spot-2: rgb(var(--brand-mid-rgb) / 0.12);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+  body {
+    -webkit-font-smoothing: antialiased;
+  }
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  :focus {
+    outline: none;
+  }
+  :focus-visible,
+  .ringed {
+    outline: 2px solid var(--period);
+    outline-offset: 3px;
+  }
+  .i {
+    width: 1em;
+    height: 1em;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .wrap {
+    padding-inline: var(--gut);
+  }
+
+  /* Section heads */
+  .head {
+    margin-bottom: clamp(24px, 3vw, 40px);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+    font:
+      400 12px/1.4 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .label b {
+    font-weight: 600;
+    margin-right: 12px;
+    color: var(--period);
+  }
+  .label i {
+    flex: 1;
+    height: 1px;
+    background: var(--border-color);
+  }
+
+  /* Comes up once. Only a script hides it: it adds "wait" below the screen and takes it off. */
+  .live .rise.wait {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  .live .rise {
+    transition:
+      opacity 0.5s,
+      transform 0.6s var(--out),
+      border-color 0.2s;
+  }
+  @media print {
+    .live .rise.wait {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Light that follows the mouse, under the text */
+  .lit {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .lit-light {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .lit-light::before {
+    content: "";
+    position: absolute;
+    width: var(--size, 240px);
+    height: var(--size, 240px);
+    left: calc(var(--size, 240px) / -2);
+    top: calc(var(--size, 240px) / -2);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--spot), var(--spot-2) 45%, transparent);
+    opacity: 0;
+    scale: 0.35;
+    transition:
+      opacity 0.3s,
+      scale 0.5s var(--out);
+  }
+  .lit-light.on::before {
+    opacity: 1;
+    scale: 1;
+  }
+  .card,
+  .pick {
+    --size: 520px;
+  }
+  .primary {
+    --size: 150px;
+    --spot: var(--brand-fill);
+    --spot-2: color-mix(in srgb, var(--brand-fill) 55%, transparent);
+  }
+
+  /* Liquid that comes in where the mouse comes in: links, icon links, quiet buttons and rows. */
+  /* Not "<percentage>": the production build writes the start value as a bare 0. */
+  @property --fill-r {
+    syntax: "<length-percentage>";
+    inherits: true;
+    initial-value: 0%;
+  }
+  .wet {
+    position: relative;
+    isolation: isolate;
+    --fill-r: 0%;
+  }
+  .wet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--wet, var(--fill));
+    clip-path: circle(var(--fill-r) at var(--ex, 0%) var(--ey, 50%));
+  }
+  .live .wet {
+    transition:
+      --fill-r 0.5s var(--out),
+      color 0.16s 0.04s,
+      border-color 0.2s,
+      transform 0.38s var(--out);
+  }
+  .wet:is(:focus-visible, :active, .held) {
+    --fill-r: 146%;
+    color: var(--wet-ink, #fff);
+  }
+  @media (hover: hover) {
+    .wet:hover {
+      --fill-r: 146%;
+      color: var(--wet-ink, #fff);
+    }
+  }
+  .ink {
+    --wet-ink: currentColor;
+  }
+  .ink:is(:hover, :focus-visible, :active) {
+    color: inherit;
+  }
+
+  /* Text links: a wave under the word, a wash behind it, and another colour. */
+  .link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: var(--r1);
+    font-weight: 500;
+    font-size: 14px;
+    --wet: var(--wash);
+    --wet-ink: var(--period);
+  }
+  .wet.link::before {
+    inset-block: 6px;
+  }
+  .link::after {
+    content: "";
+    position: absolute;
+    inset: auto 8px 6px;
+    height: 6px;
+    background: currentColor;
+    -webkit-mask: var(--line) 0 0 / 24px 6px repeat-x;
+    mask: var(--line) 0 0 / 24px 6px repeat-x;
+    clip-path: circle(var(--fill-r) at var(--ex, 0%) 50%);
+  }
+  .live .link::after {
+    transition:
+      mask-position 0.9s var(--out),
+      -webkit-mask-position 0.9s var(--out);
+  }
+  .link:is(:hover, :focus-visible)::after {
+    -webkit-mask-position: 48px 0;
+    mask-position: 48px 0;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 99px;
+    font-weight: 500;
+    font-size: 14px;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .live :is(.btn, .round, .menu-btn, .up, .social a):active {
+    transform: scale(1.02, 0.94);
+    transition-duration: 0.09s;
+  }
+  .btn.lg {
+    min-height: 50px;
+    padding: 0 25px;
+    font-size: 16px;
+  }
+  .btn.sm {
+    padding: 0 16px;
+  }
+  .primary {
+    background: var(--fill) border-box;
+    color: #fff;
+    box-shadow: var(--shade-1);
+  }
+  .secondary,
+  .btn.wet {
+    background: var(--surface);
+    border-color: var(--border-color);
+  }
+  .btn.wet {
+    overflow: hidden;
+  }
+  @media (hover: hover) {
+    .btn.wet:hover {
+      border-color: transparent;
+    }
+    .live .primary.lit:hover {
+      background: var(--brand-deep);
+    }
+  }
+  .round,
+  .menu-btn {
+    --wet: var(--wash);
+    --wet-ink: currentColor;
+  }
+  .ibtn {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 18px;
+    color: var(--soft);
+    flex: none;
+    --wet: color-mix(in srgb, var(--brand-mid) 20%, transparent);
+    --wet-ink: var(--period);
+  }
+  .dark .ibtn {
+    --wet: color-mix(in srgb, var(--brand-mid) 46%, transparent);
+  }
+  .ibtn[disabled] {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  /* Selection */
+  .choices {
+    position: relative;
+    display: flex;
+  }
+  .pill {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: inherit;
+    flex-wrap: inherit;
+    gap: inherit;
+    padding: inherit;
+    align-items: inherit;
+    justify-content: inherit;
+    pointer-events: none;
+    color: #fff;
+    background: var(--fill);
+    clip-path: inset(50%);
+  }
+  .opt {
+    display: flex;
+    align-items: center;
+    border-radius: 99px;
+    min-height: 44px;
+    font-weight: 500;
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  .choices .pill .opt {
+    color: #fff;
+  }
+  .list > .pill {
+    background: linear-gradient(100deg, var(--brand-deep), var(--brand-fill) 420px);
+  }
+  .sift > .pill {
+    background: linear-gradient(100deg, var(--brand-deep), var(--brand-fill) 560px);
+  }
+  .pill .opt * {
+    color: inherit !important;
+  }
+  .pill small {
+    opacity: 1 !important;
+  }
+  .opt[aria-pressed="true"] {
+    color: var(--accent-on-chip);
+  }
+  /* Without scripts there is no pill, so the chosen option carries the fill itself. */
+  @media (scripting: none) {
+    .opt[aria-pressed="true"] {
+      background: var(--fill);
+      color: #fff;
+    }
+  }
+}

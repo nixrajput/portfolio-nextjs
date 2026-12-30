@@ -1,4 +1,5 @@
 import "./globals.css";
+import "@/styles/base.css";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { ReactNode } from "react";
@@ -11,6 +12,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { HashScrollFix } from "@/components/util/HashScrollFix";
 import { AmbientBackground } from "@/components/background/AmbientBackground";
 import { CustomCursor } from "@/components/motion/CustomCursor";
+import { MOTION_STORAGE_KEY } from "@/lib/look";
 import { PersonJsonLd, WebSiteJsonLd } from "@/lib/seo/jsonld";
 import { SITE } from "@/lib/seo/site";
 
@@ -102,6 +104,15 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
               "try{var p=localStorage.getItem('palette');" +
               "if(p&&['glacier','ember','verdant','magenta'].indexOf(p)>-1)" +
               "document.documentElement.dataset.palette=p}catch(e){}",
+          }}
+        />
+        {/* "live" = motion is on: the saved choice, else not reduced motion. Set before paint. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              `var m=null;try{m=localStorage.getItem('${MOTION_STORAGE_KEY}')}catch(e){}` +
+              "if(m==='on'||m!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)" +
+              "document.documentElement.classList.add('live')",
           }}
         />
       </head>
