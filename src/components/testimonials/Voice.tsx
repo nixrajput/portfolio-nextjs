@@ -2,6 +2,7 @@ import { Fragment, type CSSProperties } from "react";
 import { Globe, User } from "lucide-react";
 import { GithubIcon, InstagramIcon, LinkedinIcon } from "@/components/brand/BrandIcons";
 import { XIcon } from "@/components/brand/XIcon";
+import { Portrait } from "@/components/testimonials/Portrait";
 import { initialsFromName } from "@/utils/initials";
 import "@/styles/voices.css";
 
@@ -33,18 +34,18 @@ export const readingTime = (text: string): number =>
  * it. Each word is its own span with --i, so that the home page can ink the words in.
  */
 export function Voice({ voice }: { voice: VoiceView }) {
-  const initials = initialsFromName(voice.name);
+  const initials = <b>{initialsFromName(voice.name) || <User />}</b>;
   return (
     <figure className="voice">
       <span className="who-drop" aria-hidden="true">
         <i />
         <i />
         {voice.imageUrl ? (
-          // Stored at 256px already, and the form shows a blob: address here.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={voice.imageUrl} alt="" width={220} height={220} loading="lazy" />
+          <Portrait key={voice.imageUrl} src={voice.imageUrl}>
+            {initials}
+          </Portrait>
         ) : (
-          <b>{initials || <User />}</b>
+          initials
         )}
       </span>
       <div>

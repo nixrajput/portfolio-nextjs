@@ -104,6 +104,8 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 26px;
     align-items: center;
+    /* A short voice in a tall card keeps its words next to its portrait. */
+    align-content: center;
   }
   .voice blockquote {
     white-space: pre-line;
@@ -289,7 +291,9 @@
     animation-name: voice-time-b;
   }
   .live .voices:not([data-near]) .pill .time,
-  .live .voices:has(.talk:hover, :focus-visible) .pill .time {
+  .live .voices:has(.talk:hover, :focus-visible) .pill .time,
+  /* The open menu or a dialog covers the voices. */
+  .live:is(.locked, :has([data-scroll-locked])) .voices .pill .time {
     animation-play-state: paused;
   }
   @keyframes voice-time-a {

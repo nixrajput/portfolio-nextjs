@@ -15,34 +15,38 @@ import { useLiquid } from "@/hooks/useLiquid";
 import { pill } from "@/lib/liquid/pill";
 import { isLive } from "@/lib/look";
 
-/** Under this key: what the section showed when the visitor left, and where they were. */
-const LEFT = "voices-left";
+declare global {
+  interface Window {
+    /** Set by the script in the section: the visitor has scrolled, touched or typed. */
+    voicesMoved?: boolean;
+  }
+}
+
+/** What the section showed when the visitor left this history entry, and where they were. */
 type Left = { folded: boolean; at: number; held: boolean; y: number };
+const slot = () => `voices-left ${window.navigation?.currentEntry?.key ?? ""}`;
 let restored = false;
 
-/**
- * A step back reads its own history entry, and a new visit has none. A reload reads sessionStorage:
- * an entry does not keep what is written to it while the page unloads for a reload.
- */
-function kept(): Left | null | undefined {
+/** Only a reload or a step back returns the visitor, and only the first run in a document reads. */
+function kept(): Left | null {
   if (restored) return null;
   restored = true;
-  const [entry] = performance.getEntriesByType?.("navigation") ?? [];
-  if ((entry as PerformanceNavigationTiming | undefined)?.type !== "reload")
-    return (history.state as { [LEFT]?: Left } | null)?.[LEFT];
+  const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  if (entry?.type !== "reload" && entry?.type !== "back_forward") return null;
+  // Without keys, only the path tells a later visit inside this document from the return that made it.
+  if (!window.navigation && new URL(entry.name).pathname !== location.pathname) return null;
   try {
-    return JSON.parse(sessionStorage.getItem(LEFT) ?? "null") as Left | null;
+    return JSON.parse(sessionStorage.getItem(slot()) ?? "null") as Left | null;
   } catch {
     return null;
   }
 }
 
 function keep(left: Left) {
-  history.replaceState({ ...history.state, [LEFT]: left }, "");
   try {
-    sessionStorage.setItem(LEFT, JSON.stringify(left));
+    sessionStorage.setItem(slot(), JSON.stringify(left));
   } catch {
-    // Storage is blocked: a reload then counts as a new visit.
+    // Storage is blocked: each load then counts as a new visit.
   }
 }
 
@@ -89,6 +93,8 @@ export function VoicesMotion({
     const talk = el.firstElementChild as HTMLElement;
     let inView = false;
     let over = false;
+    // Runs while a scroll is under way.
+    let moving: ReturnType<typeof setTimeout> | undefined;
 
     // What stands above the screen grows or shrinks: the visitor keeps their place.
     const reshape = (change: () => void) => {
@@ -121,8 +127,15 @@ export function VoicesMotion({
         const second = talk.children[1];
         if (!above && !below && second && second.getBoundingClientRect().top < window.innerHeight)
           return;
+        // Keeping the place above the screen ends a smooth scroll, for example of the End key.
+        if (above && moving) return;
         one.current = true;
+        // The voice that holds the focus stays, or the focus would fall to the body.
+        const focused = Array.from(talk.children).findIndex((say) =>
+          say.contains(document.activeElement),
+        );
         reshape(() => {
+          if (focused > 0) setAt(focused);
           setFolded(true);
           if (below) setHeard(false);
         });
@@ -133,22 +146,39 @@ export function VoicesMotion({
       { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
     );
     const hidden = () => setNear(inView && !document.hidden);
+    const rest = () => {
+      moving = undefined;
+      if (one.current) return;
+      // A new call, now that the page stands.
+      eye.unobserve(talk);
+      eye.observe(talk);
+    };
+    const scrolled = () => {
+      clearTimeout(moving);
+      moving = setTimeout(rest, 150);
+    };
 
     // A reload or a step back returns the visitor by the height the page had. So the voices take the
     // shape they had then, also on the screen.
     const left = kept();
-    if (left?.folded) {
-      one.current = true;
-      returnTo.current = left.y;
+    if (left) {
       setAt(left.at);
       setHeld(left.held);
+    }
+    // A visitor who has moved already is not pulled back: voices on their screen stay as they are.
+    if (left?.folded && (!window.voicesMoved || el.getBoundingClientRect().top >= innerHeight)) {
+      one.current = true;
+      returnTo.current = left.y;
       setFolded(true);
     }
     eye.observe(talk);
+    window.addEventListener("scroll", scrolled, { passive: true });
     document.addEventListener("visibilitychange", hidden);
     return () => {
       over = true;
       eye.disconnect();
+      clearTimeout(moving);
+      window.removeEventListener("scroll", scrolled);
       document.removeEventListener("visibilitychange", hidden);
       // Motion off brings every voice back. A page that is left needs nothing.
       if (isLive() || !one.current) return;
@@ -172,7 +202,9 @@ export function VoicesMotion({
     const top = returnTo.current;
     if (!folded || top === null) return;
     returnTo.current = null;
-    const jump = () => window.scrollTo({ top, behavior: "instant" });
+    const jump = () => {
+      if (!window.voicesMoved) window.scrollTo({ top, behavior: "instant" });
+    };
     jump();
     requestAnimationFrame(() => requestAnimationFrame(jump));
   }, [folded]);

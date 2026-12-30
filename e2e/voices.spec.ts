@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 
 // The tests need two approved testimonials or more, with a link in the first one. The seed has them.
 
@@ -7,6 +9,9 @@ const voices = (page: Page) => page.locator("#testimonials .voices");
 const talk = (page: Page) => page.locator("#testimonials .talk");
 const shownName = (page: Page) => page.locator("#testimonials .say[data-on] strong");
 const names = (page: Page) => page.locator("#testimonials .say strong").allTextContents();
+
+/** Safari steps through buttons and links with Option held down. */
+const tabKey = (browserName: string) => (browserName === "webkit" ? "Alt+Tab" : "Tab");
 
 /** The home page at its top, after the script has folded the voices below. */
 async function open(page: Page) {
@@ -37,6 +42,7 @@ const endTimer = (page: Page) =>
 
 test("voices change by themselves, pause under the mouse and with the focus, and stop after a choice", async ({
   page,
+  browserName,
 }) => {
   await open(page);
   await look(page);
@@ -60,7 +66,7 @@ test("voices change by themselves, pause under the mouse and with the focus, and
 
   await page.locator("#testimonials h2").click();
   await page.mouse.move(2, 2);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(browserName));
   await expect.poll(() => stateOfTimer(page)).toBe("paused");
   await expect(talk(page)).toHaveAttribute("aria-live", "off");
 
@@ -96,7 +102,43 @@ test("the timer stops while the section is off the screen", async ({ page }) => 
   await expect.poll(() => stateOfTimer(page)).toBe("paused");
 });
 
-test("a voice that is not shown is inert", async ({ page }) => {
+test("the timer stops behind the open menu and behind a dialog", async ({ page }) => {
+  await open(page);
+  await look(page);
+  await expect.poll(() => stateOfTimer(page)).toBe("running");
+
+  await page.getByRole("button", { name: /open menu/i }).click();
+  await expect.poll(() => stateOfTimer(page)).toBe("paused");
+  await expect(voices(page)).toHaveAttribute("data-near");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => stateOfTimer(page)).toBe("running");
+
+  // Pressed from the script: a click would scroll to the button, and the voices would leave.
+  await section(page)
+    .getByRole("button", { name: "Share your experience" })
+    .evaluate((button: HTMLElement) => button.click());
+  await expect(page.getByRole("dialog", { name: "Share your experience" })).toBeVisible();
+  await expect.poll(() => stateOfTimer(page)).toBe("paused");
+  await expect(voices(page)).toHaveAttribute("data-near");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => stateOfTimer(page)).toBe("running");
+});
+
+test("the words follow the portrait at once, also in a short voice on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const gaps = await page.locator("#testimonials .say").evaluateAll((says) =>
+    says.map((say) => {
+      const { bottom } = say.querySelector(".who-drop")!.getBoundingClientRect();
+      return Math.round(say.querySelector("blockquote")!.getBoundingClientRect().top - bottom);
+    }),
+  );
+  expect(gaps).toEqual(gaps.map(() => 26));
+});
+
+test("a voice that is not shown is inert", async ({ page, browserName }) => {
   await open(page);
   await look(page);
   const all = await names(page);
@@ -116,7 +158,7 @@ test("a voice that is not shown is inert", async ({ page }) => {
   await page.locator("#testimonials h2").click();
   const reached: string[] = [];
   for (let i = 0; i < links + all.length; i++) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tabKey(browserName));
     reached.push(
       await page.evaluate(
         () =>
@@ -179,14 +221,20 @@ test("the arrows stay inside the card at 320 px", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test("voices that are on the screen at the start stay until they are off it", async ({ page }) => {
-  // The scripts wait until the visitor stands at the section.
+/** Holds the scripts back, as on a slow connection. The call that it returns lets them through. */
+async function slow(page: Page) {
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/_next/**/*.js*", async (route) => {
+  await page.route("**/_next/static/**/*.js*", async (route) => {
     await held;
     await route.continue();
   });
+  return release;
+}
+
+/** The visitor stands at the section before its script is there, so no voice folds. */
+async function arriveEarly(page: Page) {
+  const release = await slow(page);
   await page.goto("/", { waitUntil: "commit" });
   await page
     .locator("#testimonials h2")
@@ -195,7 +243,22 @@ test("voices that are on the screen at the start stay until they are off it", as
   // The observer has spoken when the button of the bar works.
   await page.getByRole("button", { name: /open menu/i }).click();
   await page.keyboard.press("Escape");
+  await expect(page.locator("#site-menu")).not.toHaveAttribute("data-shown");
   await expect(section(page).getByRole("heading")).toBeInViewport();
+}
+
+test("the End key reaches the end while the voices fold on the way", async ({ page }) => {
+  await arriveEarly(page);
+  await expect(voices(page)).not.toHaveAttribute("data-folded");
+  const left = () =>
+    page.evaluate(() => document.documentElement.scrollHeight - innerHeight - Math.round(scrollY));
+  await page.keyboard.press("End");
+  await expect(voices(page)).toHaveAttribute("data-folded");
+  await expect.poll(left).toBeLessThanOrEqual(2);
+});
+
+test("voices that are on the screen at the start stay until they are off it", async ({ page }) => {
+  await arriveEarly(page);
   await expect(voices(page)).not.toHaveAttribute("data-folded");
   await expect(voices(page)).not.toHaveAttribute("data-say");
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -221,10 +284,15 @@ for (const size of [
       const where = () => section(page).evaluate((el) => el.getBoundingClientRect().bottom);
       const before = await where();
 
-      if (way === "a reload") await page.reload();
+      // Not the load event: the dev server can hold it back, or reload the page again before it.
+      if (way === "a reload") await page.reload({ waitUntil: "commit" });
       else {
-        await page.goto("/testimonials/new");
-        await page.goBack();
+        // Another port of this machine stands for another site: from there the page loads anew.
+        const site = createServer((_, answer) => answer.end("<title>another site</title>"));
+        await new Promise<void>((ready) => site.listen(0, "127.0.0.1", ready));
+        await page.goto(`http://127.0.0.1:${(site.address() as AddressInfo).port}/`);
+        await page.goBack({ waitUntil: "commit" });
+        site.close();
       }
       await expect(voices(page)).toHaveAttribute("data-folded");
       await expect(shownName(page)).toHaveText(second);
@@ -232,6 +300,30 @@ for (const size of [
     });
   }
 }
+
+test("a visitor who scrolls before the script arrives is not pulled back", async ({
+  page,
+  browserName,
+}) => {
+  await open(page);
+  await page.evaluate(() => window.scrollTo({ top: 300, behavior: "instant" }));
+  const release = await slow(page);
+  await page.reload({ waitUntil: "commit" });
+  const at = () => page.evaluate(() => Math.round(scrollY));
+  // Until the browser has put the visitor back, a turn of the wheel would be lost. WebKit does that
+  // only when everything has loaded, so there the visitor starts at the top.
+  await page.locator("#testimonials h2").waitFor({ state: "attached" });
+  if (browserName !== "webkit") await expect.poll(at).toBeGreaterThan(200);
+  await page.waitForTimeout(500);
+  const from = await at();
+  await page.mouse.wheel(0, 700);
+  await expect.poll(at).toBe(from + 700);
+  release();
+  await expect(voices(page)).toHaveAttribute("data-folded");
+  // Longer than the two frames after which the script sets a place a second time.
+  await page.waitForTimeout(500);
+  expect(await at()).toBe(from + 700);
+});
 
 test("motion off and on below the section keeps the visitor's place", async ({ page }) => {
   await open(page);

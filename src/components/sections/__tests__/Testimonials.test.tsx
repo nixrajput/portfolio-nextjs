@@ -102,6 +102,26 @@ describe("Voice", () => {
     expect(container.querySelector(".who-drop b")).toBeNull();
   });
 
+  test("a photo that does not load gives way to the initials", () => {
+    const photo = (url: string) => (
+      <Voice voice={voice("x", { name: "Jane Doe", imageUrl: url })} />
+    );
+    const { container, rerender } = render(photo("/gone.webp"));
+    fireEvent.error(container.querySelector(".who-drop img")!);
+    expect(container.querySelector(".who-drop img")).toBeNull();
+    expect(screen.getByText("JD")).toBeInTheDocument();
+    // Another address gets its own try.
+    rerender(photo("/new.webp"));
+    expect(container.querySelector(".who-drop img")).toHaveAttribute("src", "/new.webp");
+  });
+
+  test("a photo that failed before the script arrived gives way too", () => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const { container } = render(<Voice voice={voice("x", { imageUrl: "/gone.webp" })} />);
+    expect(container.querySelector(".who-drop img")).toBeNull();
+    vi.restoreAllMocks();
+  });
+
   test("gives each link a name with the person", () => {
     const links = (["linkedin", "github", "x", "instagram", "website"] as const).map((kind) => ({
       kind,
@@ -155,6 +175,19 @@ describe("Testimonials", () => {
     place(-900);
     expect(inert(container)).toEqual([false, true]);
     expect(box(container)).not.toHaveAttribute("data-say");
+  });
+
+  test("voices above the screen fold when the scroll has come to rest", () => {
+    vi.useFakeTimers();
+    live();
+    const { container } = render(<Testimonials items={two} />);
+    fireEvent.scroll(window);
+    place(-900);
+    expect(inert(container)).toEqual([false, false]);
+    vi.advanceTimersByTime(200);
+    place(-900);
+    expect(inert(container)).toEqual([false, true]);
+    vi.useRealTimers();
   });
 
   test("of several entries in one call of the observer, the last one counts", () => {
@@ -237,6 +270,41 @@ describe("Testimonials", () => {
     expect(inert(container)).toEqual([false, true]);
   });
 
+  test("a hidden tab stops the time", () => {
+    live();
+    const { container } = render(<Testimonials items={two} />);
+    place(BELOW);
+    place(100, 400);
+    const hide = (hidden: boolean) => {
+      vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+      fireEvent(document, new Event("visibilitychange"));
+    };
+    hide(true);
+    expect(box(container)).not.toHaveAttribute("data-near");
+    hide(false);
+    expect(box(container)).toHaveAttribute("data-near");
+    vi.restoreAllMocks();
+  });
+
+  test("voices fold on the screen while the second one is below it", () => {
+    live();
+    const { container } = render(<Testimonials items={two} />);
+    const second = container.querySelectorAll(".say")[1];
+    vi.spyOn(second, "getBoundingClientRect").mockReturnValue({ top: 5000 } as DOMRect);
+    place(100, 400);
+    expect(inert(container)).toEqual([false, true]);
+  });
+
+  test("the voice that holds the focus is the one that stays", () => {
+    live();
+    const links = [{ kind: "github" as const, url: "https://example.test/two" }];
+    const { container } = render(<Testimonials items={[voice("one"), voice("two", { links })]} />);
+    screen.getByRole("link", { name: "GitHub: Name two" }).focus();
+    place(-900);
+    expect(shown(container)).toBe("Name two");
+    expect(screen.getByRole("link", { name: "GitHub: Name two" })).toHaveFocus();
+  });
+
   test("one testimonial has no arrows and no timer", () => {
     live();
     const { container } = render(<Testimonials items={[voice("one")]} />);
@@ -267,30 +335,125 @@ describe("Testimonials", () => {
 });
 
 describe("a return to the page", () => {
-  /** A new document, with what the section showed when it was left. */
+  const came = (type: string, name = location.href) =>
+    vi
+      .spyOn(performance, "getEntriesByType")
+      .mockReturnValue([{ type, name } as unknown as PerformanceEntry]);
+  /** The history entry the page is on. */
+  const entry = (key: string) => vi.stubGlobal("navigation", { currentEntry: { key } });
+  const left = (key = "a") =>
+    sessionStorage.setItem(
+      `voices-left ${key}`,
+      JSON.stringify({ folded: true, at: 1, held: true, y: 500 }),
+    );
+  /** A new document. */
   async function back() {
     vi.resetModules();
     const fresh = {
       ...(await import("../Testimonials")),
       ...(await import("@/lib/look")),
     };
-    history.replaceState({ "voices-left": { folded: true, at: 1, held: true, y: 500 } }, "");
     const scroll = vi.fn();
     vi.stubGlobal("scrollTo", scroll);
     const view = render(<fresh.Testimonials items={two} />);
     return { ...view, scroll, setMotion: fresh.setMotion };
   }
-  afterEach(() => history.replaceState(null, ""));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.voicesMoved;
+  });
 
-  test("takes the shape and the place it had", async () => {
+  test.each(["reload", "back_forward"])("%s: the voice and the place come back", async (type) => {
     live();
+    came(type);
+    entry("a");
+    left();
     const { container, scroll } = await back();
     expect(inert(container)).toEqual([true, false]);
     expect(box(container)).toHaveAttribute("data-held");
     expect(scroll).toHaveBeenCalledWith({ top: 500, behavior: "instant" });
   });
 
+  test("leaving keeps them for this history entry", async () => {
+    live();
+    entry("a");
+    const { container } = await back();
+    place(BELOW);
+    fireEvent.click(next());
+    await waitFor(() => expect(shown(container)).toBe("Name two"));
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1234);
+    fireEvent(window, new Event("pagehide"));
+    expect(JSON.parse(sessionStorage.getItem("voices-left a")!)).toEqual({
+      folded: true,
+      at: 1,
+      held: true,
+      y: 1234,
+    });
+    expect(history.state).toBeNull();
+  });
+
+  test.each([
+    ["a new visit", "navigate", "a"],
+    ["another history entry", "back_forward", "b"],
+  ])("%s takes nothing", async (_, type, key) => {
+    live();
+    came(type);
+    entry(key);
+    left("a");
+    const { container, scroll } = await back();
+    expect(inert(container)).toEqual([false, false]);
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  test("a browser without entry keys still keeps them", async () => {
+    live();
+    came("reload");
+    vi.stubGlobal("navigation", undefined);
+    left("");
+    const { container } = await back();
+    expect(inert(container)).toEqual([true, false]);
+  });
+
+  test("without entry keys, a later visit from another page takes nothing", async () => {
+    live();
+    came("reload", new URL("/testimonials/new", location.href).href);
+    vi.stubGlobal("navigation", undefined);
+    left("");
+    const { container, scroll } = await back();
+    expect(inert(container)).toEqual([false, false]);
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  test("a visitor who has moved already is not pulled back", async () => {
+    live();
+    came("reload");
+    entry("a");
+    left();
+    window.voicesMoved = true;
+    const { container, scroll } = await back();
+    // The voices can be on the screen: they stay as they are until the observer finds them off it.
+    expect(inert(container)).toEqual([false, false]);
+    place(-900);
+    expect(inert(container)).toEqual([true, false]);
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  test("voices below the screen take their shape without moving that visitor", async () => {
+    live();
+    came("reload");
+    entry("a");
+    left();
+    window.voicesMoved = true;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 5000 } as DOMRect);
+    const { container, scroll } = await back();
+    expect(inert(container)).toEqual([true, false]);
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
   test("with motion off, a later switch to on does not move the page", async () => {
+    came("reload");
+    entry("a");
+    left();
     const { container, scroll, setMotion } = await back();
     act(() => setMotion(true));
     expect(inert(container)).toEqual([false, false]);

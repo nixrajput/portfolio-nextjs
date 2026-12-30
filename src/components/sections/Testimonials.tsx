@@ -3,10 +3,17 @@ import { readingTime, Voice, type VoiceView } from "@/components/testimonials/Vo
 import { VoicesMotion } from "./VoicesMotion";
 import "@/styles/voices.css";
 
+// Runs as the page arrives, long before the voices have their script.
+const NOTE_MOVES =
+  "window.voicesMoved=false;" +
+  "['wheel','touchstart','keydown','pointerdown'].forEach(function(t){" +
+  "addEventListener(t,function(){window.voicesMoved=true},{capture:true,passive:true,once:true})})";
+
 /** The testimonials, one voice at a time, and the button that opens the form. */
 export function Testimonials({ items }: { items: (VoiceView & { id: string })[] }) {
   return (
     <section id="testimonials">
+      <script dangerouslySetInnerHTML={{ __html: NOTE_MOVES }} />
       <div className="wrap">
         <header className="head rise">
           <p className="label">
