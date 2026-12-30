@@ -114,6 +114,47 @@ describe("ServiceCard", () => {
     expect(button).toHaveAttribute("aria-expanded", "true");
   });
 
+  /** A mouse click at one spot that leaves these letters of the full text selected. */
+  const clickSelecting = (letters: number, more?: MouseEventInit) => {
+    const text = screen.getByText(/from the first/);
+    fireEvent.pointerDown(text, { pointerType: "mouse", clientX: 10, clientY: 10 });
+    const range = document.createRange();
+    range.setStart(text.firstChild!, 0);
+    range.setEnd(text.firstChild!, letters);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    fireEvent.click(text, { detail: 1, clientX: 13, clientY: 10, ...more });
+  };
+
+  it("takes a shaky click as a click, and clears the letter that it selected", () => {
+    place(2000);
+    render(<ServiceCard service={service()} />);
+    clickSelecting(1);
+    expect(parts().button).toHaveAttribute("aria-expanded", "true");
+    expect(String(window.getSelection())).toBe("");
+    // Only one letter is a stray one.
+    clickSelecting(2);
+    expect(parts().button).toHaveAttribute("aria-expanded", "false");
+    expect(String(window.getSelection())).toBe("RE");
+  });
+
+  it("turns once for a double click, and keeps its word selected", () => {
+    place(2000);
+    render(<ServiceCard service={service()} />);
+    clickSelecting(0);
+    clickSelecting(7, { detail: 2 });
+    expect(parts().button).toHaveAttribute("aria-expanded", "true");
+    expect(String(window.getSelection())).toBe("RESTful");
+  });
+
+  it("stays as it is when Shift and a click stretch a selection", () => {
+    place(2000);
+    render(<ServiceCard service={service()} />);
+    clickSelecting(7, { shiftKey: true });
+    expect(parts().button).toHaveAttribute("aria-expanded", "false");
+    expect(String(window.getSelection())).toBe("RESTful");
+  });
+
   it("keeps the Escape that closes it to itself", async () => {
     place(2000);
     const user = userEvent.setup();

@@ -89,6 +89,52 @@ test("a drag from above the first line of an open card keeps it open", async ({ 
   await expect(turn(page)).toHaveAttribute("aria-expanded", "true");
 });
 
+/** A point in the middle of the given letter of the full text of the first card. */
+const letter = (page: Page, at: number) =>
+  card(page)
+    .locator(".tale")
+    .evaluate((el, at) => {
+      const range = document.createRange();
+      range.setStart(el.firstChild!, at);
+      range.setEnd(el.firstChild!, at + 1);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    }, at);
+const still = (page: Page) =>
+  expect
+    .poll(() =>
+      card(page).evaluate((el) =>
+        el.getAnimations({ subtree: true }).every((a) => !("transitionProperty" in a)),
+      ),
+    )
+    .toBe(true);
+
+test("a click with a shaky hand selects a letter and still closes the card", async ({ page }) => {
+  await open(page);
+  await to(page, "#services");
+  await turn(page).click();
+  await still(page);
+  // Across the middle of a letter, which is what selects it.
+  const { x, y } = await letter(page, 2);
+  await page.mouse.move(x - 1.5, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 1.5, y);
+  await page.mouse.up();
+  await expect(turn(page)).toHaveAttribute("aria-expanded", "false");
+  expect(await page.evaluate(() => String(getSelection()))).toBe("");
+});
+
+test("a double click on a word turns the card once", async ({ page }) => {
+  await open(page);
+  await to(page, "#services");
+  await turn(page).click();
+  await still(page);
+  const { x, y } = await letter(page, 2);
+  await page.mouse.dblclick(x, y);
+  await still(page);
+  await expect(turn(page)).toHaveAttribute("aria-expanded", "false");
+});
+
 test("the drawings of the services run while they are in view", async ({ page }) => {
   await open(page);
   const drawing = card(page).locator("svg.sv");

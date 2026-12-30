@@ -47,10 +47,20 @@ export default function ServicesMotion({
       onClick={(e) => {
         const from = down.current;
         down.current = null;
-        // A drag or a selection of text is no wish to close. A drag can select nothing in Chrome.
-        const dragged = from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4;
-        if ((e.target as Element).closest("button") || (!dragged && !String(window.getSelection())))
-          setOpen(!open);
+        const selection = window.getSelection()!;
+        if (!(e.target as Element).closest("button")) {
+          // A finger selects by a long press, and a tap moves: only the selection tells them apart.
+          if (!from) {
+            if (String(selection)) return;
+          } else {
+            // Up to 4 px the mouse clicked, even if the shake selected a letter. The second click of
+            // a double click and a click with Shift select text.
+            const way = Math.hypot(e.clientX - from.x, e.clientY - from.y);
+            if (way > 4 || e.detail > 1 || e.shiftKey) return;
+            if (String(selection).length === 1) selection.removeAllRanges();
+          }
+        }
+        setOpen(!open);
       }}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
