@@ -19,8 +19,8 @@ export type BlobFolder = (typeof BLOB_FOLDERS)[keyof typeof BLOB_FOLDERS];
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5MB raw upload cap
 const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
-// SVG is allowed for icon-style uploads but stored raw (vectors don't go
-// through the sharp raster pipeline). Kept separate so the resize helper
+// SVG is allowed for icon-style uploads, cleaned and stored as SVG (vectors don't
+// go through the sharp raster pipeline). Kept separate so the resize helper
 // above stays raster-only.
 const SVG_TYPE = "image/svg+xml";
 
@@ -68,8 +68,11 @@ export async function optimizeAndUploadImage(
 }
 
 async function putRawSvg(file: File, folder: BlobFolder): Promise<string> {
+  // Loaded here, because the public testimonial route imports this file and needs no jsdom.
+  const { cleanSvg } = await import("@/lib/art/clean");
+  const svg = cleanSvg(await file.text());
   const key = `${folder}/${crypto.randomUUID()}.svg`;
-  const blob = await put(key, Buffer.from(await file.arrayBuffer()), {
+  const blob = await put(key, Buffer.from(svg), {
     access: "public",
     contentType: SVG_TYPE,
     token: process.env.BLOB_READ_WRITE_TOKEN,
@@ -78,8 +81,8 @@ async function putRawSvg(file: File, folder: BlobFolder): Promise<string> {
 }
 
 /**
- * Upload an icon-style image (skill icons, etc.). SVGs are stored raw so they
- * stay crisp at any size; raster formats are resized + re-encoded to WebP via
+ * Upload an icon-style image (skill icons, etc.). SVGs are cleaned and stay SVG so
+ * they are crisp at any size; raster formats are resized + re-encoded to WebP via
  * optimizeAndUploadImage. Returns the public CDN URL.
  */
 export async function uploadIcon(file: File, folder: BlobFolder): Promise<string> {

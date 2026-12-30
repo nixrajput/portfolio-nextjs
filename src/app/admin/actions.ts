@@ -24,6 +24,7 @@ import {
   faqInsertSchema,
   taglineInsertSchema,
   reorderSchema,
+  reorderTaglinesSchema,
   type ProfileInput,
   type ProjectInput,
   type ExperienceInput,
@@ -38,6 +39,7 @@ import {
 import { auth } from "@/auth";
 import { revalidatePortfolio } from "@/lib/revalidate";
 import { isAllowedImageHost } from "@/lib/image-hosts";
+import { mustExist, saveOrder } from "@/lib/orders";
 
 async function requireAdmin() {
   const session = await auth();
@@ -104,17 +106,27 @@ export async function setSectionVisibility(map: Record<string, boolean>): Promis
 }
 
 // ---------- Projects ----------
+/** The browser sends the cleaned drawing back, so it is cleaned again and never trusted. */
+async function projectRow(input: ProjectInput): Promise<ProjectInput> {
+  const data = projectInsertSchema.parse(input);
+  if (!data.artSvg) return data;
+  const { cleanSvg } = await import("@/lib/art/clean");
+  return { ...data, artSvg: cleanSvg(data.artSvg) };
+}
+
 export async function createProject(input: ProjectInput): Promise<void> {
   await requireAdmin();
-  const data = projectInsertSchema.parse(input);
+  const data = await projectRow(input);
   await db.insert(projects).values(data);
   revalidatePortfolio();
 }
 
 export async function updateProject(id: number, input: ProjectInput): Promise<void> {
   await requireAdmin();
-  const data = projectInsertSchema.parse(input);
-  await db.update(projects).set(data).where(eq(projects.id, id));
+  const data = await projectRow(input);
+  mustExist(
+    await db.update(projects).set(data).where(eq(projects.id, id)).returning({ id: projects.id }),
+  );
   revalidatePortfolio();
 }
 
@@ -127,9 +139,7 @@ export async function deleteProject(id: number): Promise<void> {
 export async function reorderProjects(input: ReorderInput): Promise<void> {
   await requireAdmin();
   const { items } = reorderSchema.parse(input);
-  await Promise.all(
-    items.map((i) => db.update(projects).set({ order: i.order }).where(eq(projects.id, i.id))),
-  );
+  await saveOrder(projects, items);
   revalidatePortfolio();
 }
 
@@ -142,10 +152,13 @@ export async function createExperience(input: ExperienceInput): Promise<void> {
 
 export async function updateExperience(id: number, input: ExperienceInput): Promise<void> {
   await requireAdmin();
-  await db
-    .update(experiences)
-    .set(experienceInsertSchema.parse(input))
-    .where(eq(experiences.id, id));
+  mustExist(
+    await db
+      .update(experiences)
+      .set(experienceInsertSchema.parse(input))
+      .where(eq(experiences.id, id))
+      .returning({ id: experiences.id }),
+  );
   revalidatePortfolio();
 }
 
@@ -158,11 +171,7 @@ export async function deleteExperience(id: number): Promise<void> {
 export async function reorderExperiences(input: ReorderInput): Promise<void> {
   await requireAdmin();
   const { items } = reorderSchema.parse(input);
-  await Promise.all(
-    items.map((i) =>
-      db.update(experiences).set({ order: i.order }).where(eq(experiences.id, i.id)),
-    ),
-  );
+  await saveOrder(experiences, items);
   revalidatePortfolio();
 }
 
@@ -175,7 +184,13 @@ export async function createSkill(input: SkillInput): Promise<void> {
 
 export async function updateSkill(id: number, input: SkillInput): Promise<void> {
   await requireAdmin();
-  await db.update(skills).set(skillInsertSchema.parse(input)).where(eq(skills.id, id));
+  mustExist(
+    await db
+      .update(skills)
+      .set(skillInsertSchema.parse(input))
+      .where(eq(skills.id, id))
+      .returning({ id: skills.id }),
+  );
   revalidatePortfolio();
 }
 
@@ -188,9 +203,7 @@ export async function deleteSkill(id: number): Promise<void> {
 export async function reorderSkills(input: ReorderInput): Promise<void> {
   await requireAdmin();
   const { items } = reorderSchema.parse(input);
-  await Promise.all(
-    items.map((i) => db.update(skills).set({ order: i.order }).where(eq(skills.id, i.id))),
-  );
+  await saveOrder(skills, items);
   revalidatePortfolio();
 }
 
@@ -203,7 +216,13 @@ export async function createService(input: ServiceInput): Promise<void> {
 
 export async function updateService(id: number, input: ServiceInput): Promise<void> {
   await requireAdmin();
-  await db.update(services).set(serviceInsertSchema.parse(input)).where(eq(services.id, id));
+  mustExist(
+    await db
+      .update(services)
+      .set(serviceInsertSchema.parse(input))
+      .where(eq(services.id, id))
+      .returning({ id: services.id }),
+  );
   revalidatePortfolio();
 }
 
@@ -216,9 +235,7 @@ export async function deleteService(id: number): Promise<void> {
 export async function reorderServices(input: ReorderInput): Promise<void> {
   await requireAdmin();
   const { items } = reorderSchema.parse(input);
-  await Promise.all(
-    items.map((i) => db.update(services).set({ order: i.order }).where(eq(services.id, i.id))),
-  );
+  await saveOrder(services, items);
   revalidatePortfolio();
 }
 
@@ -231,10 +248,13 @@ export async function createSocialLink(input: SocialLinkInput): Promise<void> {
 
 export async function updateSocialLink(id: number, input: SocialLinkInput): Promise<void> {
   await requireAdmin();
-  await db
-    .update(socialLinks)
-    .set(socialLinkInsertSchema.parse(input))
-    .where(eq(socialLinks.id, id));
+  mustExist(
+    await db
+      .update(socialLinks)
+      .set(socialLinkInsertSchema.parse(input))
+      .where(eq(socialLinks.id, id))
+      .returning({ id: socialLinks.id }),
+  );
   revalidatePortfolio();
 }
 
@@ -247,11 +267,7 @@ export async function deleteSocialLink(id: number): Promise<void> {
 export async function reorderSocialLinks(input: ReorderInput): Promise<void> {
   await requireAdmin();
   const { items } = reorderSchema.parse(input);
-  await Promise.all(
-    items.map((i) =>
-      db.update(socialLinks).set({ order: i.order }).where(eq(socialLinks.id, i.id)),
-    ),
-  );
+  await saveOrder(socialLinks, items);
   revalidatePortfolio();
 }
 
@@ -264,10 +280,13 @@ export async function createFundingLink(input: FundingLinkInput): Promise<void> 
 
 export async function updateFundingLink(id: number, input: FundingLinkInput): Promise<void> {
   await requireAdmin();
-  await db
-    .update(fundingLinks)
-    .set(fundingLinkInsertSchema.parse(input))
-    .where(eq(fundingLinks.id, id));
+  mustExist(
+    await db
+      .update(fundingLinks)
+      .set(fundingLinkInsertSchema.parse(input))
+      .where(eq(fundingLinks.id, id))
+      .returning({ id: fundingLinks.id }),
+  );
   revalidatePortfolio();
 }
 
@@ -280,11 +299,7 @@ export async function deleteFundingLink(id: number): Promise<void> {
 export async function reorderFundingLinks(input: ReorderInput): Promise<void> {
   await requireAdmin();
   const { items } = reorderSchema.parse(input);
-  await Promise.all(
-    items.map((i) =>
-      db.update(fundingLinks).set({ order: i.order }).where(eq(fundingLinks.id, i.id)),
-    ),
-  );
+  await saveOrder(fundingLinks, items);
   revalidatePortfolio();
 }
 
@@ -297,13 +312,26 @@ export async function createFaq(input: FaqInput): Promise<void> {
 
 export async function updateFaq(id: number, input: FaqInput): Promise<void> {
   await requireAdmin();
-  await db.update(faqs).set(faqInsertSchema.parse(input)).where(eq(faqs.id, id));
+  mustExist(
+    await db
+      .update(faqs)
+      .set(faqInsertSchema.parse(input))
+      .where(eq(faqs.id, id))
+      .returning({ id: faqs.id }),
+  );
   revalidatePortfolio();
 }
 
 export async function deleteFaq(id: number): Promise<void> {
   await requireAdmin();
   await db.delete(faqs).where(eq(faqs.id, id));
+  revalidatePortfolio();
+}
+
+export async function reorderFaqs(input: ReorderInput): Promise<void> {
+  await requireAdmin();
+  const { items } = reorderSchema.parse(input);
+  await saveOrder(faqs, items);
   revalidatePortfolio();
 }
 
@@ -316,12 +344,25 @@ export async function createTagline(input: TaglineInput): Promise<void> {
 
 export async function updateTagline(id: string, input: TaglineInput): Promise<void> {
   await requireAdmin();
-  await db.update(taglines).set(taglineInsertSchema.parse(input)).where(eq(taglines.id, id));
+  mustExist(
+    await db
+      .update(taglines)
+      .set(taglineInsertSchema.parse(input))
+      .where(eq(taglines.id, id))
+      .returning({ id: taglines.id }),
+  );
   revalidatePortfolio();
 }
 
 export async function deleteTagline(id: string): Promise<void> {
   await requireAdmin();
   await db.delete(taglines).where(eq(taglines.id, id));
+  revalidatePortfolio();
+}
+
+export async function reorderTaglines(ids: string[]): Promise<void> {
+  await requireAdmin();
+  const items = reorderTaglinesSchema.parse(ids).map((id, order) => ({ id, order }));
+  await saveOrder(taglines, items);
   revalidatePortfolio();
 }
