@@ -7,10 +7,10 @@ vi.mock("@vercel/blob", () => ({ put: mockPut }));
 
 import { POST } from "./route";
 
-const upload = (text: string) => {
+const upload = (text: string, type = "image/svg+xml") => {
   const body = new FormData();
   body.set("folder", "art");
-  body.set("file", new File([text], "a.svg", { type: "image/svg+xml" }));
+  body.set("file", new File([text], "a.svg", { type }));
   // Without a real request: the multipart body of the test DOM is not the one of Node.
   const req = new NextRequest("http://localhost/api/admin/upload", { method: "POST" });
   req.formData = async () => body as never;
@@ -36,6 +36,12 @@ describe("upload into the folder art", () => {
     const res = await upload("hello");
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "We couldn't read this SVG. Choose another file." });
+  });
+
+  it("asks for an SVG when the file is a picture, before it looks at the size", async () => {
+    const res = await upload("x".repeat(60 * 1024), "image/png");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Choose an SVG file." });
   });
 
   it("needs an admin", async () => {

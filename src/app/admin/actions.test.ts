@@ -223,12 +223,42 @@ describe("reorder", () => {
     expect(mockTransaction).not.toHaveBeenCalled();
   });
 
+  it("writes in the order of the ids, so two reorders never wait for each other", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    await reorderFaqs({
+      items: [
+        { id: 10, order: 0 },
+        { id: 9, order: 1 },
+      ],
+    });
+    await reorderTaglines([UUID_2, UUID]);
+    expect(mockSet.mock.calls).toEqual([
+      [{ order: 1 }],
+      [{ order: 0 }],
+      [{ order: 1 }],
+      [{ order: 0 }],
+    ]);
+  });
+
+  it("refuses an id that comes twice", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    const items = [
+      { id: 1, order: 0 },
+      { id: 1, order: 1 },
+    ];
+    await expect(reorderFaqs({ items })).rejects.toThrow("Each entry can have only one place.");
+    await expect(reorderTaglines([UUID, UUID])).rejects.toThrow(
+      "Each entry can have only one place.",
+    );
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
   it("writes every place in one transaction", async () => {
     mockAuth.mockResolvedValue(authedSession());
     await reorderFaqs({
       items: [
-        { id: 7, order: 0 },
-        { id: 3, order: 1 },
+        { id: 3, order: 0 },
+        { id: 7, order: 1 },
       ],
     });
     await reorderTaglines([UUID, UUID_2]);

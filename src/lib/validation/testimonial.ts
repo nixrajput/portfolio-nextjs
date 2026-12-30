@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { allDiffer, ONE_PLACE } from "@/lib/schemas";
 
 export const TESTIMONIAL_STATUSES = ["pending", "approved", "rejected"] as const;
 export type TestimonialStatus = (typeof TESTIMONIAL_STATUSES)[number];
@@ -99,5 +100,5 @@ export const moderateTestimonialSchema = z.object({
 });
 
 export const reorderTestimonialsSchema = z.object({
-  ids: z.array(z.uuid()).min(1),
+  ids: z.array(z.uuid()).min(1).refine(allDiffer, ONE_PLACE),
 });

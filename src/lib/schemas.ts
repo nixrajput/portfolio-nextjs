@@ -121,12 +121,17 @@ export const faqInsertSchema = z.object({
   order: z.number().int().nonnegative().default(0),
 });
 
+export const ONE_PLACE = "Each entry can have only one place.";
+export const allDiffer = (ids: unknown[]) => new Set(ids).size === ids.length;
+
 // Reorder payload shared by all sections
 export const reorderSchema = z.object({
-  items: z.array(z.object({ id: z.number().int(), order: z.number().int() })),
+  items: z
+    .array(z.object({ id: z.number().int(), order: z.number().int() }))
+    .refine((items) => allDiffer(items.map((i) => i.id)), ONE_PLACE),
 });
 
-export const reorderTaglinesSchema = z.array(z.uuid()).min(1);
+export const reorderTaglinesSchema = z.array(z.uuid()).min(1).refine(allDiffer, ONE_PLACE);
 
 // ---------- GitHub REST API response ----------
 // https://docs.github.com/en/rest/repos/repos#get-a-repository

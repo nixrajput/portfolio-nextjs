@@ -1,6 +1,28 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { cleanSvg, SvgError } from "./clean";
+
+// No real text is known that reads differently the last time, so DOMPurify is made to do it.
+const lastRead = vi.hoisted(() => ({ changes: false, count: 0 }));
+vi.mock("dompurify", async (original) => {
+  const { default: DOMPurify } = await original<typeof import("dompurify")>();
+  return {
+    default: (window: Parameters<typeof DOMPurify>[0]) => {
+      const purify = DOMPurify(window);
+      const sanitize = purify.sanitize.bind(purify) as unknown as (
+        ...args: unknown[]
+      ) => HTMLElement;
+      return {
+        sanitize: (...args: unknown[]) => {
+          const body = sanitize(...args);
+          if (lastRead.changes && ++lastRead.count === 3)
+            body.firstElementChild!.setAttribute("lang", "x");
+          return body;
+        },
+      };
+    },
+  };
+});
 
 const wrap = (inside: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260">${inside}</svg>`;
@@ -145,6 +167,175 @@ test.each([
   ),
 );
 
+/** Six levels, each with four shapes that use the level before it. */
+const chain = (level: (id: string, use: string) => string, rule = "") =>
+  `<style>${rule}</style>` +
+  Array.from({ length: 6 }, (_, i) => level(`c${i + 1}`, `c${i}`)).join("") +
+  `<rect class="top" mask="url(#c6)" width="9" height="9"/>`;
+const four = (attributes: string) => `<rect width="9" height="9" ${attributes}/>`.repeat(4);
+
+test.each([
+  ["masks", chain((id, use) => `<mask id="${id}">${four(`mask="url(#${use})"`)}</mask>`)],
+  [
+    "patterns",
+    chain((id, use) => `<pattern id="${id}">${four(`fill="url(#${use})"`)}</pattern>`).replace(
+      'mask="url(#c6)"',
+      'stroke="url(#c6)"',
+    ),
+  ],
+  [
+    "clip paths",
+    chain((id, use) => `<clipPath id="${id}">${four(`clip-path="url(#${use})"`)}</clipPath>`),
+  ],
+  [
+    "markers",
+    chain(
+      (id, use) =>
+        `<marker id="${id}">${`<path d="M0 0h9" marker-end="url(#${use})"/>`.repeat(4)}</marker>`,
+    ),
+  ],
+  [
+    "filters in masks",
+    chain(
+      (id, use) =>
+        `<filter id="f"/><mask id="${id}">${four(`filter="url(#f)" mask="url(#${use})"`)}</mask>`,
+    ),
+  ],
+  [
+    "masks in a style",
+    chain((id, use) => `<mask id="${id}">${four(`style="mask:url(#${use})"`)}</mask>`),
+  ],
+  [
+    "masks in a rule",
+    chain(
+      (id, use) => `<mask id="${id}">${four(`class="${use}"`)}</mask>`,
+      [0, 1, 2, 3, 4, 5].map((i) => `svg:hover .c${i}{mask:url(#c${i})}`).join(""),
+    ),
+  ],
+  [
+    "a fill that many shapes inherit",
+    `<pattern id="a"><g fill="url(#b)">${"<path d='M0 0h9v9'/>".repeat(60)}</g></pattern><pattern id="b">${"<path d='M0 0h9v9'/>".repeat(60)}</pattern><rect fill="url(#a)"/>`,
+  ],
+  [
+    "a fill that the shapes of a mask inherit from outside",
+    `<g fill="url(#b)"><mask id="a">${"<path d='M0 0h9v9'/>".repeat(60)}</mask></g><pattern id="b">${"<path d='M0 0h9v9'/>".repeat(60)}</pattern><rect mask="url(#a)"/>`,
+  ],
+  [
+    "a fill that the parts of a marker take from the path",
+    `<pattern id="a">${"<path d='M0 0h9v9'/>".repeat(60)}</pattern><marker id="b">${"<path d='M0 0h9v9' fill='context-fill'/>".repeat(60)}</marker><path d="M0 0h9" fill="url(#a)" marker-end="url(#b)"/>`,
+  ],
+  [
+    "patterns in letters, because each letter paints its fill again",
+    chain(
+      (id, use) => `<pattern id="${id}"><text fill="url(#${use})">MWMW</text></pattern>`,
+    ).replace("mask=", "fill="),
+  ],
+  ["a mask of itself", `<mask id="a"><rect mask="url(#a)"/></mask><rect mask="url(#a)"/>`],
+])("refuses a chain that freezes the page: %s", (_, inside) =>
+  expect(() => cleanSvg(wrap(inside))).toThrow(
+    "This SVG has too many parts. Choose a simpler one.",
+  ),
+);
+
+test.each([
+  ["keyframes", `<style>@keyframes a{to{mask:url(#m)}}</style>`],
+  ["a variable", `<style>.a{--m:url(#m)}</style>`],
+])("refuses a reference that can reach every part: %s", (_, style) =>
+  expect(() => cleanSvg(wrap(`${style}<mask id="m"/>${shape}`))).toThrow(SvgError),
+);
+
+test("keeps no way to inherit a mask or a filter", () => {
+  const svg = cleanSvg(
+    wrap(
+      `<style>rect{mask:inherit;filter: inherit !important;all:inherit;fill:red}</style><g mask="inherit"><rect style="clip-path:inherit" filter="Inherit/**/"/></g>`,
+    ),
+  );
+  expect(svg).not.toMatch(/inherit|all:/i);
+  expect(svg).toContain("{fill:red}");
+});
+
+test.each([
+  [
+    "steps of one filter",
+    `<filter id="f">${"<feGaussianBlur/>".repeat(30)}</filter><rect filter="url(#f)"/>`,
+  ],
+  [
+    "shapes with a filter",
+    `<filter id="f"><feMorphology/></filter>${`<rect filter="url(#f)"/>`.repeat(30)}`,
+  ],
+  [
+    "groups with a filter",
+    `<filter id="f"><feTurbulence/></filter>${`<g filter="url(#f)">`.repeat(30)}<rect/>${"</g>".repeat(30)}`,
+  ],
+  [
+    "shadow steps",
+    `<filter id="f">${"<feDropShadow/>".repeat(30)}</filter><rect filter="url(#f)"/>`,
+  ],
+  [
+    "steps that thicken",
+    `<filter id="f">${"<feMorphology/>".repeat(2)}</filter><rect filter="url(#f)"/>`,
+  ],
+  [
+    "steps that read the one before twice",
+    `<filter id="f">${"<feMerge><feMergeNode/><feMergeNode/></feMerge>".repeat(8)}</filter><rect filter="url(#f)"/>`,
+  ],
+  [
+    "steps that read a named one twice",
+    `<filter id="f">${Array.from({ length: 8 }, (_, i) => `<feBlend in="r${i}" in2="r${i}" result="r${i + 1}"/><feFlood/>`).join("")}</filter><rect filter="url(#f)"/>`,
+  ],
+  ["blended shapes", `<style>rect{mix-blend-mode:difference}</style>${"<rect/>".repeat(200)}`],
+  ["groups with an opacity", `<g opacity=".9"><rect/><rect/></g>`.repeat(200)],
+  [
+    "parts in motion",
+    `<style>rect{animation:a 1s}@keyframes a{to{opacity:0}}</style>${"<rect/>".repeat(200)}`,
+  ],
+  ["filter functions", `<style>rect{filter:${"blur(9px) ".repeat(30)}}</style><rect/>`],
+  [
+    "shapes with a filter function",
+    `<style>rect{filter:drop-shadow(1px 1px 9px red)}</style>${"<rect/>".repeat(30)}`,
+  ],
+])("refuses too many %s", (_, inside) =>
+  expect(() => cleanSvg(wrap(inside))).toThrow(
+    "This SVG has too many parts. Choose a simpler one.",
+  ),
+);
+
+test("keeps a large drawing that a program wraps in a clip path", () => {
+  const svg = cleanSvg(
+    wrap(
+      `<g clip-path="url(#c)">${`<path d="M0 0h9" fill="url(#g)"/>`.repeat(500)}</g>` +
+        `<defs><clipPath id="c"><rect width="9" height="9"/></clipPath><linearGradient id="g"><stop/></linearGradient></defs>`,
+    ),
+  );
+  expect(svg.match(/<path/g)).toHaveLength(500);
+});
+
+test("keeps a link whose prefix has another name than xlink", () => {
+  const svg = cleanSvg(
+    `<svg viewBox="0 0 9 9" xmlns:x="http://www.w3.org/1999/xlink"><linearGradient id="a"/><linearGradient id="b" x:href="#a"/>${shape}</svg>`,
+  );
+  expect(svg).toContain(` href="#${markOf(svg)}-a"`);
+});
+
+test("refuses a drawing that reads differently the last time", () => {
+  lastRead.changes = true;
+  const text = wrap(shape);
+  try {
+    expect(() => cleanSvg(text)).toThrow("We couldn't read this SVG. Choose another file.");
+  } finally {
+    lastRead.changes = false;
+  }
+  expect(cleanSvg(text)).toContain("<circle");
+});
+
+test("refuses a drawing that is too large after cleaning", () => {
+  const inside = `<style>.a{fill:red}</style>` + `<g class="a a a a a a a a"/>`.repeat(990);
+  expect(new TextEncoder().encode(wrap(inside + shape)).length).toBeLessThan(50 * 1024);
+  expect(() => cleanSvg(wrap(inside + shape))).toThrow(
+    "This SVG has too many styles and names for 50 KB. Choose a simpler one.",
+  );
+});
+
 describe("a style stays inside its own drawing", () => {
   test("rules for the page and for other drawings match nothing outside", () => {
     const svg = cleanSvg(
@@ -164,10 +355,28 @@ describe("a style stays inside its own drawing", () => {
   });
 
   test("keeps the class play of the page", () => {
-    const svg = cleanSvg(wrap(`<style>.play .a{opacity:0}</style><circle class="a play" r="3"/>`));
+    const svg = cleanSvg(wrap(`<style>.play .a{opacity:0}</style><circle class="a" r="3"/>`));
     const mark = markOf(svg);
     expect(svg).toContain(`.play .${mark}-a:where(`);
-    expect(svg).toContain(`class="${mark}-a ${mark}-play"`);
+  });
+
+  test("a class play of the drawing itself keeps its style", () => {
+    const svg = cleanSvg(wrap(`<style>.play{fill:#fff}</style><circle class="play" r="3"/>`));
+    expect(svg).toContain(`>.${markOf(svg)}-play:where(`);
+    expect(svg).toContain(`class="${markOf(svg)}-play"`);
+    expect(cleanSvg(svg)).toBe(svg);
+  });
+
+  test("cannot change the counters, the transitions or the reading order of the page", () => {
+    const svg = cleanSvg(
+      wrap(
+        `<style>.a{counter-increment:n;counter-reset:n;text-shadow:0 0 9px red;view-transition-name:root;fill:red}</style>` +
+          `<g class="a" aria-owns="x" aria-controls="x" aria-label="A" aria-hidden="true">${shape}</g>`,
+      ),
+    );
+    expect(svg).not.toMatch(/counter|transition|shadow|aria-owns|aria-controls/);
+    expect(svg).toContain("{fill:red}");
+    expect(svg).toContain('aria-label="A" aria-hidden="true"');
   });
 
   test("cannot lay the drawing over the page", () => {
@@ -240,6 +449,29 @@ test.each([
   }
 });
 
+test("keeps a logo with 5 blurred shapes", () => {
+  const blurred = Array.from(
+    { length: 5 },
+    (_, i) =>
+      `<filter id="f${i}"><feFlood result="B"/><feBlend in="SourceGraphic" in2="B"/><feGaussianBlur stdDeviation="2"/></filter>` +
+      `<g opacity=".5" filter="url(#f${i})"><ellipse rx="9" ry="4"/></g>`,
+  ).join("");
+  expect(cleanSvg(wrap(blurred)).match(/<ellipse/g)).toHaveLength(5);
+});
+
+test("keeps the shadow that Figma writes", () => {
+  const shadow =
+    `<filter id="f"><feFlood flood-opacity="0" result="B"/><feColorMatrix in="SourceAlpha" result="h"/><feOffset dy="4"/>` +
+    `<feGaussianBlur stdDeviation="2"/><feColorMatrix/><feBlend in2="B" result="e"/><feBlend in="SourceGraphic" in2="e"/></filter>`;
+  const svg = cleanSvg(wrap(`${shadow}<g filter="url(#f)">${shape.repeat(50)}</g>`));
+  expect(svg).toContain("<feBlend");
+});
+
+test("keeps the name of feDropShadow, which jsdom writes in small letters", () =>
+  expect(cleanSvg(wrap(`<filter id="f"><feDropShadow dx="1"/></filter>${shape}`))).toContain(
+    '<feDropShadow dx="1"/>',
+  ));
+
 test("the text is well-formed XML too, because icons are stored as files", () => {
   const svg = cleanSvg(
     `<?xml version="1.0"?><!-- made by hand --><!DOCTYPE svg><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="9" height="9" viewBox="0 0 9 9"><linearGradient id="a"/><linearGradient id="b" xlink:href="#a"/><text>a&nbsp;&lt; b</text></svg>`,
@@ -294,6 +526,15 @@ test.each([
   ["open braces", `<style>${"@media{".repeat(7_000)}</style>`],
   ["long words", `<style>${"a".repeat(49_000)}</style>`],
   ["spaces", `<style>.a{x:url(${" ".repeat(49_000)}</style>`],
+  [
+    "many rules with a reference",
+    `<style>${".b{fill:url(#a)}".repeat(1300)}</style>` + `<g class="b"/>`.repeat(990),
+  ],
+  ["many selectors", `<style>${"a,".repeat(12_000)}a{fill:url(#a)}</style>` + "<g/>".repeat(990)],
+  [
+    "many references in one rule",
+    `<style>.b{x:${"url(#a) ".repeat(3_500)}}</style>` + `<g class="b"/>`.repeat(990),
+  ],
   ["many rules", `<style>${".a{}".repeat(12_000)}</style>`],
   [
     "many keyframes",
