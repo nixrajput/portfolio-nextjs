@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useRouter } from "next/navigation";
 import { answerOf, type ActionResult, type Failure } from "@/lib/admin-error";
 import { ask, askSignedOut } from "./kit/Ask";
-import { toast } from "./kit/Toasts";
+import { toastFailure } from "./kit/Toasts";
 import { forget, kept, useKeep } from "./kept";
 import { serialize } from "./serialize";
 
@@ -40,13 +40,27 @@ export async function mayLeave(): Promise<boolean> {
   return true;
 }
 
+type Save = {
+  /** True: it worked. */
+  done: Promise<boolean>;
+  /** What was sent: the values, and the form as text. */
+  now: object;
+  clean: string;
+  failure?: Failure;
+  /** The form is open again, and shows itself how the save ends. */
+  here?: boolean;
+};
+/** The saves that run, by record. A form that opens again waits for the save of the one before. */
+const running = new Map<string, Save>();
+
 const never = () => () => {};
 
 /**
  * The life of a form: clean, dirty, saving, saved or failed. Take "attach" out, put it on the
  * <form> as its ref, and give the rest to <SaveBar>. A field that JavaScript writes must send a
  * bubbling "input" event (useAnnounceValue), and "discard" has to set back its state. Keep the form
- * "inert" until "ready", because React does not hear what is typed before it starts.
+ * "inert" until "ready", because React does not hear what is typed before it starts, and a form that
+ * waits for an older save takes no text.
  */
 export function useDirtyForm<T extends object>(options: {
   what: string;
@@ -58,6 +72,8 @@ export function useDirtyForm<T extends object>(options: {
   /** Puts text back that he typed before he left with the back button. */
   restore(typed: Partial<T>): void;
   save(): Promise<ActionResult | void>;
+  /** A save of the form before this one worked: "base" is now what it sent. */
+  moved(sent: T): void;
   discard?(): void;
 }) {
   const [state, setState] = useState<DirtyState>("clean");
@@ -65,7 +81,7 @@ export function useDirtyForm<T extends object>(options: {
   const form = useRef<HTMLFormElement | null>(null);
   const clean = useRef("");
   const busy = useRef(false);
-  const running = useRef<Promise<boolean> | null>(null);
+  const [waits, setWaits] = useState(false);
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
@@ -81,34 +97,42 @@ export function useDirtyForm<T extends object>(options: {
   const differs = () => !!form.current && serialize(form.current) !== clean.current;
 
   const save = useCallback((): Promise<boolean> => {
+    const { id } = latest.current;
+    const before = running.get(id);
+    if (before) return before.done;
+    const mine: Save = { done: Promise.resolve(false), now: {}, clean: "" };
     const run = async () => {
       busy.current = true;
       setState("saving");
       const answer = answerOf(() => latest.current.save());
       // Not before: "save" can still put a waiting text in its place.
-      const sent = form.current ? serialize(form.current) : "";
+      mine.clean = form.current ? serialize(form.current) : "";
+      mine.now = latest.current.now;
       const result = await answer;
+      running.delete(id);
       busy.current = false;
       if (result.ok) {
         // What he typed while it saved stays unsaved.
-        clean.current = sent;
+        clean.current = mine.clean;
         const newer = differs();
         setState(newer ? "dirty" : "saved");
         // The form can be gone by now, and then useKeep does not do it.
-        if (!newer) forget(latest.current.id);
+        if (!newer) forget(id);
         return true;
       }
+      mine.failure = result;
       setFailure(result);
       setState("failed");
-      if (!form.current?.isConnected)
-        toast(`We couldn't save ${latest.current.what}. Open it again to find your changes.`);
+      if (!form.current?.isConnected && !mine.here)
+        toastFailure(
+          `We couldn't save ${latest.current.what}. Open it again to find your changes.`,
+        );
       else if (result.kind === "signed-out") await askSignedOut();
       return false;
     };
-    running.current ??= run().finally(() => {
-      running.current = null;
-    });
-    return running.current;
+    running.set(id, mine);
+    mine.done = run();
+    return mine.done;
   }, []);
 
   const attach = useCallback(
@@ -124,6 +148,26 @@ export function useDirtyForm<T extends object>(options: {
         restore(typed);
         setState("dirty");
       }
+      let gone = false;
+      const before = running.get(id);
+      if (before) {
+        before.here = true;
+        busy.current = true;
+        setWaits(true);
+        setState("saving");
+        void before.done.then((worked) => {
+          if (gone) return;
+          busy.current = false;
+          setWaits(false);
+          if (!worked) {
+            setFailure(before.failure ?? null);
+            return setState("failed");
+          }
+          clean.current = before.clean;
+          latest.current.moved(before.now as T);
+          setState(differs() ? "dirty" : "saved");
+        });
+      }
       const check = (e: Event) => {
         if (busy.current || !element.contains(e.target as Node)) return;
         setState((was) => (differs() ? (was === "failed" ? was : "dirty") : "clean"));
@@ -138,6 +182,8 @@ export function useDirtyForm<T extends object>(options: {
       addEventListener("change", check);
       element.addEventListener("submit", submit);
       return () => {
+        gone = true;
+        if (before) before.here = false;
         removeEventListener("input", check);
         removeEventListener("change", check);
         element.removeEventListener("submit", submit);
@@ -168,7 +214,7 @@ export function useDirtyForm<T extends object>(options: {
       what: latest.current.what,
       save,
       async settled() {
-        await running.current;
+        await running.get(latest.current.id)?.done;
         return !form.current?.isConnected || !differs();
       },
       lose: () => forget(latest.current.id),
@@ -199,7 +245,7 @@ export function useDirtyForm<T extends object>(options: {
 
   return {
     attach,
-    ready,
+    ready: ready && !waits,
     dirty,
     state,
     failure,

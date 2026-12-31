@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { signInAsAdmin } from "./admin-session";
+import { awake, signInAsAdmin } from "./admin-session";
 
 // These tests write. They need a throwaway database, and they put the profile back.
 const url = process.env.DATABASE_URL ?? "";
@@ -31,7 +31,7 @@ test.afterAll(async () => {
 /** Opens a page and waits for its scripts and for the preview. */
 async function visit(page: Page, path: string, { frame = true } = {}): Promise<FrameLocator> {
   await page.goto(path);
-  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await awake(page);
   if (frame) {
     // Made by React, so the fields listen when it is there.
     await expect(page.locator(".site-frame iframe")).toBeAttached();
@@ -207,6 +207,39 @@ test("back and forward keep the typed profile until it is saved or discarded", a
   await expect(page.locator(".savebar")).toHaveCount(0);
 });
 
+test("back and forward while the profile saves: the form waits, and newer text stays", async ({
+  page,
+}) => {
+  await visit(page, "/admin", { frame: false });
+  await page.locator('.side a[href="/admin/profile"]').click();
+  let go = () => {};
+  const held = new Promise<void>((done) => (go = done));
+  await page.route("**/admin/profile", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  const bio = page.getByLabel("Bio");
+  await bio.fill("zz one");
+  await save(page);
+  await bio.fill("zz one and two");
+  await page.goBack();
+  await expect(page).toHaveURL("/admin");
+  await page.goForward();
+  await expect(bio).toHaveValue("zz one and two");
+  await expect(page.locator(".side-form form")).toHaveAttribute("inert");
+  await expect(state(page)).toHaveText("Saving");
+  go();
+  await expect(state(page)).toContainText("Unsaved changes");
+  await expect(page.locator(".side-form form")).not.toHaveAttribute("inert");
+  expect((await row()).bio).toBe("zz one");
+  await expect(bio).toHaveValue("zz one and two");
+  // The form knows what the server has now, so also the very first text is a change.
+  await bio.fill(before.bio);
+  await save(page);
+  await expect(state(page)).toContainText("Saved at");
+  expect((await row()).bio).toBe(before.bio);
+});
+
 test("a save that fails after a click on another page asks first", async ({ page }) => {
   await visit(page, "/admin/profile");
   let cut = () => {};
@@ -241,7 +274,7 @@ test("nothing can be typed that React would not hear", async ({ page }) => {
   }
   const early = await Promise.all(fields.map((field) => field.inputValue()));
   start();
-  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await awake(page);
   await page.getByLabel("Line above your name").fill("zz late");
   expect(await Promise.all(fields.map((field) => field.inputValue()))).toEqual(early);
   await save(page);

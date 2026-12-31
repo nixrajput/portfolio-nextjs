@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { signInAsAdmin } from "./admin-session";
+import { awake, signInAsAdmin } from "./admin-session";
 
 // These tests write. They need a throwaway database, and they remove what they add.
 const url = process.env.DATABASE_URL ?? "";
@@ -23,7 +23,7 @@ const WIDE = { width: 1440, height: 900 };
 /** Opens a page and waits for its scripts: what is typed before them can be mixed up. */
 async function visit(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await awake(page);
 }
 const sideWidth = (page: Page) =>
   page.locator(".admin .side").evaluate((el) => el.getBoundingClientRect().width);
@@ -55,7 +55,7 @@ const sample = (page: Page) =>
 test("collapse and expand take the same time and the same curve", async ({ page }) => {
   await page.setViewportSize(WIDE);
   await page.goto("/admin/faqs");
-  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await awake(page);
   await expect.poll(() => sideWidth(page)).toBe(244);
   const shut = await sample(page);
   await expect.poll(() => sideWidth(page)).toBe(70);

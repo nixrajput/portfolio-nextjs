@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Ask } from "../kit/Ask";
 import { Note, PageNote } from "../kit/Note";
 import { SaveBar } from "../kit/SaveBar";
-import { toast, Toasts } from "../kit/Toasts";
+import { toast, toastFailure, Toasts } from "../kit/Toasts";
 import { mayLeave, useDirtyForm } from "../useDirtyForm";
 import type { ActionResult } from "@/lib/admin-error";
 
@@ -74,6 +74,18 @@ describe("toasts", () => {
     expect(shown()).toEqual(["Second is back"]);
     expect(first).not.toHaveBeenCalled();
   });
+
+  it("a failure stands 10 s, also beside later messages, and has no check mark", () => {
+    render(<Toasts />);
+    act(() => toastFailure("We couldn't save it."));
+    act(() => toast("Order saved"));
+    wait(9900);
+    const message = screen.getByText("We couldn't save it.").parentElement!;
+    expect(message.querySelector(".lucide-circle-alert")).not.toBeNull();
+    expect(message.querySelector(".lucide-circle-check")).toBeNull();
+    wait(200);
+    expect(screen.queryByText("We couldn't save it.")).toBeNull();
+  });
 });
 
 function Dirty({
@@ -85,15 +97,17 @@ function Dirty({
   id?: string;
   saved?: string;
 }) {
+  const [base, setBase] = useState(saved);
   const [name, setName] = useState(saved);
   const { attach, ready, ...form } = useDirtyForm({
     what: "your profile",
     id,
     now: { name },
-    base: { name: saved },
-    restore: (typed) => setName(typed.name ?? saved),
+    base: { name: base },
+    restore: (typed) => setName(typed.name ?? base),
     save,
-    discard: () => setName(saved),
+    moved: (sent) => setBase(sent.name),
+    discard: () => setName(base),
   });
   return (
     <>
@@ -202,6 +216,46 @@ describe("unsaved text", () => {
     expect(sessionStorage).toHaveLength(1);
     await end({ ok: true });
     expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("typed while it saves stays when the form goes away", async () => {
+    const { save, end } = answer();
+    const view = render(<Dirty save={save} />);
+    await userEvent.type(name(), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await userEvent.type(name(), "?");
+    view.unmount();
+    await end({ ok: true });
+    render(<Dirty save={vi.fn()} saved="Nikhil!" />);
+    expect(name()).toHaveValue("Nikhil!?");
+  });
+
+  it("a form that opens again waits for the save of the one before", async () => {
+    const { save, end } = answer();
+    const view = render(<Dirty save={save} />);
+    const form = () => document.querySelector("form")!;
+    await userEvent.type(name(), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    view.unmount();
+    const again = render(<Dirty save={save} />);
+    expect(form()).toHaveAttribute("inert");
+    expect(screen.getByRole("status")).toHaveTextContent("Saving");
+    await end(fail("server", "x"));
+    expect(form()).not.toHaveAttribute("inert");
+    expect(screen.getByRole("status")).toHaveTextContent("We couldn't save your profile.");
+
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    again.unmount();
+    render(<Dirty save={save} />);
+    await end({ ok: true });
+    expect(screen.getByRole("status")).toHaveTextContent("Saved at");
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(sessionStorage).toHaveLength(0);
+    // "Nikhil" is now a change.
+    await userEvent.type(name(), "{backspace}");
+    expect(screen.getByRole("status")).toHaveTextContent("Unsaved changes");
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(name()).toHaveValue("Nikhil!");
   });
 
   it("leaving waits for a save that runs, and asks only when it failed", async () => {

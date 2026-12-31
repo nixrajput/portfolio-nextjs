@@ -9,7 +9,7 @@ import { answerOf, errorKind, type ErrorKind, type Failure } from "@/lib/admin-e
 import { FALLBACK_AVATAR } from "@/lib/image-hosts";
 import { PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 import { askSignedOut } from "../kit/Ask";
-import { toast } from "../kit/Toasts";
+import { toast, toastFailure } from "../kit/Toasts";
 import { useQuick } from "../useQuick";
 import "@/styles/about.css";
 import "@/styles/admin-profile.css";
@@ -109,7 +109,7 @@ export function PortraitField({
     const text =
       kind === "invalid" ? message : (SORRY[kind] ?? "We couldn't save your portrait. Try again.");
     // He went to another page meanwhile.
-    if (!input.current) return toast(text);
+    if (!input.current) return toastFailure(text);
     if (kind === "signed-out") await askSignedOut();
     // The same file would be refused again.
     if (kind === "invalid") return setError({ text });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { signInAsAdmin } from "./admin-session";
+import { awake, signInAsAdmin } from "./admin-session";
 
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf-8");
 
@@ -34,7 +34,7 @@ const read = async (name: string) =>
 
 async function visit(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await awake(page);
 }
 const card = (page: Page, name: string) =>
   page.locator(".read").filter({ has: page.getByText(name, { exact: true }) });

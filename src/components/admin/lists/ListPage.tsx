@@ -150,8 +150,10 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
   useEffect(() => {
     const all = [undefined, ...rows];
     const at = all.findIndex((row) => kept(nameOf(row), {}));
+    if (at < 0) return;
+    changed.current = all[at]?.id ?? "new";
     // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows it
-    if (at >= 0) setOpen({ row: all[at] });
+    setOpen({ row: all[at] });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, []);
 
