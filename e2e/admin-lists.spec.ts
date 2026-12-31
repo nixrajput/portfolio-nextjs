@@ -241,6 +241,31 @@ for (const list of LISTS) {
   });
 }
 
+test("a question gives the focus back, and the keys go on from there", async ({ page }) => {
+  await sql`insert into faqs (question, answer, "order") values ('yy-focus', 'a', 980)`;
+  await visit(page, "faqs");
+  const remove = page.getByRole("button", { name: "Delete yy-focus" });
+  const question = page.getByRole("alertdialog");
+  // Safari does not focus a button that the mouse clicks.
+  await remove.click();
+  await expect(question.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(remove).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(question.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(question).toHaveCount(0);
+  await expect(remove).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await question.getByRole("button", { name: "Delete" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(remove).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
 test("a card moves with the mouse by its grip", async ({ page }) => {
   const rows = await sql`select id from faqs where question not like 'zz-%' order by "order"`;
   await visit(page, "faqs");
