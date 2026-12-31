@@ -336,6 +336,39 @@
     }
   }
 
+  /* Work in progress: three drops, on the button that opens the form and on the one that sends. */
+  :is(#testimonials, .share-form) .drops {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 1em;
+  }
+  :is(#testimonials, .share-form) .drops i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .live :is(#testimonials, .share-form) .drops i {
+    animation: share-drops 0.9s var(--press) infinite;
+  }
+  .live :is(#testimonials, .share-form) .drops i:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .live :is(#testimonials, .share-form) .drops i:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+  @keyframes share-drops {
+    30% {
+      transform: translateY(-5px) scale(0.9, 1.12);
+    }
+    0%,
+    60%,
+    to {
+      transform: none;
+    }
+  }
+
   /* Every voice prints. !important: the states above are more specific. */
   @media print {
     /* Block, not grid: Chrome moves a grid of voices whole to the next page, away from the heading. */
