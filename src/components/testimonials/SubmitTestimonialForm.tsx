@@ -1,398 +1,581 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
-import Cropper, { type Area } from "react-easy-crop";
-import { UploadCloud, X, ZoomIn } from "lucide-react";
-import { cn } from "@/utils/cn";
+import * as Dialog from "@radix-ui/react-dialog";
+import { ArrowLeft, ArrowRight, CircleAlert, Clock, Lock, Undo2, WifiOff, X } from "lucide-react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FocusEvent,
+  type FormEvent,
+} from "react";
+import { flushSync } from "react-dom";
+import { RealSize } from "@/components/real/RealSize";
+import { Voice, type VoiceView } from "@/components/testimonials/Voice";
+import { useMounted } from "@/hooks/useMounted";
 import { getCroppedImageFile } from "@/lib/crop-image";
+import { pill } from "@/lib/liquid/pill";
+import { isLive } from "@/lib/look";
+import { forgetDraft, keepDraft, readDraft } from "@/lib/testimonials/draft";
+import {
+  check,
+  Field,
+  idOf,
+  LEAST,
+  LIMIT,
+  LINKS,
+  sizeOf,
+  TextInput,
+  TITLES,
+  wired,
+  type FieldName,
+  type LinkName,
+  type Values,
+} from "./form/Fields";
+import { FormRail } from "./form/FormRail";
+import { LinkFields } from "./form/LinkFields";
+import { areaOf, PhotoField, type Photo } from "./form/PhotoField";
+import { carry, SentScene } from "./form/SentScene";
+import "@/styles/form.css";
 
-type State = "idle" | "submitting" | "success" | "error";
+const ABOUT: FieldName[] = ["name", "email", "relationship"];
+const NAMES = Object.keys(TITLES) as FieldName[];
+const QUICK = [
+  "Colleague",
+  "Manager",
+  "Client",
+  "Mentor",
+  "Mentee",
+  "Professor",
+  "Teacher",
+  "Open source contributor",
+  "Friend",
+  "Classmate",
+];
 
-// The fields that must pass before the form can submit.
-type FieldName = "name" | "email" | "relationship" | "content";
-type FieldErrors = Partial<Record<FieldName, string>>;
+/** Why nothing was sent. "refused" carries the words of the server, which it writes for people. */
+type Problem = "offline" | "server" | "limit" | { refused: string };
 
-const inputBase =
-  "w-full rounded-lg border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 transition";
+const NOTES = {
+  offline: [WifiOff, "warn", "You are offline", "Connect again, then send it."],
+  server: [CircleAlert, "bad", "Something went wrong. Try again.", ""],
+  limit: [Clock, "warn", "Too many tries", "Try again in an hour."],
+} as const;
 
-/** Border + focus ring turn red when a field has an error. */
-function fieldClass(hasError: boolean) {
-  return cn(
-    inputBase,
-    hasError
-      ? "border-red-500/70 focus:ring-red-500/60"
-      : "border-border focus:ring-(--color-brand-deep)",
+async function post(data: FormData, photo: Photo | null): Promise<"sent" | Problem> {
+  if (photo) {
+    try {
+      data.set("image", await getCroppedImageFile(photo.url, areaOf(photo)));
+    } catch {
+      return { refused: "We couldn't use this photo. Choose another one." };
+    }
+  }
+  const answer = await fetch("/api/testimonials", { method: "POST", body: data }).catch(() => null);
+  if (answer?.ok) return "sent";
+  if (!answer) return navigator.onLine ? "server" : "offline";
+  if (answer.status === 429) return "limit";
+  if (answer.status === 400) {
+    const body = (await answer.json().catch(() => null)) as { error?: string } | null;
+    if (body?.error) return { refused: body.error };
+  }
+  return "server";
+}
+
+/**
+ * The send that is on its way. It outlives its form: a closed dialog takes the form away, and the
+ * form of the next opening must not send a second time.
+ */
+let onItsWay: Promise<"sent" | Problem> | null = null;
+
+/** The answers that stand in the form. */
+const read = (form: HTMLFormElement): Values =>
+  Object.fromEntries(
+    [...new FormData(form)].filter(([name, value]) => name in TITLES && value !== ""),
   );
-}
 
-export const TESTIMONIAL_FORM_ID = "submit-testimonial-form";
-
-/** Same rules the server enforces, mirrored client-side for inline feedback. */
-function validate(fd: FormData): FieldErrors {
-  const errors: FieldErrors = {};
-  const name = String(fd.get("name") ?? "").trim();
-  const email = String(fd.get("email") ?? "").trim();
-  const relationship = String(fd.get("relationship") ?? "").trim();
-  const content = String(fd.get("content") ?? "").trim();
-
-  if (name.length < 2) errors.name = "Please enter your name (at least 2 characters).";
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
-    errors.email = "Please enter a valid email address.";
-  if (relationship.length < 2) errors.relationship = "Tell me how you know me.";
-  if (content.length < 20) errors.content = "Your testimonial should be at least 20 characters.";
-  return errors;
-}
-
-/** Inline error line shown directly under the field it belongs to. */
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <span id={id} role="alert" className="text-xs font-normal text-red-500">
-      {message}
-    </span>
+/** Opens the dialog out of the button that asked for it. */
+export function growFrom(box: HTMLElement, button: HTMLElement | null) {
+  if (!button || !isLive()) return;
+  const a = button.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  const within = (v: number) => Math.min(b.height - 44, Math.max(0, v));
+  const sides = [
+    within(a.top - b.top),
+    Math.max(0, b.right - a.right),
+    within(b.bottom - a.bottom),
+    Math.max(0, a.left - b.left),
+  ];
+  box.animate(
+    {
+      clipPath: [
+        `inset(${sides.map((v) => `${v}px`).join(" ")} round 24px)`,
+        "inset(0px 0px 0px 0px round 28px)",
+      ],
+    },
+    { duration: 480, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
   );
+  for (const child of box.children)
+    child.animate({ opacity: [0, 0, 1] }, { duration: 320, easing: "ease-out" });
 }
 
-export function SubmitTestimonialForm({
-  onSuccess,
-  onStateChange,
+function Answers({
+  again,
+  onAgain,
+  onSent,
 }: {
-  onSuccess?: () => void;
-  onStateChange?: (state: State) => void;
+  /** The form came anew: the first field takes the focus. */
+  again: boolean;
+  onAgain(): void;
+  /** The server has it. The two elements are what the drop starts from. */
+  onSent(card: HTMLElement | null, button: HTMLElement | null): void;
 }) {
-  const [state, setState] = useState<State>("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  const mounted = useMounted();
+  const [values, setValues] = useState<Values>({});
+  const [errors, setErrors] = useState<Values>({});
+  const [tried, setTried] = useState(false);
+  const [open, setOpen] = useState<LinkName[]>([]);
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [kept, setKept] = useState(false);
+  const [sending, setSending] = useState(() => !!onItsWay);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const busy = useRef(sending);
+  const touched = useRef(new Set<string>());
+  const form = useRef<HTMLFormElement>(null);
+  const answers = useRef<HTMLDivElement>(null);
+  const chosen = useRef<ReturnType<typeof pill>>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const alert = useRef<HTMLDivElement>(null);
 
-  // Set a submission error, switch to the error state, and scroll the top
-  // banner into view so it is seen even if the modal body was scrolled down.
-  function fail(message: string) {
-    setError(message);
-    updateState("error");
-    requestAnimationFrame(() => {
-      const el = errorRef.current;
-      if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  const text = (name: FieldName) => (values[name] ?? "").trim();
+  const wrong = NAMES.filter((name) => errors[name]);
+
+  useEffect(() => {
+    const el = form.current!;
+    // What was typed before React ran counts more than the draft.
+    const typed = read(el);
+    const draft = readDraft();
+    for (const [name, value] of Object.entries(draft ?? {})) {
+      const input = el.elements.namedItem(name) as HTMLInputElement | null;
+      if (input && !input.value) input.value = value;
+    }
+    if (draft) {
+      // Storage and typed text exist only in the browser, after the server's page.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setKept(true);
+      setOpen(LINKS.map(([name]) => name).filter((name) => draft[name]));
+    }
+    setValues({ ...draft, ...typed });
+    if (again) document.getElementById(idOf("name"))!.focus();
+  }, [again]);
+
+  useEffect(() => {
+    const box = answers.current!;
+    const made = pill(box, () => box.querySelector(":scope > [aria-pressed=true]"));
+    chosen.current = made;
+    return () => made.off();
+  }, []);
+  useEffect(() => chosen.current!.go(), [values.relationship]);
+
+  // A page with errors says so in its title.
+  const failed = wrong.length > 0;
+  useEffect(() => {
+    if (!failed) return;
+    const title = document.title;
+    document.title = `Error: ${title}`;
+    return () => {
+      document.title = title;
+    };
+  }, [failed]);
+
+  const judge = (name: FieldName, value: string) =>
+    setErrors((old) => ({ ...old, [name]: check(name, value) || undefined }));
+
+  function change(name: FieldName, value: string) {
+    const next = { ...values, [name]: value };
+    setValues(next);
+    keepDraft(next as Record<string, string>);
+    touched.current.add(name);
+    // While typing: only a message that is there already, and the limit of the text.
+    if (errors[name] || (name === "content" && sizeOf(value) > LIMIT)) judge(name, value);
+  }
+
+  const onChange = (e: ChangeEvent<HTMLFormElement>) => {
+    const { name, value } = e.target as unknown as HTMLInputElement;
+    if (name in TITLES) change(name as FieldName, value);
+  };
+
+  const onBlur = (e: FocusEvent<HTMLFormElement>) => {
+    // Only on the way into another field. A message that comes while a button is pressed would
+    // move that button away from under the pointer, and the click would be lost.
+    if (!(e.relatedTarget as Element | null)?.matches("input, textarea")) return;
+    const { name, value } = e.target as unknown as HTMLInputElement;
+    if (touched.current.has(name) && value?.trim()) judge(name as FieldName, value);
+  };
+
+  const focus = (name: string) => document.getElementById(idOf(name))?.focus();
+
+  function quick(word: string) {
+    (form.current!.elements.namedItem("relationship") as HTMLInputElement).value = word;
+    change("relationship", word);
+  }
+
+  function closeLink(name: LinkName) {
+    setOpen((old) => old.filter((n) => n !== name));
+    setErrors((old) => ({ ...old, [name]: undefined }));
+    const next = { ...values, [name]: "" };
+    setValues(next);
+    keepDraft(next as Record<string, string>);
+  }
+
+  function startAgain() {
+    forgetDraft();
+    onAgain();
+  }
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy.current) return;
+    const el = form.current!;
+    const now = read(el);
+    const found: Values = {};
+    for (const name of NAMES) {
+      const message = check(name, now[name] ?? "");
+      if (message) found[name] = message;
+    }
+    flushSync(() => {
+      setErrors(found);
+      setTried(true);
+      setProblem(null);
     });
+    const first = Object.keys(found)[0];
+    if (first) return focus(first);
+
+    busy.current = true;
+    const data = new FormData(el);
+    setSending(true);
+    onItsWay = post(data, photo).finally(() => (onItsWay = null));
+    end(await onItsWay);
   }
 
-  // Crop state: the selected image as a data URL, zoom/position, and the
-  // pixel area to crop. The cropped file is generated on submit.
-  const [imageSrc, setImageSrc] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const croppedAreaRef = useRef<Area | null>(null);
-
-  function updateState(next: State) {
-    setState(next);
-    onStateChange?.(next);
-  }
-
-  function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      setImageSrc(reader.result as string);
-      setCrop({ x: 0, y: 0 });
-      setZoom(1);
+  function end(outcome: "sent" | Problem) {
+    if (outcome === "sent") {
+      forgetDraft();
+      // Also when the dialog is closed by now, and the elements are gone.
+      onSent(card.current, button.current);
+      return;
+    }
+    busy.current = false;
+    flushSync(() => {
+      setSending(false);
+      setProblem(outcome);
     });
-    reader.readAsDataURL(file);
+    alert.current?.focus({ preventScroll: true });
+    button.current?.scrollIntoView({ block: "nearest" });
+    alert.current?.scrollIntoView({ block: "nearest" });
   }
 
-  function clearImage() {
-    setImageSrc(null);
-    croppedAreaRef.current = null;
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  const onCropComplete = useCallback((_: Area, areaPixels: Area) => {
-    croppedAreaRef.current = areaPixels;
+  // The answer to a send of an earlier form belongs to this one.
+  const answered = useEffectEvent(end);
+  useEffect(() => {
+    let here = true;
+    void onItsWay?.then((outcome) => here && answered(outcome));
+    return () => {
+      here = false;
+    };
   }, []);
 
-  // Re-validate a single field as the user fixes it, so its error clears live.
-  function clearFieldError(field: FieldName) {
-    setFieldErrors((prev) => {
-      if (!prev[field]) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
-  }
-
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const formData = new FormData(form);
-
-    // Block submission on invalid input; show inline errors and focus the
-    // first offending field (matches native behavior, but styled).
-    const errors = validate(formData);
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      setError(null);
-      const first = Object.keys(errors)[0] as FieldName;
-      form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
-      return;
-    }
-    setFieldErrors({});
-    updateState("submitting");
-    setError(null);
-
-    // Replace the raw file input with the cropped square the user framed.
-    formData.delete("image");
-    if (imageSrc && croppedAreaRef.current) {
-      try {
-        const cropped = await getCroppedImageFile(imageSrc, croppedAreaRef.current);
-        formData.set("image", cropped);
-      } catch {
-        fail("Could not process the image. Try a different one.");
-        return;
-      }
-    }
-
-    const res = await fetch("/api/testimonials", {
-      method: "POST",
-      body: formData,
-    }).catch(() => null);
-    if (res?.ok) {
-      updateState("success");
-      onSuccess?.();
-      return;
-    }
-    const body = (await res?.json().catch(() => null)) as { error?: string } | null | undefined;
-    fail(body?.error ?? "Something went wrong. Please try again.");
-  }
-
-  // The success view is owned by the caller (a curated confirmation panel that
-  // replaces the whole form + footer), so we render nothing here on success —
-  // we only signal it upward via onSuccess/onStateChange.
-  if (state === "success") return null;
+  const voice: VoiceView = {
+    name: text("name"),
+    relationship: text("relationship"),
+    content: text("content"),
+    imageUrl: photo?.preview || null,
+    links: LINKS.filter(([name]) => text(name) && !check(name, text(name))).map(([, , kind]) => ({
+      kind,
+      url: "#",
+    })),
+  };
+  const progress = {
+    about: ABOUT.filter((name) => !check(name, text(name))).length / ABOUT.length,
+    words: !check("content", text("content")),
+    typed: text("content").length / LEAST,
+    extra: !!photo || voice.links.length > 0,
+  };
+  const left = LIMIT - sizeOf(values.content ?? "");
+  const said =
+    left < 0
+      ? "The text is too long."
+      : left <= 20
+        ? "20 characters left or fewer."
+        : left <= 100
+          ? "100 characters left or fewer."
+          : "";
+  const note =
+    problem &&
+    (typeof problem === "string"
+      ? NOTES[problem]
+      : ([CircleAlert, "bad", problem.refused, ""] as const));
+  const Icon = note?.[0];
+  const retry = problem === "offline" || problem === "server";
 
   return (
-    <form
-      id={TESTIMONIAL_FORM_ID}
-      onSubmit={handleSubmit}
-      className="flex flex-col gap-4"
-      noValidate
-    >
-      {/* Submission / server error (network, rate limit, image or upstream
-          failure) shown at the TOP so it is the first thing seen on a failed
-          submit - per-field validation stays inline under each field below. */}
-      {error && (
-        <p
-          ref={errorRef}
-          role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-500"
-        >
-          {error}
-        </p>
-      )}
-
-      {/* Name */}
-      <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-        Your name
-        <input
-          name="name"
-          required
-          minLength={2}
-          maxLength={80}
-          placeholder="Jane Smith"
-          aria-invalid={Boolean(fieldErrors.name)}
-          aria-describedby={fieldErrors.name ? "err-name" : undefined}
-          onChange={() => clearFieldError("name")}
-          className={fieldClass(Boolean(fieldErrors.name))}
-        />
-        <FieldError id="err-name" message={fieldErrors.name} />
-      </label>
-
-      {/* Email — kept private, used only to identify the submitter */}
-      <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-        Your email
-        <input
-          name="email"
-          type="email"
-          required
-          maxLength={200}
-          placeholder="jane@example.com"
-          aria-invalid={Boolean(fieldErrors.email)}
-          aria-describedby={fieldErrors.email ? "err-email" : undefined}
-          onChange={() => clearFieldError("email")}
-          className={fieldClass(Boolean(fieldErrors.email))}
-        />
-        <FieldError id="err-email" message={fieldErrors.email} />
-        <span className="text-muted text-xs font-normal">
-          Kept private — never shown on the site.
-        </span>
-      </label>
-
-      {/* Relationship */}
-      <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-        How do you know me?
-        <input
-          name="relationship"
-          required
-          minLength={2}
-          maxLength={120}
-          placeholder="e.g. College friend, professor, or colleague"
-          aria-invalid={Boolean(fieldErrors.relationship)}
-          aria-describedby={fieldErrors.relationship ? "err-relationship" : undefined}
-          onChange={() => clearFieldError("relationship")}
-          className={fieldClass(Boolean(fieldErrors.relationship))}
-        />
-        <FieldError id="err-relationship" message={fieldErrors.relationship} />
-      </label>
-
-      {/* Testimonial body */}
-      <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-        Your testimonial
-        <textarea
-          name="content"
-          required
-          minLength={20}
-          maxLength={1000}
-          rows={5}
-          placeholder="Share what it's like to know or work with Nikhil…"
-          aria-invalid={Boolean(fieldErrors.content)}
-          aria-describedby={fieldErrors.content ? "err-content" : undefined}
-          onChange={() => clearFieldError("content")}
-          className={cn(
-            fieldClass(Boolean(fieldErrors.content)),
-            "max-h-60 resize-y overflow-y-auto",
-          )}
-        />
-        <FieldError id="err-content" message={fieldErrors.content} />
-      </label>
-
-      {/* Social links — optional */}
-      <fieldset className="border-border flex flex-col gap-3 rounded-lg border p-3">
-        <legend className="text-muted px-1 text-xs font-semibold tracking-wide uppercase">
-          Social links (optional)
-        </legend>
-        <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-          LinkedIn
-          <input
-            name="linkedinUrl"
-            type="text"
-            placeholder="yourprofile or https://linkedin.com/in/yourprofile"
-            className={fieldClass(false)}
-          />
-        </label>
-        <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-          GitHub
-          <input
-            name="githubUrl"
-            type="text"
-            placeholder="yourusername or https://github.com/yourusername"
-            className={fieldClass(false)}
-          />
-        </label>
-        <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-          X / Twitter
-          <input
-            name="xUrl"
-            type="text"
-            placeholder="@yourhandle or https://x.com/yourhandle"
-            className={fieldClass(false)}
-          />
-        </label>
-        <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-          Instagram
-          <input
-            name="instagramUrl"
-            type="text"
-            placeholder="@yourhandle or https://instagram.com/yourhandle"
-            className={fieldClass(false)}
-          />
-        </label>
-        <label className="text-foreground flex flex-col gap-1 text-sm font-medium">
-          Website
-          <input
-            name="websiteUrl"
-            type="url"
-            placeholder="https://yoursite.com"
-            className={fieldClass(false)}
-          />
-        </label>
-      </fieldset>
-
-      {/* Photo: pick → crop inline. The hidden input is the picker; once an
-          image is chosen we show a square cropper the user can drag and zoom. */}
-      <div className="text-foreground flex flex-col gap-1 text-sm font-medium">
-        <span>Photo</span>
-        <input
-          ref={fileInputRef}
-          name="image"
-          type="file"
-          accept="image/*"
-          className="sr-only"
-          onChange={onFileSelected}
-        />
-
-        {imageSrc ? (
-          <div className="flex flex-col gap-3">
-            {/* Square crop frame */}
-            <div className="border-border bg-surface relative h-56 w-full overflow-hidden rounded-lg border">
-              <Cropper
-                image={imageSrc}
-                crop={crop}
-                zoom={zoom}
-                aspect={1}
-                cropShape="round"
-                showGrid={false}
-                onCropChange={setCrop}
-                onZoomChange={setZoom}
-                onCropComplete={onCropComplete}
-              />
-            </div>
-
-            {/* Zoom + remove controls */}
-            <div className="flex items-center gap-3">
-              <ZoomIn className="text-muted h-4 w-4 shrink-0" aria-hidden />
-              <input
-                type="range"
-                min={1}
-                max={3}
-                step={0.01}
-                value={zoom}
-                aria-label="Zoom"
-                onChange={(e) => setZoom(Number(e.target.value))}
-                className="flex-1 accent-(--color-brand-deep)"
-              />
-              <button
-                type="button"
-                onClick={clearImage}
-                className="text-muted hover:text-foreground inline-flex items-center gap-1 text-xs transition"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-                Remove
-              </button>
-            </div>
-            <p className="text-muted text-xs">Drag to reposition, slide to zoom.</p>
+    <>
+      {kept && !sending && (
+        <div className="note kept">
+          <Undo2 className="i" aria-hidden />
+          <div>
+            <strong>We kept your text</strong>
+            You can go on where you stopped.
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className={cn(
-              "border-border flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-5 text-center transition",
-              "hover:border-(--color-brand-deep) hover:bg-[color-mix(in_srgb,var(--color-brand-deep)_5%,transparent)]",
-            )}
-          >
-            <UploadCloud className="text-muted h-6 w-6" aria-hidden />
-            <span className="text-muted text-xs">Upload a photo (optional)</span>
+          <button type="button" className="link wet" onClick={startAgain}>
+            Start again
           </button>
+        </div>
+      )}
+      <form
+        ref={form}
+        noValidate
+        onSubmit={submit}
+        onChange={onChange}
+        onBlur={onBlur}
+        aria-busy={sending}
+      >
+        {tried && wrong.length > 1 && (
+          <div className="note bad sum" role="alert">
+            <CircleAlert className="i" aria-hidden />
+            <div>
+              <strong>{wrong.length} answers need a change</strong>
+              <ul>
+                {wrong.map((name) => (
+                  <li key={name}>
+                    <a
+                      href={`#${idOf(name)}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        focus(name);
+                      }}
+                    >
+                      {TITLES[name]}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         )}
-      </div>
+        <FormRail progress={progress} inert={sending}>
+          <fieldset>
+            <legend>About you</legend>
+            <div className="pair">
+              <TextInput name="name" error={errors.name} autoComplete="name" required />
+              <TextInput
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                maxLength={200}
+                error={errors.email}
+                hint={
+                  <>
+                    <Lock className="i" aria-hidden />
+                    Kept private. It never shows on the site.
+                  </>
+                }
+              />
+            </div>
+            <Field name="relationship" error={errors.relationship}>
+              <input
+                className="in"
+                {...wired("relationship", errors.relationship)}
+                autoComplete="off"
+                required
+              />
+              <div
+                ref={answers}
+                className="choices answers"
+                role="group"
+                aria-label="Quick answers"
+              >
+                {QUICK.map((word) => (
+                  <button
+                    key={word}
+                    type="button"
+                    className="opt"
+                    aria-pressed={text("relationship") === word}
+                    onClick={() => quick(word)}
+                  >
+                    {word}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          </fieldset>
+          <fieldset>
+            <legend>Your words</legend>
+            <Field name="content" error={errors.content}>
+              <textarea
+                className="in"
+                {...wired("content", errors.content)}
+                rows={6}
+                required
+                placeholder="Share what it's like to know or work with Nikhil."
+              />
+            </Field>
+            {left >= 0 && left <= 100 && (
+              <p className="count">
+                {left} {left === 1 ? "character" : "characters"} left
+              </p>
+            )}
+            <p className="vh" role="status">
+              {said}
+            </p>
+          </fieldset>
+          <fieldset>
+            <legend>
+              Photo and links <em>Optional</em>
+            </legend>
+            <PhotoField photo={photo} onChange={setPhoto} />
+            <LinkFields
+              open={open}
+              values={values}
+              errors={errors}
+              onOpen={(name) => setOpen((old) => [...old, name])}
+              onClose={closeLink}
+            />
+          </fieldset>
+        </FormRail>
+        <aside className="ahead" aria-label="Preview of your card">
+          <p className="cap-line">
+            <span>Preview</span>How your card will look on the site
+          </p>
+          <div ref={card}>
+            <RealSize>
+              <div className="voices">
+                <div className="talk">
+                  <Voice voice={voice} />
+                </div>
+                <div className="who-row">
+                  <div className="choices who">
+                    <button type="button" className="opt" aria-pressed="true">
+                      {voice.name || "Your name"}
+                    </button>
+                  </div>
+                  <span className="turn">
+                    <button type="button" className="wet">
+                      <ArrowLeft className="i" aria-hidden />
+                    </button>
+                    <button type="button" className="wet">
+                      <ArrowRight className="i" aria-hidden />
+                    </button>
+                  </span>
+                </div>
+              </div>
+            </RealSize>
+          </div>
+        </aside>
+        {/* Honeypot: no person sees or reaches it. Bots fill it. */}
+        <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}>
+          <label>
+            Leave this empty
+            <input name="website" tabIndex={-1} autoComplete="off" />
+          </label>
+        </div>
+        <div className="send">
+          <div ref={alert} id="t-problem" role="alert" tabIndex={-1}>
+            {note && Icon && (
+              <div className={`note ${note[1]}`}>
+                <Icon className="i" aria-hidden />
+                <div>
+                  <strong>{note[2]}</strong>
+                  Your text is safe here. {note[3]}
+                </div>
+              </div>
+            )}
+          </div>
+          {/* Disabled until React runs: a native submit would put the email address in the URL. */}
+          <button
+            ref={button}
+            type="submit"
+            className="btn primary lg lit"
+            disabled={!mounted}
+            aria-disabled={sending || undefined}
+          >
+            {sending ? (
+              <span>
+                Submitting
+                <span className="drops" aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </span>
+            ) : (
+              <span>{retry ? "Try again" : "Submit testimonial"}</span>
+            )}
+          </button>
+          <p className="vh" role="status">
+            {sending ? "Submitting your testimonial." : ""}
+          </p>
+        </div>
+      </form>
+    </>
+  );
+}
 
-      {/* Honeypot: hidden from humans, tab-skipped, autocomplete off. Bots fill it. */}
-      <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}>
-        <label>
-          Honeypot
-          <input name="website" tabIndex={-1} autoComplete="off" />
-        </label>
-      </div>
-    </form>
+/**
+ * "Share your experience": the form, then the thanks. In a dialog it brings the header and the
+ * scrolling area of the dialog with it.
+ */
+export function SubmitTestimonialForm({
+  dialog = false,
+  already = false,
+  onSent,
+}: {
+  dialog?: boolean;
+  /** One was sent since the page loaded. */
+  already?: boolean;
+  onSent?(): void;
+}) {
+  const [phase, setPhase] = useState<"form" | "done" | "already">(already ? "already" : "form");
+  const [round, setRound] = useState(0);
+  const flight = useRef<(() => void) | null>(null);
+  useEffect(() => () => flight.current?.(), []);
+
+  function sent(card: HTMLElement | null, button: HTMLElement | null) {
+    onSent?.();
+    if (card && button) flight.current = carry(card, button, () => setPhase("done"));
+  }
+  const another = () => {
+    setRound(round + 1);
+    setPhase("form");
+  };
+  const body = (
+    <div className="share-form">
+      {phase === "form" ? (
+        <Answers key={round} again={round > 0} onAgain={() => setRound(round + 1)} onSent={sent} />
+      ) : (
+        <SentScene already={phase === "already"} dialog={dialog} onAnother={another} />
+      )}
+    </div>
+  );
+  if (!dialog) return body;
+
+  return (
+    <>
+      <header className="share-head">
+        {phase === "form" && (
+          <Dialog.Title className="share-title" tabIndex={-1} data-title="">
+            Share your experience
+          </Dialog.Title>
+        )}
+        <Dialog.Close className="x wet" aria-label="Close">
+          <X className="i" aria-hidden />
+        </Dialog.Close>
+      </header>
+      <div className="share-scroll">{body}</div>
+    </>
   );
 }

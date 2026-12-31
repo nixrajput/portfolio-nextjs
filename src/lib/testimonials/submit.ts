@@ -2,7 +2,7 @@ import { db } from "@/db/client";
 import { testimonials } from "@/db/schema";
 import { submitTestimonialSchema } from "@/lib/validation/testimonial";
 import { clientIpFromHeaders, testimonialRateLimit } from "@/lib/rate-limit";
-import { optimizeAndUploadAvatar } from "./upload-image";
+import { optimizeAndUploadAvatar, PhotoRefused } from "./upload-image";
 import { notifyNewTestimonial } from "./notify";
 
 export type SubmitResult = { ok: true } | { ok: false; status: number; error: string };
@@ -11,6 +11,16 @@ export async function submitTestimonial(
   formData: FormData,
   headers: Headers,
 ): Promise<SubmitResult> {
+  try {
+    return await store(formData, headers);
+  } catch (error) {
+    // The text of an internal error can name environment variables: it stays in the log.
+    console.error("Testimonial submission failed:", error);
+    return { ok: false, status: 500, error: "Something went wrong. Try again." };
+  }
+}
+
+async function store(formData: FormData, headers: Headers): Promise<SubmitResult> {
   // Step 1: Rate limit by IP
   const ip = clientIpFromHeaders(headers);
   const rl = testimonialRateLimit(ip);
@@ -50,7 +60,8 @@ export async function submitTestimonial(
     try {
       imageUrl = await optimizeAndUploadAvatar(image);
     } catch (e) {
-      return { ok: false, status: 400, error: (e as Error).message };
+      if (e instanceof PhotoRefused) return { ok: false, status: 400, error: e.message };
+      throw e;
     }
   }
 

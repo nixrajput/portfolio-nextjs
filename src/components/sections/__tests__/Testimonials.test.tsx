@@ -7,7 +7,7 @@ import { Testimonials } from "../Testimonials";
 
 vi.mock("@/components/testimonials/SubmitTestimonialForm", () => ({
   SubmitTestimonialForm: () => <div data-testid="submit-form">Form</div>,
-  TESTIMONIAL_FORM_ID: "submit-testimonial-form",
+  growFrom: () => {},
 }));
 
 const voice = (id: string, more: Partial<VoiceView> = {}) => ({
