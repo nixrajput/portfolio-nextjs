@@ -1,12 +1,23 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Expand } from "lucide-react";
 import { PortraitView, type Opened } from "./PortraitView";
 
-/** The portrait as a drop. AboutMotion gives it its living edge. */
-export function AvatarPortrait({ src, name }: { src: string; name: string }) {
+/** The portrait as a drop. AboutMotion gives it its living edge, or "edge" one that rests. */
+export function AvatarPortrait({
+  src,
+  name,
+  edge,
+  children,
+}: {
+  src: string;
+  name: string;
+  edge?: { near: string; far: string };
+  /** Lies on the picture. */
+  children?: ReactNode;
+}) {
   const [view, setView] = useState<Opened | null>(null);
   const close = useCallback(() => setView(null), []);
 
@@ -26,10 +37,10 @@ export function AvatarPortrait({ src, name }: { src: string; name: string }) {
           aria-haspopup="dialog"
           aria-label={`View portrait of ${name} full size`}
         >
-          <i className="far" />
+          <i className="far" style={edge && { clipPath: edge.far }} />
           <i className="bead1" />
-          <i className="near" />
-          <span className="pic">
+          <i className="near" style={edge && { clipPath: edge.near }} />
+          <span className="pic" style={edge && { clipPath: edge.near }}>
             <Image
               src={src}
               alt={`Portrait of ${name}`}
@@ -39,6 +50,7 @@ export function AvatarPortrait({ src, name }: { src: string; name: string }) {
               className="object-cover"
             />
             <i className="shine" />
+            {children}
           </span>
           <span className="open">
             <Expand aria-hidden /> View

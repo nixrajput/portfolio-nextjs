@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { HomeData } from "@/lib/home-data";
 import { FALLBACK_AVATAR, isAllowedImageHost } from "@/lib/image-hosts";
+import { BIO_MAX, LINE_MAX, ROLES_MAX } from "@/lib/limits";
 import { PALETTE_IDS, type PaletteId } from "@/lib/palettes";
 import { emailOf } from "@/lib/socials";
 
@@ -37,13 +38,16 @@ export const PLACES = [
   "contact",
 ] as const;
 
-const line = z.string().max(200);
+const line = z.string().max(LINE_MAX);
 
 // next/image throws in development on a host that it does not know.
 const shows = (src: string) =>
   /^\/(?![/\\])/.test(src) || (src.startsWith("https://") && isAllowedImageHost(src));
 
-/** Wide enough for a form that is half filled in, and never an address that can run a script. */
+/**
+ * Never an address that can run a script. One field that does not fit refuses the whole draft, so
+ * the page that sends it keeps to these limits.
+ */
 export const previewDraftSchema = z.strictObject({
   visible: z
     .record(z.string(), z.boolean())
@@ -66,8 +70,8 @@ export const previewDraftSchema = z.strictObject({
     .strictObject({
       name: line,
       heroTagline: line,
-      roles: z.array(line).max(50),
-      bio: z.string().max(20_000),
+      roles: z.array(line).max(ROLES_MAX),
+      bio: z.string().max(BIO_MAX),
       avatarUrl: z.string().max(2000).refine(shows).nullable(),
     })
     .optional(),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ART_KINDS } from "@/lib/art/kind";
+import { BIO_MAX, LINE_MAX, ROLES_MAX, TAGLINE_MAX } from "@/lib/limits";
 
 export { ART_KINDS };
 export const SERVICE_DRAWINGS = [
@@ -15,17 +16,25 @@ export const FUNDING_DRAWINGS = ["heart", "cup", "mug"] as const;
 // ---------- Table insert/update validators (admin form input) ----------
 
 export const profileInsertSchema = z.object({
-  name: z.string().min(1),
-  bio: z.string().min(1),
-  stats: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
-  roles: z.array(z.string()).default([]),
+  name: z.string().trim().min(1).max(LINE_MAX, `Use up to ${LINE_MAX} characters for your name.`),
+  bio: z.string().trim().min(1).max(BIO_MAX, `Use up to ${BIO_MAX} characters for your bio.`),
+  // No default here or for sectionVisibility: a save that leaves them out must not empty them.
+  stats: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  roles: z
+    .array(z.string().max(LINE_MAX, `Use up to ${LINE_MAX} characters for each role.`))
+    .max(ROLES_MAX, `Use up to ${ROLES_MAX} roles.`)
+    .default([]),
   // Full http(s) URLs only — z.httpUrl() rejects javascript:/data: schemes
   // (the resume renders as <a href>, the avatar as <img src>). Store the
   // absolute asset URL, not a relative path.
   resumeUrl: z.httpUrl().nullable().optional(),
   avatarUrl: z.httpUrl().nullable().optional(),
-  heroTagline: z.string().nullable().optional(),
-  sectionVisibility: z.record(z.string(), z.boolean()).default({}),
+  heroTagline: z
+    .string()
+    .max(LINE_MAX, `Use up to ${LINE_MAX} characters for the line above your name.`)
+    .nullable()
+    .optional(),
+  sectionVisibility: z.record(z.string(), z.boolean()).optional(),
 });
 
 export const projectInsertSchema = z.object({
@@ -105,7 +114,7 @@ export const fundingLinkInsertSchema = z.object({
 });
 
 export const taglineInsertSchema = z.object({
-  text: z.string().trim().min(1).max(40, "Use up to 40 characters."),
+  text: z.string().trim().min(1).max(TAGLINE_MAX, `Use up to ${TAGLINE_MAX} characters.`),
   active: z.boolean().default(true),
   order: z.number().int().nonnegative().default(0),
 });

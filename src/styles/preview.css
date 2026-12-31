@@ -5,7 +5,9 @@
   .framed :is(.skip, .up) {
     display: none;
   }
+  /* In WebKit the wheel over the frame would scroll it, also with "inert". The page can still be
+   * scrolled by a script. It has to win over "overflow-x: clip" outside the layers. */
   html:has(.framed) {
-    scrollbar-width: none;
+    overflow: hidden !important;
   }
 }

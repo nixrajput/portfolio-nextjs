@@ -5,6 +5,7 @@ import {
   reorderTaglinesSchema,
   serviceInsertSchema,
   socialLinkInsertSchema,
+  profileInsertSchema,
   taglineInsertSchema,
 } from "./schemas";
 
@@ -87,6 +88,30 @@ describe("drawings", () => {
     "refuses %j as the name of an art",
     (art) => expect(projectInsertSchema.safeParse({ ...base, art }).success).toBe(false),
   );
+});
+
+describe("profileInsertSchema", () => {
+  const good = { name: "n".repeat(200), bio: "b".repeat(20_000), roles: ["r".repeat(200)] };
+
+  it("takes texts up to the limits of the preview", () => {
+    const most = { ...good, roles: Array(50).fill("r".repeat(200)), heroTagline: "l".repeat(200) };
+    expect(profileInsertSchema.safeParse(most).success).toBe(true);
+  });
+
+  it.each([
+    [{ name: "n".repeat(201) }, "Use up to 200 characters for your name."],
+    [{ bio: "b".repeat(20_001) }, "Use up to 20000 characters for your bio."],
+    [{ roles: ["r".repeat(201)] }, "Use up to 200 characters for each role."],
+    [{ roles: Array(51).fill("r") }, "Use up to 50 roles."],
+    [{ heroTagline: "l".repeat(201) }, "Use up to 200 characters for the line above your name."],
+  ])("refuses more, case %#", (more, message) => {
+    const r = profileInsertSchema.safeParse({ ...good, ...more });
+    expect(r.error?.issues[0]?.message).toBe(message);
+  });
+
+  it("adds nothing for what a save leaves out, so nothing saved is emptied", () => {
+    expect(Object.keys(profileInsertSchema.parse(good)).sort()).toEqual(["bio", "name", "roles"]);
+  });
 });
 
 describe("taglineInsertSchema", () => {

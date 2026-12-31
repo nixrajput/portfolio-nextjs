@@ -1,0 +1,163 @@
+@layer theme, base, components, utilities;
+
+/* Profile and settings: a form or a list with the site beside it. */
+@layer components {
+  .admin .side-form {
+    display: grid;
+    gap: 28px 48px;
+    align-items: start;
+  }
+  .admin .side-form > * {
+    min-width: 0;
+  }
+  @media (min-width: 1100px) {
+    .admin .side-form {
+      grid-template-columns: minmax(0, 1fr) minmax(400px, 1.05fr);
+    }
+    .admin .stick {
+      position: sticky;
+      top: calc(var(--bar) + 28px);
+    }
+  }
+  .admin .pp {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .admin .pp + .pp {
+    margin-top: 32px;
+  }
+  .admin .pp > p {
+    font: var(--t-help);
+    color: var(--soft);
+  }
+  .admin .lead {
+    margin: 4px 0 16px;
+  }
+
+  .admin .side-form > form {
+    display: grid;
+    gap: 26px;
+  }
+  .admin .set {
+    display: grid;
+    gap: 18px;
+  }
+  .admin .set + .set {
+    border-top: 1px solid var(--border-color);
+    padding-top: 26px;
+  }
+  .admin .field > .err:empty {
+    display: none;
+  }
+
+  /* The portrait, with the outline that it has on the site */
+  .admin .face-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px 16px;
+  }
+  .admin .face-line .acts {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .admin .face {
+    order: 0;
+    flex: none;
+    width: 232px;
+    margin: 14px 14px 14px 16px;
+  }
+  .admin .face .full {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font: var(--t-page);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+  }
+  .admin .face .full::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--brand-fill) 86%, transparent);
+    transform: translateY(calc(100% - var(--p, 0) * 100%));
+    -webkit-mask:
+      var(--ripple) 0 0 / 54px 12px repeat-x,
+      linear-gradient(#000 0 0) 0 11px / 100% 100% no-repeat;
+    mask:
+      var(--ripple) 0 0 / 54px 12px repeat-x,
+      linear-gradient(#000 0 0) 0 11px / 100% 100% no-repeat;
+  }
+  .live .admin .face .full::before {
+    transition: transform 0.3s var(--out);
+  }
+  .admin .face .full output {
+    position: relative;
+  }
+  .admin .portrait > .state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font: var(--t-ctl);
+    color: var(--good);
+  }
+  .admin .portrait > .state .i {
+    font-size: 18px;
+  }
+  .admin .portrait > .err {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .admin .portrait > .err .i {
+    margin-top: 0;
+  }
+
+  .admin .switches {
+    border-top: 1px solid var(--border-color);
+  }
+  .admin .switches li {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 0 12px;
+    align-items: center;
+    padding: 12px 8px 12px 0;
+    border-bottom: 1px solid var(--border-color);
+  }
+  @media (hover: hover) {
+    .admin .switches li:hover {
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--brand-mid) 8%, transparent) 12% 88%,
+        transparent
+      );
+    }
+  }
+  .admin .switches li > .i {
+    font-size: 20px;
+    color: var(--period);
+    justify-self: center;
+  }
+  .admin .switches b {
+    font: var(--t-name);
+  }
+  .admin .switches .off :is(b, .i) {
+    color: var(--soft);
+  }
+  .admin .switches .word {
+    min-width: 4.4em;
+    text-align: left;
+  }
+  .admin .switches .more {
+    grid-column: 2 / -1;
+    margin-top: 4px;
+  }
+  .admin .switches .more a {
+    color: var(--period);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
