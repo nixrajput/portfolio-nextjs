@@ -174,6 +174,9 @@ for (const [name, selector] of [
     await open(page);
     await to(page, selector);
     await settled(page);
+    // WebKit notes the scroll position only after a moment: a reload sooner than about 300 ms
+    // after a jump goes to the top, also on a plain page without a script.
+    await page.waitForTimeout(500);
     const before = await tops(page);
     await page.reload();
     await expect(card(page)).toHaveAttribute("data-ready", "");
