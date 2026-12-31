@@ -1,7 +1,6 @@
-import { ChevronDown } from "lucide-react";
 import { FaqJsonLd } from "@/lib/seo/jsonld";
 import type { FaqRow } from "@/lib/queries";
-import "@/styles/faq.css";
+import { FaqItem } from "./FaqItem";
 
 export function Faq({ faqs, n }: { faqs: FaqRow[]; n?: string }) {
   if (faqs.length === 0) return null;
@@ -20,15 +19,7 @@ export function Faq({ faqs, n }: { faqs: FaqRow[]; n?: string }) {
         </header>
         <div className="asks rise">
           {faqs.map((faq) => (
-            <details key={faq.id} className="ask">
-              <summary>
-                <span>{faq.question}</span>
-                <i className="ask-drop" aria-hidden="true">
-                  <ChevronDown className="i" />
-                </i>
-              </summary>
-              <p>{faq.answer}</p>
-            </details>
+            <FaqItem key={faq.id} faq={faq} />
           ))}
         </div>
       </div>

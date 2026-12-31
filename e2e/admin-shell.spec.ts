@@ -250,14 +250,14 @@ test.describe("saving", () => {
 
   test("add, change, delete and undo", async ({ page }) => {
     await visit(page, "/admin/faqs");
-    await page.getByRole("button", { name: "Add new" }).click();
+    await page.getByRole("button", { name: "Add question" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Question").fill("zz-add");
     await dialog.getByLabel("Answer").fill("one");
     await dialog.getByLabel("Order").fill("77");
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Add question" }).click();
     await expect(dialog).toBeHidden();
-    await expect(toast(page)).toContainText("Added");
+    await expect(toast(page)).toContainText("Question added");
 
     const row = page.getByRole("listitem").filter({ hasText: "zz-add" });
     await row.getByRole("button", { name: "Edit" }).click();
