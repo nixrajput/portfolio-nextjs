@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Wrench } from "lucide-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionResult } from "@/lib/admin-error";
 import { Ask } from "../kit/Ask";
@@ -37,7 +38,7 @@ const page = (rows: Thing[], hidden = false) => (
     <ListPage
       title="Skills"
       text="Your tools."
-      icon={() => null}
+      icon={Wrench}
       one="skill"
       counted={["skill", "skills"]}
       hidden={hidden}
@@ -118,8 +119,7 @@ describe("the values of a record", () => {
       active: false,
       level: null,
     };
-    const { id: _id, ...rest } = row;
-    expect(inputOf(all, valuesOf(all, row, row.order))).toEqual(rest);
+    expect({ id: 3, ...inputOf(all, valuesOf(all, row, row.order)) }).toEqual(row);
   });
 
   it("start empty for a new record, trimmed and without empty lines", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { SiteFrame } from "@/components/real/SiteFrame";
@@ -144,7 +144,8 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
     if (open || going !== null || changed.current === null) return;
     if (document.activeElement !== document.body) return;
     const card = document.querySelector(`[data-id="${changed.current}"]`);
-    changed.current = null;
+    // A card that is still there can go with the next rows.
+    if (!card) changed.current = null;
     (card?.querySelector<HTMLElement>("[data-edit]") ?? heading.current)?.focus({
       preventScroll: true,
     });
@@ -193,11 +194,7 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
       {groups.map((name) => {
         const part = rows.filter((row) => groupBy(row) === name);
         return (
-          <section
-            key={name}
-            className={part.length > 4 ? "tray many" : "tray"}
-            style={{ "--n": part.length + 1 } as CSSProperties}
-          >
+          <section key={name} className="tray">
             <h3>{name}</h3>
             {group(name, part)}
           </section>
@@ -213,10 +210,10 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
     <>
       <p className="label">
         <span>
-          <b>{rows.length}</b>
-          {counted[rows.length === 1 ? 0 : 1]}
+          <b>{rows.length}</b> {counted[rows.length === 1 ? 0 : 1]}
           {hidden === undefined ? "" : hidden ? ", section hidden" : ", on your site"}
         </span>
+        <i />
       </p>
       <header className="top-line">
         <div>

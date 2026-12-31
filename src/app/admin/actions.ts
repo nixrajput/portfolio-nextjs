@@ -332,10 +332,15 @@ export async function reorderSocialLinks(input: ReorderInput): Promise<ActionRes
 }
 
 // ---------- FundingLinks ----------
+// The site has one main link, so a new one takes the place of the old one.
 export async function createFundingLink(input: FundingLinkInput): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    await db.insert(fundingLinks).values(read(fundingLinkInsertSchema, input));
+    const data = read(fundingLinkInsertSchema, input);
+    await db.transaction(async (tx) => {
+      if (data.primary) await tx.update(fundingLinks).set({ primary: false });
+      await tx.insert(fundingLinks).values(data);
+    });
     revalidatePortfolio();
   });
 }
@@ -346,13 +351,17 @@ export async function updateFundingLink(
 ): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    mustExist(
-      await db
-        .update(fundingLinks)
-        .set(read(fundingLinkInsertSchema, input))
-        .where(eq(fundingLinks.id, id))
-        .returning({ id: fundingLinks.id }),
-    );
+    const data = read(fundingLinkInsertSchema, input);
+    await db.transaction(async (tx) => {
+      if (data.primary) await tx.update(fundingLinks).set({ primary: false });
+      mustExist(
+        await tx
+          .update(fundingLinks)
+          .set(data)
+          .where(eq(fundingLinks.id, id))
+          .returning({ id: fundingLinks.id }),
+      );
+    });
     revalidatePortfolio();
   });
 }

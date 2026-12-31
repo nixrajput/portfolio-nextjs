@@ -209,10 +209,10 @@ export function RecordDialog({
 
   const title = `${row ? "Edit" : "Add"} ${one}`;
   return (
-    <Modal onCancel={() => void close()} aria-labelledby="rec-title">
+    <Modal onCancel={() => void close()} aria-labelledby="record-heading">
       <form className="win rec" noValidate onSubmit={submit}>
         <header>
-          <h2 id="rec-title" tabIndex={-1} data-first={row ? true : undefined}>
+          <h2 id="record-heading" tabIndex={-1} data-first={row ? true : undefined}>
             {title}
           </h2>
           <button type="button" className="x wet" aria-label="Close" onClick={() => void close()}>

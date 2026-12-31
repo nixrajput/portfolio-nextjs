@@ -140,7 +140,7 @@ Every PR must bump `version` in `package.json`, unless it changes only `.github/
 
 - a table
 - a migration (`pnpm db:generate`)
-- an admin page under `src/app/admin/` (the `AdminCrudPage` + `AdminField` machinery covers text, textarea, number, url, select, checkbox and image fields)
+- an admin page under `src/app/admin/` (for a list, a client component around `ListPage` in `src/components/admin/lists/`, which covers text, link, area, select, switch, drawing and icon fields, the order, and a delete with Undo)
 - server actions in `src/app/admin/actions.ts`
 - a read in `src/lib/queries.ts`
 - a `revalidatePortfolio()` call, so the ISR homepage picks it up

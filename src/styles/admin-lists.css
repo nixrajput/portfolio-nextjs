@@ -7,6 +7,10 @@
     outline: none;
   }
 
+  .admin .page .label b {
+    margin-right: 2px;
+  }
+
   /* Tools under a card: services and funding links. */
   .admin .under > li {
     display: flex;
@@ -46,6 +50,13 @@
   .admin .svc:not([data-ready]) :is(.tale, .same) {
     visibility: hidden;
   }
+  /* admin.css has a ".flood" of its own, the liquid of the first load. */
+  .admin .page .svc .flood {
+    position: static;
+    z-index: 2;
+    display: block;
+    animation-name: none;
+  }
   .admin .svc .first p {
     min-height: 0;
   }
@@ -60,7 +71,13 @@
     }
   }
 
-  /* Experiences */
+  /* Experiences. The tube stands last in the list, and still behind the beads. */
+  .admin .rail {
+    isolation: isolate;
+  }
+  .admin .rail > .tube {
+    z-index: -1;
+  }
   .admin .rail > li:not(.tube) {
     position: relative;
   }
@@ -146,6 +163,10 @@
     border-radius: var(--r1);
     font: inherit;
     touch-action: manipulation;
+  }
+  /* A name like "Collaboration" is a little wider than its column. */
+  .admin .tray .skill > span:last-child {
+    margin-inline: -7px;
   }
   /* Or the browser drags the picture in place of the card. */
   .admin .tray li > button * {
