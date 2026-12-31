@@ -8,13 +8,19 @@ import { serialize } from "./serialize";
 
 export type DirtyState = "clean" | "dirty" | "saving" | "saved" | "failed";
 
-type Guard = { what: string; save: () => Promise<boolean> };
+type Guard = {
+  what: string;
+  save(): Promise<boolean>;
+  /** Waits for a save that runs. True: nothing is left to save. */
+  settled(): Promise<boolean>;
+};
 let guard: Guard | null = null;
 
 /** Unsaved changes: save, throw away or stay. False means: stay on the page. */
 export async function mayLeave(): Promise<boolean> {
   if (!guard) return true;
-  const { what, save } = guard;
+  const { what, save, settled } = guard;
+  if (await settled()) return true;
   const answer = await ask({
     title: "Leave without saving?",
     text: `Your changes to ${what} are not saved yet.`,
@@ -45,6 +51,7 @@ export function useDirtyForm(options: {
   const form = useRef<HTMLFormElement | null>(null);
   const clean = useRef("");
   const busy = useRef(false);
+  const running = useRef<Promise<boolean> | null>(null);
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
@@ -53,23 +60,29 @@ export function useDirtyForm(options: {
 
   const differs = () => !!form.current && serialize(form.current) !== clean.current;
 
-  const save = useCallback(async (): Promise<boolean> => {
-    if (busy.current) return false;
-    busy.current = true;
-    setState("saving");
-    const sent = form.current ? serialize(form.current) : "";
-    const result = await answerOf(() => latest.current.save());
-    busy.current = false;
-    if (result.ok) {
-      // What he typed while it saved stays unsaved.
-      clean.current = sent;
-      setState(differs() ? "dirty" : "saved");
-      return true;
-    }
-    setFailure(result);
-    setState("failed");
-    if (result.kind === "signed-out") await askSignedOut();
-    return false;
+  const save = useCallback((): Promise<boolean> => {
+    const run = async () => {
+      busy.current = true;
+      setState("saving");
+      const answer = answerOf(() => latest.current.save());
+      const sent = form.current ? serialize(form.current) : "";
+      const result = await answer;
+      busy.current = false;
+      if (result.ok) {
+        // What he typed while it saved stays unsaved.
+        clean.current = sent;
+        setState(differs() ? "dirty" : "saved");
+        return true;
+      }
+      setFailure(result);
+      setState("failed");
+      if (result.kind === "signed-out") await askSignedOut();
+      return false;
+    };
+    running.current ??= run().finally(() => {
+      running.current = null;
+    });
+    return running.current;
   }, []);
 
   const attach = useCallback(
@@ -106,6 +119,8 @@ export function useDirtyForm(options: {
   }, []);
 
   const dirty = state === "dirty" || state === "failed";
+  // A save that runs can fail.
+  const guarded = dirty || state === "saving";
 
   useEffect(() => {
     if (state !== "saved") return;
@@ -114,8 +129,15 @@ export function useDirtyForm(options: {
   }, [state]);
 
   useEffect(() => {
-    if (!dirty) return;
-    const mine: Guard = { what: latest.current.what, save };
+    if (!guarded) return;
+    const mine: Guard = {
+      what: latest.current.what,
+      save,
+      async settled() {
+        await running.current;
+        return !form.current?.isConnected || !differs();
+      },
+    };
     guard = mine;
     const unload = (e: BeforeUnloadEvent) => e.preventDefault();
     // In the capture phase, so that next/link does not move first.
@@ -138,7 +160,7 @@ export function useDirtyForm(options: {
       removeEventListener("beforeunload", unload);
       document.removeEventListener("click", click, true);
     };
-  }, [dirty, save, router]);
+  }, [guarded, save, router]);
 
   return {
     attach,

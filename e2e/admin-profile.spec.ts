@@ -19,8 +19,9 @@ test.beforeEach(async ({ context, page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 test.afterEach(async () => {
-  const { id, name, bio, avatar_url, section_visibility } = before;
-  await sql`update profile set name = ${name}, bio = ${bio}, avatar_url = ${avatar_url},
+  const { id, name, bio, hero_tagline, avatar_url, section_visibility } = before;
+  await sql`update profile set name = ${name}, bio = ${bio},
+    hero_tagline = ${hero_tagline}, avatar_url = ${avatar_url},
     section_visibility = ${sql.json(section_visibility)} where id = ${id}`;
 });
 test.afterAll(async () => {
@@ -112,6 +113,24 @@ test("the portrait saves at once, and Save never puts an older value back", asyn
     avatar_url: NEW,
     section_visibility: { faq: false },
   });
+});
+
+test("a save that fails after a click on another page asks first", async ({ page }) => {
+  await visit(page, "/admin/profile");
+  let cut = () => {};
+  const held = new Promise<void>((done) => (cut = done));
+  await page.route("**/admin/profile", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await held;
+    await route.abort("connectionreset");
+  });
+  await page.getByLabel("Bio").fill("zz not saved");
+  await save(page);
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  cut();
+  await expect(page.getByRole("alertdialog")).toContainText("Leave without saving?");
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.getByLabel("Bio")).toHaveValue("zz not saved");
 });
 
 test("the portrait opens in the full view of the home page", async ({ page }) => {

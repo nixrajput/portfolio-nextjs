@@ -240,6 +240,49 @@ test("what is typed or pasted while the bar says Saved stays", async ({ page }) 
   await expect.poll(async () => (await row())?.custom_blurb).toBe("A pasted text and more");
 });
 
+test("leaving while it saves waits, and asks when something is not saved", async ({ page }) => {
+  await add();
+  const path = `/admin/projects/${REPO}`;
+  const title = page.getByLabel("Title", { exact: true });
+  const leave = () => page.locator('.side a[href="/admin/skills"]').click();
+  await visit(page, path);
+
+  // The save fails after the click.
+  let held = await holdSave(page, path);
+  await title.fill("zz one");
+  await save(page);
+  await leave();
+  held.cut();
+  await expect(question(page)).toContainText("Leave without saving?");
+  await question(page).getByRole("button", { name: "Keep editing" }).click();
+  await expect(page).toHaveURL(path);
+  await expect(title).toHaveValue("zz one");
+  await page.unroute(`**${path}`);
+
+  // Newer text waits.
+  held = await holdSave(page, path);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await title.fill("zz one two");
+  await leave();
+  held.go();
+  await expect(question(page)).toBeVisible();
+  await expect.poll(async () => (await row())?.title).toBe("zz one");
+  await question(page).getByRole("button", { name: "Save and leave" }).click();
+  await expect(page).toHaveURL("/admin/skills");
+  expect((await row())?.title).toBe("zz one two");
+  await page.unroute(`**${path}`);
+
+  // All is saved: no question.
+  await visit(page, path);
+  held = await holdSave(page, path);
+  await title.fill("zz three");
+  await save(page);
+  await leave();
+  held.go();
+  await expect(page).toHaveURL("/admin/skills");
+  expect((await row())?.title).toBe("zz three");
+});
+
 test("wide screens: the list stands beside the top picks, and nothing is too wide", async ({
   page,
 }) => {
