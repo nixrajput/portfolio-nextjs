@@ -212,19 +212,19 @@ test("a row that is on its way out cannot take the focus", async ({ page }) => {
   await expect(page.locator("#projects .proj[inert]")).toHaveCount(0);
 });
 
-test("a reload or a step back below the list keeps the place", async ({ page }) => {
-  const next = page.locator("#projects ~ section").first();
-  const top = () => next.evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  const shown = rows(page).filter({ visible: true });
-  // Another port of this machine stands for another site: from there the browser loads the page anew.
-  const site = createServer((_, answer) => answer.end("<title>another site</title>"));
-  await new Promise<void>((ready) => site.listen(0, "127.0.0.1", ready));
-  const back = async () => {
-    await page.goto(`http://127.0.0.1:${(site.address() as AddressInfo).port}/`);
-    await page.goBack();
-  };
+for (const width of [1440, 390])
+  test(`a reload or a step back below the list keeps the place at ${width}`, async ({ page }) => {
+    const next = page.locator("#projects ~ section").first();
+    const top = () => next.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    const shown = rows(page).filter({ visible: true });
+    // Another port of this machine stands for another site: from there the browser loads the page anew.
+    const site = createServer((_, answer) => answer.end("<title>another site</title>"));
+    await new Promise<void>((ready) => site.listen(0, "127.0.0.1", ready));
+    const back = async () => {
+      await page.goto(`http://127.0.0.1:${(site.address() as AddressInfo).port}/`);
+      await page.goBack();
+    };
 
-  for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const opened of [false, true])
       for (const leave of [() => page.reload(), back]) {
@@ -238,13 +238,12 @@ test("a reload or a step back below the list keeps the place", async ({ page }) 
 
         await leave();
         await expect(all(page)).toBeVisible();
-        const what = `${width}px, ${opened ? "opened" : "folded"}`;
+        const what = opened ? "opened" : "folded";
         await expect(shown, what).toHaveCount(count);
         await expect.poll(async () => Math.abs((await top()) - was), what).toBeLessThanOrEqual(2);
       }
-  }
-  site.close();
-});
+    site.close();
+  });
 
 test("a visitor who scrolls before the script arrives is not pulled back", async ({
   page,
