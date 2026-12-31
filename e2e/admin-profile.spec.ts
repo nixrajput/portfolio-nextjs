@@ -115,6 +115,76 @@ test("the portrait saves at once, and Save never puts an older value back", asyn
   });
 });
 
+test("leaving during an upload of the portrait never loses it in silence", async ({ page }) => {
+  let end: (status: number) => void = () => {};
+  const holdUpload = async () => {
+    const held = new Promise<number>((resolve) => (end = resolve));
+    await page.route("**/api/admin/upload", async (route) => {
+      const status = await held;
+      const url = "https://nixrajput.com/images/nikhil.png";
+      await route.fulfill({ status, json: { url } }).catch(() => {});
+    });
+  };
+  const choose = () =>
+    page
+      .getByLabel("Choose a portrait")
+      .setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from("x") });
+
+  await holdUpload();
+  await visit(page, "/admin/profile");
+  await choose();
+  await expect(page.getByRole("button", { name: "Uploading" })).toBeVisible();
+  await expect(page.locator(".portrait").getByRole("button", { name: "Remove" })).toHaveCount(0);
+  // Closing or loading the page anew would stop the upload, so the browser asks.
+  let asked = "";
+  page.once("dialog", (d) => {
+    asked = d.type();
+    void d.dismiss();
+  });
+  await page.locator(".portrait h2").click();
+  await page.evaluate(() => location.reload()).catch(() => {});
+  await expect.poll(() => asked).toBe("beforeunload");
+
+  // Another page of the panel does not stop it. A failure is told there.
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  await expect(page).toHaveURL("/admin/faqs");
+  end(500);
+  await expect(page.locator("#toasts")).toContainText("We couldn't save your portrait");
+  expect((await row()).avatar_url).toBe(before.avatar_url);
+});
+
+test("an older upload never replaces a newer portrait", async ({ page }) => {
+  const url = (name: string) => `https://nixrajput.com/images/zz-${name}.png`;
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  let sent = 0;
+  await page.route("**/api/admin/upload", async (route) => {
+    const older = ++sent === 1;
+    if (older) await held;
+    await route.fulfill({ status: 201, json: { url: url(older ? "older" : "newer") } });
+  });
+  const choose = () =>
+    page
+      .getByLabel("Choose a portrait")
+      .setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from("x") });
+  await visit(page, "/admin/profile");
+  await choose();
+  await expect(page.getByRole("button", { name: "Uploading" })).toBeVisible();
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  await expect(page).toHaveURL("/admin/faqs");
+  await page.locator('.side a[href="/admin/profile"]').click();
+  await choose();
+  await expect(page.locator("#toasts")).toContainText("Portrait saved");
+  const answered = page.waitForResponse("**/api/admin/upload");
+  arrive();
+  await answered;
+  // A save after it, so that a late write would be there too.
+  await page.getByLabel("Name", { exact: true }).fill("zz later");
+  await save(page);
+  await expect(state(page)).toContainText("Saved at");
+  expect((await row()).avatar_url).toBe(url("newer"));
+});
+
 test("back and forward keep the typed profile until it is saved or discarded", async ({ page }) => {
   await visit(page, "/admin", { frame: false });
   await page.locator('.side a[href="/admin/profile"]').click();
