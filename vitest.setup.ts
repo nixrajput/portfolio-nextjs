@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 
-// jsdom has no IntersectionObserver; framer-motion's useInView needs one.
+// jsdom has no IntersectionObserver.
 // Stub reports "in view" immediately so scroll-triggered content renders.
 if (!("IntersectionObserver" in globalThis)) {
   class MockIntersectionObserver {
@@ -26,6 +26,9 @@ if (!("IntersectionObserver" in globalThis)) {
   }
   vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
 }
+
+// The admin forms keep unsaved text there, and it would come back in the next test.
+afterEach(() => globalThis.sessionStorage?.clear());
 
 // Required env for modules that read it at import time (e.g. SITE.url via
 // requireEnv). Set a stable test value so importing route/SEO modules in tests

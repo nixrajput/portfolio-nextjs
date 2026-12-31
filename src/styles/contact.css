@@ -1,0 +1,303 @@
+@layer theme, base, components, utilities;
+
+/* Contact and the footer: the page ends in the liquid. The round social links of both. */
+@layer components {
+  /* A still curve. While motion is on, ContactMotion lays a moving surface over it. */
+  #contact {
+    position: relative;
+    padding-top: calc(var(--pad) + 46px);
+    padding-bottom: calc(var(--pad) + 8px);
+    color: #fff;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--brand-fill) 62%, var(--brand-deep)),
+      var(--brand-deep)
+    );
+    clip-path: ellipse(135% 100% at 50% 100%);
+  }
+  #contact :is(p, .label, .label b) {
+    color: #fff;
+  }
+  #contact .reach {
+    display: flex;
+    justify-content: center;
+    margin-top: 28px;
+  }
+  /* White, with a white edge that stays while the liquid comes in. */
+  #contact .mail {
+    max-width: 100%;
+    padding-block: 8px;
+    border: 1px solid #fff;
+    background: #fff;
+    color: var(--brand-deep);
+    box-shadow: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    --wet: var(--fill);
+    --wet-ink: #fff;
+  }
+
+  .social {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+  .social a {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 18px;
+  }
+  .social svg {
+    width: 1em;
+    height: 1em;
+  }
+  .social.big {
+    gap: 12px;
+    margin-top: 28px;
+  }
+  .social.big a {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.6);
+  }
+  #contact .social a,
+  .site-foot .social a {
+    color: #fff;
+    --wet: #fff;
+    --wet-ink: var(--brand-deep);
+  }
+  /* The resting colours above are more specific than .wet, so the colour on the liquid is said
+     again. Without it the icons vanish on the white. */
+  #contact :is(.mail, .social a):is(:focus-visible, :active, .held),
+  .site-foot .social a:is(:focus-visible, :active, .held) {
+    color: var(--wet-ink);
+  }
+  @media (hover: hover) {
+    #contact :is(.mail, .social a):hover,
+    .site-foot .social a:hover {
+      color: var(--wet-ink);
+    }
+  }
+  #contact :focus-visible,
+  .site-foot :focus-visible {
+    outline-color: #fff;
+  }
+
+  .site-foot {
+    padding: 22px 0 max(28px, env(safe-area-inset-bottom));
+    background: var(--brand-deep);
+    color: #fff;
+    text-align: center;
+  }
+  .site-foot .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-top: 20px;
+    border-top: 1px solid rgb(255 255 255 / 0.28);
+  }
+  .site-foot .logo {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -6px;
+    border-radius: var(--r1);
+  }
+  .site-foot .logo path {
+    stroke: #fff;
+  }
+  .site-foot p {
+    font-size: 14px;
+  }
+  .site-foot small {
+    font-size: 13px;
+  }
+
+  /* The way to the top: a drop that fills as the page goes down (components/layout/up.ts). It
+   * stands in the free margin beside the content. */
+  .up {
+    --size: 48px;
+    position: fixed;
+    right: max(2px, var(--gut) / 2 - var(--size) / 2);
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    width: var(--size);
+    height: var(--size);
+    overflow: hidden;
+    border: 1.5px solid color-mix(in srgb, var(--accent-on-chip) 55%, transparent);
+    border-radius: 50% 14% 50% 50%;
+    background: var(--sheet);
+    color: var(--period);
+    font-size: 20px;
+    visibility: hidden;
+    opacity: 0;
+  }
+  .up.on {
+    visibility: visible;
+    opacity: 1;
+  }
+  .up svg {
+    width: 1em;
+    height: 1em;
+  }
+  .up .liquid {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--fill);
+    color: #fff;
+    clip-path: inset(100% 0 0);
+  }
+  /* Over the contact section and the footer: white on nothing, like the round social links. The
+   * liquid is thin, so that a full drop is no white spot. Under the mouse it is white, as they are. */
+  .up.deep {
+    border-color: rgb(255 255 255 / 0.6);
+    background: transparent;
+    color: #fff;
+  }
+  .up.deep .liquid {
+    background: rgb(255 255 255 / 0.22);
+  }
+  .up.deep:focus-visible {
+    outline-color: #fff;
+  }
+  .up.deep:focus-visible .liquid {
+    background: #fff;
+    color: var(--brand-deep);
+  }
+  @media (hover: hover) {
+    .up.deep:hover .liquid {
+      background: #fff;
+      color: var(--brand-deep);
+    }
+  }
+  .live .up {
+    scale: 0.7;
+    transition:
+      opacity 0.2s,
+      scale 0.3s var(--out),
+      visibility 0s 0.2s,
+      transform 0.38s var(--out);
+  }
+  .live .up.on {
+    scale: 1;
+    transition-delay: 0s;
+  }
+  .live .up .liquid {
+    transition: clip-path 0.45s var(--out);
+  }
+  .live .up svg {
+    transition: translate 0.3s var(--spring);
+  }
+  .live .up:focus-visible svg {
+    translate: 0 -3px;
+  }
+  @media (hover: hover) {
+    .live .up:hover svg {
+      translate: 0 -3px;
+    }
+  }
+  /* The click: the drop leaves upwards while the page goes to the top. A long jump spreads as a
+   * view transition, where only the named picture of the drop can still move. */
+  .live .up.go {
+    view-transition-name: up;
+    opacity: 0;
+    transform: translateY(-72px);
+    transition:
+      opacity 0.35s,
+      transform 0.45s var(--out);
+  }
+  ::view-transition-group(up),
+  ::view-transition-new(up) {
+    animation: none;
+  }
+  ::view-transition-new(up) {
+    display: none;
+  }
+  ::view-transition-old(up) {
+    mix-blend-mode: normal;
+    animation: up-leave 0.45s var(--out) forwards;
+  }
+  @keyframes up-leave {
+    to {
+      opacity: 0;
+      transform: translateY(-72px);
+    }
+  }
+  /* No free margin: on touch, and in a narrow window. It is small, shows on the way up only, goes
+   * away when the page rests, and rides above the footer. */
+  @media (pointer: coarse), (max-width: 939px) {
+    .up {
+      --size: 44px;
+      --float: 1;
+    }
+    /* Here it lies over content, so white on nothing would be lost on a white button. */
+    .up.deep {
+      background: var(--brand-deep);
+    }
+  }
+  @media (max-width: 767px) {
+    .up {
+      right: 12px;
+    }
+  }
+
+  /* Paper has no fills, so what stands on the brand colour takes the text colour. */
+  @media print {
+    #contact {
+      clip-path: none !important; /* ContactMotion sets it inline. */
+    }
+    #contact,
+    .site-foot {
+      background: none;
+    }
+    #contact,
+    .site-foot,
+    #contact :is(p, .label, .label b, .social a),
+    .site-foot .social a {
+      color: var(--fg);
+    }
+    .social.big a {
+      box-shadow: inset 0 0 0 1.5px var(--fg);
+    }
+    .site-foot .logo path {
+      stroke: var(--fg);
+    }
+  }
+  @media (max-width: 479px) {
+    .site-foot .foot {
+      flex-direction: column;
+    }
+    .social.big {
+      gap: 6px;
+    }
+    .social.big a {
+      width: 50px;
+      height: 50px;
+    }
+  }
+  @media (max-width: 359px) {
+    #contact .mail {
+      padding-inline: 18px;
+    }
+    .social.big {
+      gap: 4px;
+    }
+    .social.big a {
+      width: 44px;
+      height: 44px;
+    }
+  }
+}

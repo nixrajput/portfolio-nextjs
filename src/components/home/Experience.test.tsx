@@ -1,119 +1,45 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { Experience } from "./Experience";
 import type { ExperienceRow } from "@/lib/queries";
 
-// Mock framer-motion to avoid jsdom animation issues
-vi.mock("framer-motion", () => ({
-  motion: {
-    li: ({
-      children,
-      className,
-      style,
-      ...props
-    }: React.HTMLAttributes<HTMLLIElement> & { style?: React.CSSProperties }) => (
-      <li className={className} style={style} {...props}>
-        {children}
-      </li>
-    ),
-    span: ({
-      children,
-      className,
-      style,
-      ...props
-    }: React.HTMLAttributes<HTMLSpanElement> & { style?: React.CSSProperties }) => (
-      <span className={className} style={style} {...props}>
-        {children}
-      </span>
-    ),
-  },
-  // Scroll-progress hooks used by the connector rail; inert in jsdom.
-  useScroll: () => ({ scrollYProgress: { get: () => 0 } }),
-  useSpring: (v: unknown) => v,
-  useTransform: () => 0,
-}));
+afterEach(cleanup);
 
-// Mock useReducedMotion — default: no reduced motion
-vi.mock("@/hooks/useReducedMotion", () => ({
-  useReducedMotion: vi.fn(() => false),
-}));
+const job = (id: number, more: Partial<ExperienceRow> = {}): ExperienceRow => ({
+  id,
+  role: `Role ${id}`,
+  org: `Org ${id}`,
+  period: "2020 - 2022",
+  location: "Remote",
+  isCurrent: false,
+  description: [`Did thing ${id}`],
+  order: id,
+  ...more,
+});
 
-// Mock Reveal (wraps framer-motion internally)
-vi.mock("@/components/motion/Reveal", () => ({
-  Reveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
-const mockExperiences: ExperienceRow[] = [
-  {
-    id: 1,
-    role: "Senior Software Engineer",
-    org: "Acme Corp",
-    period: "2022 – Present",
-    location: "Remote",
-    isCurrent: true,
-    description: ["Built scalable APIs", "Led team of 5 engineers"],
-    order: 1,
-  },
-  {
-    id: 2,
-    role: "Software Engineer",
-    org: "Beta Inc",
-    period: "2020 – 2022",
-    location: "New York",
-    isCurrent: false,
-    description: ["Developed React apps", "Improved test coverage"],
-    order: 2,
-  },
-];
+const roles = () => screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
 
 describe("Experience", () => {
-  it("renders experience roles", () => {
-    render(<Experience experiences={mockExperiences} />);
-    expect(screen.getByText("Senior Software Engineer")).toBeInTheDocument();
-    expect(screen.getByText("Software Engineer")).toBeInTheDocument();
+  it("lists the jobs by order with period, place and description", () => {
+    render(<Experience experiences={[job(2), job(1)]} />);
+    expect(roles()).toEqual(["Role 1", "Role 2"]);
+    expect(screen.getByText("Org 1")).toBeInTheDocument();
+    expect(screen.getAllByText("2020 - 2022")).toHaveLength(2);
+    expect(screen.getAllByText("Remote")).toHaveLength(2);
+    expect(screen.getByText("Did thing 2")).toBeInTheDocument();
   });
 
-  it("renders experience orgs", () => {
-    render(<Experience experiences={mockExperiences} />);
-    expect(screen.getByText("Acme Corp")).toBeInTheDocument();
-    expect(screen.getByText("Beta Inc")).toBeInTheDocument();
+  it("shows no empty list for a job without a description, and no empty place", () => {
+    const { container } = render(
+      <Experience experiences={[job(1, { description: [], location: null })]} />,
+    );
+    expect(container.querySelector(".job ul")).toBeNull();
+    expect(container.querySelectorAll(".job .org span")).toHaveLength(1);
   });
 
-  it("renders experience periods", () => {
-    render(<Experience experiences={mockExperiences} />);
-    expect(screen.getByText("2022 – Present")).toBeInTheDocument();
-    expect(screen.getByText("2020 – 2022")).toBeInTheDocument();
-  });
-
-  it("renders experience descriptions", () => {
-    render(<Experience experiences={mockExperiences} />);
-    expect(screen.getByText("Built scalable APIs")).toBeInTheDocument();
-    expect(screen.getByText("Led team of 5 engineers")).toBeInTheDocument();
-  });
-
-  it("renders the section with id='experience'", () => {
-    const { container } = render(<Experience experiences={mockExperiences} />);
-    expect(container.querySelector("#experience")).toBeTruthy();
-  });
-
-  it("renders static fallback when reduced motion is preferred", async () => {
-    const { useReducedMotion } = await import("@/hooks/useReducedMotion");
-    vi.mocked(useReducedMotion).mockReturnValue(true);
-
-    const { container } = render(<Experience experiences={mockExperiences} />);
-    expect(container.querySelector("ol")).toBeTruthy();
-    expect(screen.getByText("Senior Software Engineer")).toBeInTheDocument();
-
-    vi.mocked(useReducedMotion).mockReturnValue(false);
-  });
-
-  it("renders empty state gracefully", () => {
-    render(<Experience experiences={[]} />);
-    expect(screen.getByText("Experience")).toBeInTheDocument();
-  });
-
-  it("renders location when provided", () => {
-    render(<Experience experiences={mockExperiences} />);
-    expect(screen.getByText("Remote")).toBeInTheDocument();
+  it("keeps its head and draws no rail without jobs", () => {
+    const { container } = render(<Experience experiences={[]} />);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Where I've worked");
+    expect(container.querySelector("ol")).toBeNull();
   });
 });

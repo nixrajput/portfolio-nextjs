@@ -31,7 +31,14 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* Screen only: on paper the dark theme looks like the light one. */
+@custom-variant dark {
+  @media not print {
+    &:where(.dark, .dark *) {
+      @slot;
+    }
+  }
+}
 
 /* Light theme — raw values for @theme var() references.
    Ink/paper are hue-biased toward the brand ramp (never pure black/white)
@@ -62,8 +69,6 @@
   /* Redesign tokens: hero name stroke + full-screen menu ground */
   --name-stroke: rgba(24, 22, 43, 0.88);
   --overlay-bg: rgba(248, 247, 251, 0.94);
-  /* Experience period label: the bright ramp end is too light on paper - use a deeper one */
-  --period: #4f46e5;
   /* Accent text on translucent brand chips (project language etc.): deep on paper */
   --accent-on-chip: #3730a3;
   /* Opaque brand-tinted chip surface - a subtle brand wash over paper, so the
@@ -93,8 +98,6 @@
   --ring: #7c3aed;
   --name-stroke: rgba(236, 233, 247, 0.9);
   --overlay-bg: rgba(10, 8, 19, 0.92);
-  /* Dark: the bright ramp end reads fine on the deep ground */
-  --period: #c084fc;
   /* Dark: a brightened tint so brand chips are legible on the deep ground */
   --accent-on-chip: #d8b4fe;
   /* Opaque deep chip surface: immersive brand tone, not flat black. */
@@ -131,6 +134,7 @@
   --color-brand-deep: #155e75;
   --color-brand-mid: #0891b2;
   --color-brand-bright: #22d3ee;
+  --brand-fill: #0d7d9a;
   --gradient-brand: linear-gradient(135deg, #155e75 0%, #0891b2 100%);
 }
 [data-palette="glacier"]:not(.dark) {
@@ -142,7 +146,6 @@
   --ring: #0e7490;
   --name-stroke: rgba(20, 24, 31, 0.88);
   --overlay-bg: rgba(246, 247, 249, 0.94);
-  --period: #0e7490;
   --accent-on-chip: #155e75;
   --chip-surface: #ecf5f8;
   --gradient-ink: linear-gradient(135deg, #155e75 0%, #0891b2 100%);
@@ -155,7 +158,6 @@
   --ring: #0891b2;
   --name-stroke: rgba(224, 242, 247, 0.9);
   --overlay-bg: rgba(6, 12, 14, 0.92);
-  --period: #22d3ee;
   --accent-on-chip: #7dd3e8;
   --chip-surface: #0c1f27;
   --gradient-ink: linear-gradient(135deg, #22d3ee 0%, #7dd3e8 100%);
@@ -171,6 +173,7 @@
   --color-brand-deep: #7c2d12;
   --color-brand-mid: #d97706;
   --color-brand-bright: #fbbf24;
+  --brand-fill: #b4590b;
   --gradient-brand: linear-gradient(135deg, #7c2d12 0%, #d97706 100%);
 }
 [data-palette="ember"]:not(.dark) {
@@ -182,7 +185,6 @@
   --ring: #b45309;
   --name-stroke: rgba(28, 25, 23, 0.88);
   --overlay-bg: rgba(250, 248, 244, 0.94);
-  --period: #b45309;
   --accent-on-chip: #7c2d12;
   --chip-surface: #fdf3e3;
   --gradient-ink: linear-gradient(135deg, #7c2d12 0%, #d97706 100%);
@@ -195,7 +197,6 @@
   --ring: #d97706;
   --name-stroke: rgba(253, 243, 227, 0.9);
   --overlay-bg: rgba(15, 10, 6, 0.92);
-  --period: #fbbf24;
   --accent-on-chip: #fcd34d;
   --chip-surface: #2a1a08;
   --gradient-ink: linear-gradient(135deg, #fbbf24 0%, #fde68a 100%);
@@ -211,6 +212,7 @@
   --color-brand-deep: #14532d;
   --color-brand-mid: #059669;
   --color-brand-bright: #34d399;
+  --brand-fill: #098358;
   --gradient-brand: linear-gradient(135deg, #14532d 0%, #059669 100%);
 }
 [data-palette="verdant"]:not(.dark) {
@@ -222,7 +224,6 @@
   --ring: #047857;
   --name-stroke: rgba(20, 32, 26, 0.88);
   --overlay-bg: rgba(245, 249, 246, 0.94);
-  --period: #047857;
   --accent-on-chip: #14532d;
   --chip-surface: #e9f5ee;
   --gradient-ink: linear-gradient(135deg, #14532d 0%, #059669 100%);
@@ -235,7 +236,6 @@
   --ring: #059669;
   --name-stroke: rgba(230, 246, 237, 0.9);
   --overlay-bg: rgba(5, 16, 11, 0.92);
-  --period: #34d399;
   --accent-on-chip: #6ee7b7;
   --chip-surface: #0a2016;
   --gradient-ink: linear-gradient(135deg, #34d399 0%, #a7f3d0 100%);
@@ -251,6 +251,7 @@
   --color-brand-deep: #831843;
   --color-brand-mid: #db2777;
   --color-brand-bright: #fb7185;
+  --brand-fill: #d72674;
   --gradient-brand: linear-gradient(135deg, #831843 0%, #db2777 100%);
 }
 [data-palette="magenta"]:not(.dark) {
@@ -262,7 +263,6 @@
   --ring: #be185d;
   --name-stroke: rgba(31, 20, 25, 0.88);
   --overlay-bg: rgba(253, 247, 249, 0.94);
-  --period: #be185d;
   --accent-on-chip: #831843;
   --chip-surface: #fbeaf1;
   --gradient-ink: linear-gradient(135deg, #831843 0%, #db2777 100%);
@@ -275,10 +275,92 @@
   --ring: #db2777;
   --name-stroke: rgba(251, 233, 239, 0.9);
   --overlay-bg: rgba(16, 5, 9, 0.92);
-  --period: #fb7185;
   --accent-on-chip: #fda4af;
   --chip-surface: #2a0a16;
   --gradient-ink: linear-gradient(135deg, #fb7185 0%, #fecdd3 100%);
+}
+
+/* Tokens of the liquid design. --brand-fill is the light end of the fill: each palette darkens its
+ * mid colour until white text on it reaches 4.5:1. .dark and [data-palette] are named below so
+ * that the var() inside is resolved again on them. */
+:root {
+  --brand-fill: var(--brand-mid);
+  --sheet: color-mix(in srgb, var(--bg) 60%, #fff);
+  --r1: 14px;
+  --r2: 20px;
+  --r3: 28px;
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: linear(
+    0,
+    0.023 2.8%,
+    0.094 6%,
+    0.182 9%,
+    0.393 15.5%,
+    0.591 22.2%,
+    0.738 28.7%,
+    0.844 35.5%,
+    0.921 43.2%,
+    0.972 53.2%,
+    0.995 65.5%,
+    1
+  );
+  --spring2: linear(
+    0,
+    0.075,
+    0.228,
+    0.391,
+    0.537,
+    0.657,
+    0.751,
+    0.822,
+    0.874,
+    0.912,
+    0.939,
+    0.958,
+    0.971,
+    0.98,
+    0.987,
+    0.991,
+    0.994,
+    0.996,
+    0.997,
+    0.998,
+    1
+  );
+}
+.dark {
+  --sheet: color-mix(in srgb, var(--bg) 35%, var(--chip-surface));
+}
+:root,
+.dark,
+[data-palette] {
+  /* The accent as text. */
+  --period: var(--accent-on-chip);
+  --soft: color-mix(in srgb, var(--fg) 80%, transparent);
+  --fill: linear-gradient(135deg, var(--brand-deep), var(--brand-fill));
+}
+/* A little deeper in the light palettes, so that it keeps 4.5:1 on the wash. */
+:root[data-palette]:not(.dark) {
+  --period: color-mix(in srgb, var(--accent-on-chip) 66%, var(--fg));
+}
+/* Paper is white: the dark theme prints with the colours of the light one. The brand stops are the
+ * same in both themes, so the accents follow the chosen palette. This block ties with the palette
+ * blocks, so it must stay after them. */
+@media print {
+  :root.dark {
+    color-scheme: light !important;
+    --bg: #f8f7fb;
+    --fg: #18162b;
+    --muted: rgba(24, 22, 43, 0.6);
+    --surface: rgba(255, 255, 255, 0.6);
+    --surface-2: rgba(24, 22, 43, 0.03);
+    --border-color: rgba(24, 22, 43, 0.15);
+    --accent-on-chip: var(--brand-deep);
+    --chip-surface: color-mix(in srgb, var(--brand-mid) 8%, #fff);
+    --sheet: color-mix(in srgb, var(--bg) 60%, #fff);
+    --name-stroke: rgba(24, 22, 43, 0.88);
+    --gradient-ink: linear-gradient(135deg, var(--brand-deep) 0%, var(--brand-mid) 100%);
+  }
 }
 
 /* Do NOT add a universal `* { margin: 0 }` reset here: unlayered CSS beats layered utilities
@@ -297,7 +379,8 @@ html:not(.theme-ready) *::after {
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  /* "clip" and not "hidden": a scroll box here would stop the sticky part of section 2. */
+  overflow-x: clip;
 }
 body {
   background-color: var(--background);
@@ -323,14 +406,6 @@ body {
     cursor: not-allowed;
   }
 }
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
 /* Brand gradient clipped to text. Uses --gradient-ink (theme-aware: rich on
    paper, bright ice in dark) so gradient text is legible in both themes. */
 @utility gradient-text {
@@ -352,43 +427,12 @@ body {
   }
 }
 
-/* Hero display: transparent fill with a theme-aware stroke */
-@utility text-stroke-name {
-  -webkit-text-stroke: 2px var(--name-stroke);
-  color: transparent;
-  letter-spacing: 0.04em;
-}
-
-/* Text-protection scrim: quiets the ambient gradient under the hero headline
-   block only - corners and edges stay vivid. Both themes via var(--bg). */
-.hero-scrim {
-  background: radial-gradient(
-    95% 64% ellipse at 26% 52%,
-    color-mix(in srgb, var(--bg) 78%, transparent) 0%,
-    color-mix(in srgb, var(--bg) 42%, transparent) 42%,
-    transparent 70%
-  );
-}
-
-/* Hero roles marquee: duplicated track, translate by half for a seamless loop */
-@keyframes marquee-left {
-  to {
-    transform: translateX(-50%);
+@media print {
+  /* Paper has no backgrounds, so ink that is clipped to the text would not print. */
+  .gradient-text {
+    color: var(--accent-on-chip);
+    background: none;
   }
-}
-.hero-marquee-track {
-  animation: marquee-left 26s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-marquee-track {
-    animation: none;
-  }
-}
-
-/* Custom cursor active: hide the native cursor everywhere while it renders */
-html.cursor-hidden,
-html.cursor-hidden * {
-  cursor: none !important;
 }
 
 /* ── Dialog motion (Radix data-state driven) ─────────────────────────────
@@ -450,60 +494,6 @@ html.cursor-hidden * {
 @media (prefers-reduced-motion: reduce) {
   .dialog-pop[data-state],
   .dialog-overlay-fade[data-state] {
-    animation: none;
-  }
-}
-
-@keyframes meteor {
-  0% {
-    transform: rotate(215deg) translateX(0);
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    transform: rotate(215deg) translateX(-500px);
-    opacity: 0;
-  }
-}
-
-.meteor {
-  animation-name: meteor;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-.meteor::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 50px;
-  height: 1px;
-  background: linear-gradient(90deg, var(--color-brand-mid), transparent);
-}
-
-/* Vertical marquee for the testimonials grid. The track renders its items
-   twice; translating up by 50% creates a seamless loop. Paused on hover and
-   disabled entirely under reduced-motion. */
-@keyframes marquee-up {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    /* -100% = one set's height (the duplicate is out of flow, so the track's
-       own height equals a single set + its trailing gap). */
-    transform: translateY(-100%);
-  }
-}
-.marquee-track {
-  animation: marquee-up linear infinite;
-}
-.marquee-group:hover .marquee-track {
-  animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce) {
-  .marquee-track {
     animation: none;
   }
 }

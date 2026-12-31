@@ -7,14 +7,25 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
-  reporter: "html",
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "html",
   use: {
     baseURL: "http://localhost:4000",
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // The admin specs change rows that other specs read, so they run last and one after the other.
+  projects: [
+    { name: "chromium", testIgnore: /admin-.*spec/, use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "admin",
+      testMatch: /admin-.*spec/,
+      dependencies: ["chromium"],
+      workers: 1,
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
   webServer: {
-    command: "pnpm dev",
+    // CI has a production build already, and the dev server is too slow for the whole suite.
+    command: process.env.CI ? "pnpm start -p 4000" : "pnpm dev",
     url: "http://localhost:4000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -6,7 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [Unreleased]
+## [3.0.0] - 2027-01-01
+
+- New design of the home page, the testimonial form, the sign-in page and the admin panel.
+- The page moves like liquid, with a light at the mouse. "Animations" and reduced motion turn motion off.
+- Pages show their content without JavaScript, and every section prints.
+- The active tagline fills a section of its own after the first screen.
+- Each project has a living drawing: picked, uploaded or by its kind. Uploaded SVG files are cleaned.
+- The testimonial form shows the card while you write, and crops the photo.
+- The admin panel shows real cards and the real home page, and a delete has Undo.
+- Text that you did not save in the admin panel comes back after the back button.
+- You can open the links of a testimonial before you approve it.
+- Fixed: the testimonial form had no submit button, and could stay stuck on "Submitting…".
+- Fixed: the redirect of `/admin` to `/login`, `/favicon.ico`, two skill icons and the top bar after a reload.
+- Fixed: visitors who prefer reduced motion got an error.
+- Framer Motion, the canvas background and the custom cursor are gone. `/` is renewed every 12 hours.
+
+## Earlier 2.x releases
 
 ### Added
 

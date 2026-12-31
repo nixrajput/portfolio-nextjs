@@ -1,0 +1,145 @@
+@layer theme, base, components, utilities;
+
+/* Section 2: the drop. Without motion it is a calm band. */
+@layer components {
+  .drop {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .drop .pin {
+    position: relative;
+    height: min(84svh, 54vw + 340px);
+  }
+  .drop .say {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-say), var(--font-geist-sans), sans-serif;
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--name-stroke);
+  }
+  .drop .says {
+    font-size: min(120vw / var(--pc), 68svh / var(--pl));
+  }
+  .drop .say span {
+    display: block;
+  }
+  .drop .says:not(.few) > span > span {
+    display: inline;
+  }
+  .drop .sea .say {
+    color: #fff;
+    -webkit-text-stroke-color: #fff;
+  }
+  .drop .sea {
+    position: absolute;
+    inset: 0;
+    background: var(--fill);
+    clip-path: ellipse(112% 100% at 50% 0);
+  }
+  .drop .sea > .tint {
+    position: absolute;
+    inset: 0;
+    background: var(--brand-bright);
+    opacity: 0;
+  }
+  .drop .halo,
+  .drop .glint {
+    display: none;
+  }
+  html:not(.live) .drop .say {
+    bottom: 4%;
+  }
+  html:not(.live) .drop .says {
+    font-size: min(100vw / var(--pc), 56svh / var(--pl), 190px);
+  }
+  @media (min-width: 640px) {
+    .drop .says,
+    html:not(.live) .drop .says {
+      font-size: min(92vw / var(--c), 69svh / var(--l), 300px);
+    }
+    .drop .says > span > span {
+      display: inline;
+    }
+  }
+  /* Paper gets the calm band: motion is for screens only. */
+  @media screen {
+    /* The wave hangs into what follows while it passes, whichever section that is. */
+    .live #drop + * {
+      margin-top: calc(100lvh - 100svh + var(--skirt) * 0.72);
+    }
+    .live .drop {
+      height: 265svh;
+    }
+    .live .drop .pin {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+    }
+    .live .drop .say {
+      inset: 0 0 auto;
+      height: 100svh;
+    }
+    /* Hidden until the script paints it. The sentence below stays readable without it. */
+    .live .drop .sea {
+      inset: 0 0 auto;
+      height: calc(100lvh + var(--skirt));
+      visibility: hidden;
+      clip-path: none;
+    }
+    .live .drop .halo {
+      display: block;
+      position: absolute;
+      left: -160px;
+      top: -160px;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      background: radial-gradient(
+        closest-side,
+        rgb(var(--brand-bright-rgb) / 0.55),
+        rgb(var(--brand-mid-rgb) / 0.16) 50%,
+        transparent
+      );
+      opacity: 0;
+    }
+    .live .drop .glint {
+      display: block;
+      position: absolute;
+      left: -10px;
+      top: -6px;
+      width: 20px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, #fff, transparent);
+      opacity: 0;
+    }
+  }
+  /* The script writes these inline. */
+  @media print {
+    /* Also without "background graphics": else the white sentence prints pale. */
+    .drop .sea {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      visibility: visible !important;
+      clip-path: ellipse(112% 100% at 50% 0) !important;
+    }
+    .drop .sea .say {
+      opacity: 1 !important;
+    }
+    .drop .sea > .tint {
+      opacity: 0 !important;
+    }
+    .bar .dip {
+      display: none;
+    }
+  }
+}

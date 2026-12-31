@@ -1,6 +1,6 @@
 // Route check against a running server; defaults to port 3000 (`pnpm start`).
-// Asserts RESPONSE CONTENT, never a status code alone: /admin is a protected 200, which a status
-// check reads as working and a naive security check reads as leaking. Both are wrong.
+// Asserts RESPONSE CONTENT, never a status code alone. The admin gate answers with a 307 or with a
+// 200 that carries the redirect, and a 307 does not say which of the two checks sent it.
 import { readdirSync } from "node:fs";
 import { basename, sep } from "node:path";
 
@@ -117,6 +117,7 @@ await group("robots, sitemap, manifest and llms routes serve valid content", asy
 await group("icons and opengraph image serve real bytes of the right type", async () => {
   for (const [path, type, minBytes] of [
     ["/opengraph-image", "image/png", 10_000],
+    ["/favicon.ico", "image/x-icon", 1_000],
     ["/icon.svg", "image/svg+xml", 200],
     ["/apple-icon.png", "image/png", 1_000],
   ]) {
@@ -132,6 +133,8 @@ await group("icons and opengraph image serve real bytes of the right type", asyn
 // Next renders a page beside its layout, so a redirect in the layout alone still sends the page's
 // data. Each gate that fires leaves one redirect row in the payload, whatever the page holds.
 const adminDir = new URL("../src/app/admin/", import.meta.url);
+// A folder like [repo] needs a value that has a page in every database. Each new one goes in here.
+const SAMPLES = { "[repo]": "new" };
 const adminPages = readdirSync(adminDir, { recursive: true, encoding: "utf8" })
   .filter((file) => basename(file) === "page.tsx")
   .map((file) => ["admin", ...file.split(sep).slice(0, -1)]);
@@ -143,13 +146,26 @@ await group(
   `all ${adminPages.length} admin pages redirect anonymous requests themselves`,
   async () => {
     if (adminPages.length === 0) fail("found no page.tsx under src/app/admin");
-    for (const segments of adminPages) {
-      const path = `/${segments.join("/")}`;
-
-      const { body: html } = await get(path);
-      if (loginRedirects(html) < 2) {
-        fail(`${path} as HTML: the layout and the page must both redirect to /login`);
+    for (const folders of adminPages) {
+      const unknown = folders.find((name) => /[[(@]/.test(name) && !SAMPLES[name]);
+      if (unknown) {
+        fail(`${folders.join("/")}: add a value for ${unknown} to SAMPLES`);
+        continue;
       }
+      const path = `/${folders.map((name) => SAMPLES[name] ?? name).join("/")}`;
+      // In a router state tree, a folder with a value is [name, value, "d", null].
+      const segments = folders.map((name) =>
+        SAMPLES[name] ? [name.slice(1, -1), SAMPLES[name], "d", null] : name,
+      );
+
+      // A real 307 when no Suspense boundary stands above the layout, else both redirects in a 200.
+      const res = await fetch(`${base}${path}`, { redirect: "manual" });
+      const html = await res.text();
+      const sent =
+        res.status === 307
+          ? res.headers.get("location") === "/login"
+          : res.status === 200 && loginRedirects(html) >= 2;
+      if (!sent) fail(`${path} as HTML (${res.status}) did not redirect to /login`);
 
       // This tree claims that the browser already holds the layout, so Next renders only the page.
       const tree = segments.reduceRight(
@@ -169,6 +185,26 @@ await group(
     }
   },
 );
+
+// The one page that may stand in a frame. It shows hidden sections, so it has a gate of its own.
+await group("/preview redirects anonymous requests, and no other page can be framed", async () => {
+  const res = await fetch(`${base}/preview`, { redirect: "manual" });
+  if (res.status !== 307 || res.headers.get("location") !== "/login") {
+    fail(`/preview (${res.status}) did not redirect to /login`);
+  }
+  for (const [path, parents] of [
+    ["/", "'none'"],
+    ["/login", "'none'"],
+    ["/admin", "'none'"],
+    ["/preview", "'self'"],
+  ]) {
+    const { headers } = await fetch(`${base}${path}`, { redirect: "manual" });
+    const policy = headers.get("content-security-policy") ?? "";
+    if (!policy.includes(`frame-ancestors ${parents}`)) {
+      fail(`${path} does not have the policy frame-ancestors ${parents}`);
+    }
+  }
+});
 
 // Vercel serves this only in production, so a local 404 is expected; only a wrong redirect
 // is actionable.

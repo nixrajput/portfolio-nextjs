@@ -10,6 +10,10 @@ describe("robots", () => {
     expect(wildcard.disallow).toContain("/admin");
   });
 
+  it("keeps every crawler out of the preview of the admin panel", () => {
+    for (const rule of rules) expect(rule.disallow, String(rule.userAgent)).toContain("/preview");
+  });
+
   it("explicitly allows known AI crawlers", () => {
     const agents = rules.map((x) => x.userAgent);
     expect(agents).toContain("GPTBot");

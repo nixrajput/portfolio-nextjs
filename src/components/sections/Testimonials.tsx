@@ -1,67 +1,46 @@
-import { MessageSquareQuote } from "lucide-react";
-import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { Section, SectionHeading } from "@/components/ui/Section";
-import { Reveal } from "@/components/motion/Reveal";
+import { TextEffect } from "@/components/motion/TextEffect";
 import { SubmitTestimonialModal } from "@/components/testimonials/SubmitTestimonialModal";
-import { TestimonialsMarquee } from "./TestimonialsMarquee";
+import { readingTime, Voice, type VoiceView } from "@/components/testimonials/Voice";
+import { VoicesMotion } from "./VoicesMotion";
+import "@/styles/voices.css";
 
-export type TestimonialCard = {
-  id: string;
-  name: string;
-  relationship: string;
-  content: string;
-  imageUrl: string | null;
-  linkedinUrl?: string | null;
-  githubUrl?: string | null;
-  xUrl?: string | null;
-  instagramUrl?: string | null;
-  websiteUrl?: string | null;
-};
-
-export function Testimonials({ items }: { items: TestimonialCard[] }) {
+/** The testimonials, one voice at a time, and the button that opens the form. */
+export function Testimonials({ items, n }: { items: (VoiceView & { id: string })[]; n?: string }) {
   return (
-    <Section id="testimonials" className="scroll-mt-24">
-      <Reveal>
-        <SectionHeading number="07" eyebrow="Testimonials" title="What people say" />
-      </Reveal>
-
-      {items.length === 0 ? (
-        <Reveal delay={0.1}>
-          <Card className="flex flex-col items-center gap-5 py-14 text-center">
-            <span className="inline-grid size-12 place-items-center rounded-2xl bg-(image:--gradient-brand) text-white">
-              <MessageSquareQuote className="size-6" aria-hidden />
+    <section id="testimonials">
+      <div className="wrap">
+        <header className="head rise">
+          <p className="label">
+            <span>
+              <b>{n}</b>Testimonials
             </span>
-            <div className="flex flex-col gap-1">
-              <p className="font-medium">No testimonials yet.</p>
-              <p className="text-muted text-sm">
-                Know me from school, work, or life? Be the first to share.
-              </p>
-            </div>
-            <SubmitTestimonialModal>
-              <Button variant="primary" size="md">
-                Share your experience
-              </Button>
-            </SubmitTestimonialModal>
-          </Card>
-        </Reveal>
-      ) : (
-        <>
-          <Reveal delay={0.1}>
-            <TestimonialsMarquee items={items} />
-          </Reveal>
+            <i />
+          </p>
+          <h2>
+            <TextEffect kind="level">What people say</TextEffect>
+          </h2>
+        </header>
 
-          <Reveal delay={0.2}>
-            <div className="mt-10 flex justify-center">
-              <SubmitTestimonialModal>
-                <Button variant="primary" size="md">
-                  Share your experience
-                </Button>
-              </SubmitTestimonialModal>
-            </div>
-          </Reveal>
-        </>
-      )}
-    </Section>
+        {items.length > 0 ? (
+          <VoicesMotion
+            voices={items.map((item) => ({
+              id: item.id,
+              name: item.name,
+              seconds: readingTime(item.content),
+              voice: <Voice voice={item} />,
+            }))}
+          />
+        ) : (
+          <div className="no-voices rise">
+            <p>No testimonials yet.</p>
+            <p>Know me from school, work, or life? Be the first to share.</p>
+          </div>
+        )}
+
+        <p className="more">
+          <SubmitTestimonialModal />
+        </p>
+      </div>
+    </section>
   );
 }

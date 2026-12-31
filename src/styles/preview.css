@@ -1,0 +1,13 @@
+@layer theme, base, components, utilities;
+
+/* The home page in the frame of the admin panel. */
+@layer components {
+  .framed :is(.skip, .up) {
+    display: none;
+  }
+  /* In WebKit the wheel over the frame would scroll it, also with "inert". The page can still be
+   * scrolled by a script. It has to win over "overflow-x: clip" outside the layers. */
+  html:has(.framed) {
+    overflow: hidden !important;
+  }
+}

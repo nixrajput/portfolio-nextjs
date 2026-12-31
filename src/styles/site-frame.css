@@ -1,0 +1,48 @@
+@layer theme, base, components, utilities;
+
+/* The home page, small. The frame has the size of a screen, and SiteFrame scales it to the box. */
+@layer components {
+  .site-frame {
+    --fw: 1440;
+    --fh: 900;
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: var(--fw) / var(--fh);
+    border: 1px solid var(--border-color);
+    border-radius: var(--r2);
+    background: var(--bg);
+    box-shadow: var(--shade-2);
+  }
+  /* On a phone it is the page as a phone shows it. */
+  @media (max-width: 767px) {
+    .site-frame {
+      --fw: 390;
+      --fh: 640;
+    }
+  }
+  .site-frame iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(var(--fw) * 1px);
+    height: calc(var(--fh) * 1px);
+    max-width: none;
+    border: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+  .site-frame p {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    color: var(--soft);
+    font-size: 14px;
+    text-align: center;
+  }
+  /* The saved page would show for a moment, before the draft. */
+  .site-frame p + iframe {
+    opacity: 0;
+  }
+}

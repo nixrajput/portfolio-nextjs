@@ -16,11 +16,11 @@ export default function robots(): MetadataRoute.Robots {
 
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: ["/admin", "/api"] },
+      { userAgent: "*", allow: "/", disallow: ["/admin", "/api", "/preview"] },
       ...aiCrawlers.map((ua) => ({
         userAgent: ua,
         allow: "/",
-        disallow: "/admin",
+        disallow: ["/admin", "/preview"],
       })),
     ],
     sitemap: `${SITE.url}/sitemap.xml`,

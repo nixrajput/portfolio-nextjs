@@ -1,0 +1,38 @@
+@layer theme, base, components, utilities;
+
+/* Section 2 in the dialog of a tagline. The letters have the size that they have on the site, but
+ * measured in the box and not in the window (drop.css). */
+@layer components {
+  .admin .say-view {
+    container-type: size;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1.6;
+    width: min(100%, 34svh * 1.6);
+    overflow: hidden;
+    border-radius: var(--r3) var(--r3) var(--r1) var(--r3);
+    background: var(--fill);
+  }
+  .admin .says {
+    display: block;
+    font-family: var(--font-say), var(--font-geist-sans), sans-serif;
+    font-size: min(92cqw / var(--c), 69cqh / var(--l));
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #fff;
+  }
+  .admin .says > span {
+    display: block;
+  }
+  @media (max-width: 639px) {
+    .admin .says {
+      font-size: min(120cqw / var(--pc), 68cqh / var(--pl));
+    }
+    .admin .says.few > span > span {
+      display: block;
+    }
+  }
+}

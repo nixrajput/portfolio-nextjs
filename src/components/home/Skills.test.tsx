@@ -1,71 +1,44 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { Skills } from "./Skills";
 
-// Mock framer-motion to avoid jsdom animation issues
-vi.mock("framer-motion", () => ({
-  motion: {
-    div: ({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-      <div className={className} {...props}>
-        {children}
-      </div>
-    ),
-    li: ({ children, className, ...props }: React.HTMLAttributes<HTMLLIElement>) => (
-      <li className={className} {...props}>
-        {children}
-      </li>
-    ),
-  },
-}));
+afterEach(cleanup);
 
-// Mock Reveal to render children directly
-vi.mock("@/components/motion/Reveal", () => ({
-  Reveal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-// Mock next/image to a simple img
-vi.mock("next/image", () => ({
-  default: ({ src, alt }: { src: string; alt: string }) => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} />
-  ),
-}));
-
-const mockSkills = [
-  { name: "React", iconPath: "/skills/react.svg", category: "Frontend", order: 1 },
-  { name: "TypeScript", iconPath: "/skills/typescript.svg", category: "Frontend", order: 2 },
-  { name: "Node.js", iconPath: "/skills/nodejs.svg", category: "Backend", order: 3 },
-  { name: "PostgreSQL", iconPath: "/skills/postgresql.svg", category: "Backend", order: 4 },
-];
+const skill = (name: string, category: string, order: number) => ({
+  name,
+  category,
+  order,
+  iconPath: "/skills/react.svg",
+});
 
 describe("Skills", () => {
-  it("renders skill names", () => {
-    render(<Skills skills={mockSkills} />);
-    expect(screen.getByText("React")).toBeInTheDocument();
-    expect(screen.getByText("TypeScript")).toBeInTheDocument();
-    expect(screen.getByText("Node.js")).toBeInTheDocument();
-    expect(screen.getByText("PostgreSQL")).toBeInTheDocument();
+  it("puts each category in its tray, in the order of the skills", () => {
+    const { container } = render(
+      <Skills
+        skills={[skill("Node", "Back", 3), skill("React", "Front", 1), skill("CSS", "Front", 2)]}
+      />,
+    );
+    const trays = [...container.querySelectorAll(".tray")].map((t) => [
+      t.querySelector("h3")!.textContent,
+      ...[...t.querySelectorAll("li")].map((li) => li.textContent),
+    ]);
+    expect(trays).toEqual([
+      ["Front", "React", "CSS"],
+      ["Back", "Node"],
+    ]);
   });
 
-  it("renders category headings", () => {
-    render(<Skills skills={mockSkills} />);
-    expect(screen.getByText("Frontend")).toBeInTheDocument();
-    expect(screen.getByText("Backend")).toBeInTheDocument();
+  it("marks a full tray, which gets fewer columns on a phone", () => {
+    const five = [1, 2, 3, 4, 5].map((n) => skill(`S${n}`, "Five", n));
+    const { container } = render(<Skills skills={[...five, skill("Solo", "One", 6)]} />);
+    const [full, single] = container.querySelectorAll(".tray");
+    expect(full).toHaveClass("many");
+    expect(single).not.toHaveClass("many");
   });
 
-  it("renders section heading", () => {
-    render(<Skills skills={mockSkills} />);
-    expect(screen.getByText("Tools I work with")).toBeInTheDocument();
-  });
-
-  it("renders the skills section with correct id", () => {
-    const { container } = render(<Skills skills={mockSkills} />);
-    const section = container.querySelector("#skills");
-    expect(section).toBeTruthy();
-  });
-
-  it("renders an empty state gracefully", () => {
-    render(<Skills skills={[]} />);
-    expect(screen.getByText("Tools I work with")).toBeInTheDocument();
+  it("keeps its head and draws no tray without skills", () => {
+    const { container } = render(<Skills skills={[]} />);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Tools I work with");
+    expect(container.querySelector(".bento")).toBeNull();
   });
 });

@@ -137,3 +137,28 @@ describe("llms-full.txt with every optional section hidden", () => {
     expect(text).not.toMatch(/^## .+\n\n(?=## )/m);
   });
 });
+
+describe("llms-full.txt with numbers that nobody has", () => {
+  it("leaves them out and never prints null", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/queries", () => ({
+      getProfile: async () => ({
+        name: "Nikhil Rajput",
+        bio: "Bio paragraph from the database.",
+        roles: ["SDE-1"],
+        sectionVisibility: {},
+        stats: { years: 5, repos: null, stars: null, followers: null },
+      }),
+      getProjectsMerged: async () => [],
+      getExperiences: async () => [],
+      getSkills: async () => [],
+      getFaqs: async () => [],
+    }));
+    const { GET: empty } = await import("../llms-full.txt/route");
+    const text = await (await empty()).text();
+
+    expect(text).toContain("**Years of professional experience:** 5");
+    expect(text).not.toContain("GitHub followers");
+    expect(text).not.toContain("null");
+  });
+});
