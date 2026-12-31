@@ -15,11 +15,11 @@ function isSafeHttpUrl(v: string): boolean {
   }
 }
 
+const link = z.string().trim().max(300, "Shorten this link to 300 characters.");
+
 // A plain optional URL (e.g. personal website): empty -> undefined, otherwise
 // must be a safe http(s) URL.
-const optionalUrl = z
-  .string()
-  .trim()
+const optionalUrl = link
   .optional()
   .transform((v) => (v === "" || v === undefined ? undefined : v))
   .superRefine((v, ctx) => {
@@ -31,9 +31,7 @@ const optionalUrl = z
 // Accepts a full URL or a bare handle. A handle is normalized to the canonical profile URL and
 // a URL is kept only if it is safe http(s), so the stored value is always render-safe.
 function socialHandle(baseUrl: string, handlePattern: RegExp, label: string) {
-  return z
-    .string()
-    .trim()
+  return link
     .optional()
     .transform((v) => (v === "" || v === undefined ? undefined : v))
     .superRefine((v, ctx) => {

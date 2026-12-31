@@ -32,6 +32,19 @@ describe("submitTestimonialSchema", () => {
     expect(() => submitTestimonialSchema.parse({ ...valid, website: "http://spam" })).toThrow();
   });
 
+  it.each(["linkedinUrl", "githubUrl", "xUrl", "instagramUrl", "websiteUrl"])(
+    "limits %s to 300 characters",
+    (name) => {
+      const link = (length: number) => "https://a.test/".padEnd(length, "a");
+      const parse = (value: string) =>
+        submitTestimonialSchema.safeParse({ ...valid, [name]: value });
+      expect(parse(link(300)).success).toBe(true);
+      expect(parse(link(301)).error?.issues[0]?.message).toBe(
+        "Shorten this link to 300 characters.",
+      );
+    },
+  );
+
   it("defaults the honeypot to empty when omitted", () => {
     const { name, email, relationship, content } = valid;
     expect(submitTestimonialSchema.parse({ name, email, relationship, content }).website).toBe("");

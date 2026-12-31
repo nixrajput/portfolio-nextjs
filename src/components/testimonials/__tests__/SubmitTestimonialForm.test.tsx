@@ -235,6 +235,14 @@ describe("the rules of the fields", () => {
     ["websiteUrl", ["", "https://a.test", "a.test", "javascript:alert(1)"]],
   ];
 
+  const link = "https://a.test/";
+  for (const [name, values] of samples)
+    if (name.endsWith("Url")) values.push(link.padEnd(300, "a"), link.padEnd(301, "a"));
+
+  it("says that a link is too long", () => {
+    expect(check("websiteUrl", link.padEnd(301, "a"))).toBe("Shorten this link to 300 characters.");
+  });
+
   it.each(samples)("%s agrees with the server", (name, values) => {
     for (const value of values) {
       const server = submitTestimonialSchema.safeParse({ ...good, [name]: value }).success;

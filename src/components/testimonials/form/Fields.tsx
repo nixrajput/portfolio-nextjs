@@ -89,6 +89,7 @@ export function check(name: FieldName, raw: string): string {
     return over > 0 ? `Shorten your text by ${over} character${s(over)}.` : "";
   }
   if (!value) return "";
+  if (value.length > 300) return "Shorten this link to 300 characters.";
   if (name === "websiteUrl")
     return isWebAddress(value) ? "" : "Enter a full address like https://yoursite.com.";
   const good = /^https?:\/\//i.test(value)
