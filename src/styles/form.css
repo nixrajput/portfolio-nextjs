@@ -877,6 +877,31 @@
     border-top: 1px solid var(--border-color);
     background: var(--sheet);
   }
+  /* What takes the focus stops above the row. The row itself is always in sight. */
+  .share-box {
+    --row: 96px;
+  }
+  .share-box:has(#t-problem:not(:empty)) {
+    --row: 240px;
+  }
+  .share-scroll {
+    scroll-padding-bottom: var(--row);
+  }
+  .share-box .share-form .send > * {
+    scroll-margin-bottom: calc(-1 * var(--row));
+  }
+  /* Too low for a row that stays: it stands at the end of the form. */
+  @media (max-height: 520px) {
+    .share-scroll {
+      scroll-padding-bottom: 0;
+    }
+    .share-box .share-form .send {
+      position: static;
+    }
+    .share-box .share-form .send > * {
+      scroll-margin-bottom: 0;
+    }
+  }
   .share-box .share-form .done {
     padding-bottom: 40px;
   }
