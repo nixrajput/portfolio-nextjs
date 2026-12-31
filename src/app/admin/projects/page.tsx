@@ -87,15 +87,15 @@ export default async function ProjectsEditor() {
 
   async function create(formData: FormData) {
     "use server";
-    await createProject(parse(formData));
+    return createProject(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateProject(Number(formData.get("id")), parse(formData));
+    return updateProject(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteProject(Number(formData.get("id")));
+    return deleteProject(Number(formData.get("id")));
   }
 
   return (

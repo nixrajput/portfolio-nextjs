@@ -29,5 +29,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return isAdminProfile(profile, process.env.ADMIN_GITHUB_ID);
     },
   },
-  pages: { signIn: "/login" },
+  // "error" too, so that a refused login shows on our own page.
+  pages: { signIn: "/login", error: "/login" },
 });

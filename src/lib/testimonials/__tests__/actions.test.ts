@@ -15,7 +15,7 @@ const {
   const mockWhere = vi.fn(() => ({ returning: mockReturning }));
   const mockSet = vi.fn().mockReturnValue({ where: mockWhere });
   const mockUpdate = vi.fn().mockReturnValue({ set: mockSet });
-  const mockDeleteWhere = vi.fn().mockResolvedValue(undefined);
+  const mockDeleteWhere = vi.fn(() => ({ returning: mockReturning }));
   const mockDelete = vi.fn().mockReturnValue({ where: mockDeleteWhere });
   return {
     mockAuth: vi.fn(),
@@ -71,24 +71,25 @@ beforeEach(() => {
   mockReturning.mockResolvedValue([{ id: VALID_UUID }]);
   mockSet.mockReturnValue({ where: mockWhere });
   mockUpdate.mockReturnValue({ set: mockSet });
-  mockDeleteWhere.mockResolvedValue(undefined);
+  vi.stubEnv("AUTH_SECRET", "ci-dummy-secret");
+  mockDeleteWhere.mockReturnValue({ returning: mockReturning });
   mockDelete.mockReturnValue({ where: mockDeleteWhere });
 });
 
 describe("requireAdmin guard", () => {
-  it("throws Unauthorized when there is no session", async () => {
+  it("answers signed-out when there is no session", async () => {
     mockAuth.mockResolvedValue(null);
-    await expect(approveTestimonial(VALID_UUID)).rejects.toThrow("Unauthorized");
+    await expect(approveTestimonial(VALID_UUID)).resolves.toMatchObject({ kind: "signed-out" });
   });
 
-  it("throws Unauthorized when session has no user", async () => {
+  it("answers signed-out when session has no user", async () => {
     mockAuth.mockResolvedValue({ user: null });
-    await expect(rejectTestimonial(VALID_UUID)).rejects.toThrow("Unauthorized");
+    await expect(rejectTestimonial(VALID_UUID)).resolves.toMatchObject({ kind: "signed-out" });
   });
 
   it("allows action when session has a user", async () => {
     mockAuth.mockResolvedValue(authedSession());
-    await expect(deleteTestimonial(VALID_UUID)).resolves.toBeUndefined();
+    await expect(deleteTestimonial(VALID_UUID)).resolves.toMatchObject({ ok: true });
   });
 });
 
@@ -105,7 +106,7 @@ describe("approveTestimonial", () => {
   });
 
   it("rejects invalid UUID", async () => {
-    await expect(approveTestimonial("not-a-uuid")).rejects.toThrow();
+    await expect(approveTestimonial("not-a-uuid")).resolves.toMatchObject({ kind: "invalid" });
   });
 });
 
@@ -122,7 +123,7 @@ describe("rejectTestimonial", () => {
   });
 
   it("rejects invalid UUID", async () => {
-    await expect(rejectTestimonial("bad-id")).rejects.toThrow();
+    await expect(rejectTestimonial("bad-id")).resolves.toMatchObject({ kind: "invalid" });
   });
 });
 
@@ -138,7 +139,7 @@ describe("deleteTestimonial", () => {
   });
 
   it("rejects invalid UUID", async () => {
-    await expect(deleteTestimonial("not-uuid")).rejects.toThrow();
+    await expect(deleteTestimonial("not-uuid")).resolves.toMatchObject({ kind: "invalid" });
   });
 });
 
@@ -162,7 +163,7 @@ describe("toggleFeatured", () => {
   });
 
   it("rejects invalid UUID", async () => {
-    await expect(toggleFeatured("bad", true)).rejects.toThrow();
+    await expect(toggleFeatured("bad", true)).resolves.toMatchObject({ kind: "invalid" });
   });
 });
 
@@ -182,26 +183,27 @@ describe("reorderTestimonials", () => {
 
   it("a reorder with one unknown id changes nothing", async () => {
     mockReturning.mockResolvedValueOnce([{ id: VALID_UUID }]).mockResolvedValueOnce([]);
-    await expect(reorderTestimonials([VALID_UUID, VALID_UUID_2])).rejects.toThrow(
-      "This entry no longer exists.",
-    );
+    await expect(reorderTestimonials([VALID_UUID, VALID_UUID_2])).resolves.toMatchObject({
+      kind: "gone",
+    });
     await expect(mockTransaction.mock.results[0]!.value).rejects.toThrow();
     expect(revalidatePortfolio).not.toHaveBeenCalled();
   });
 
   it("refuses an id that comes twice", async () => {
-    await expect(reorderTestimonials([VALID_UUID, VALID_UUID])).rejects.toThrow(
-      "Each entry can have only one place.",
-    );
+    await expect(reorderTestimonials([VALID_UUID, VALID_UUID])).resolves.toMatchObject({
+      kind: "invalid",
+      message: "Each entry can have only one place.",
+    });
     expect(mockTransaction).not.toHaveBeenCalled();
   });
 
   it("rejects empty array", async () => {
-    await expect(reorderTestimonials([])).rejects.toThrow();
+    await expect(reorderTestimonials([])).resolves.toMatchObject({ kind: "invalid" });
   });
 
   it("rejects array containing non-UUID strings", async () => {
-    await expect(reorderTestimonials(["not-a-uuid"])).rejects.toThrow();
+    await expect(reorderTestimonials(["not-a-uuid"])).resolves.toMatchObject({ kind: "invalid" });
   });
 });
 
@@ -213,7 +215,7 @@ describe("a deleted testimonial", () => {
   ])("cannot %s", async (_, act) => {
     mockAuth.mockResolvedValue(authedSession());
     mockReturning.mockResolvedValue([]);
-    await expect(act()).rejects.toThrow("This entry no longer exists.");
+    await expect(act()).resolves.toMatchObject({ kind: "gone" });
     expect(revalidatePortfolio).not.toHaveBeenCalled();
   });
 });

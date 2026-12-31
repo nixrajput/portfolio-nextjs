@@ -34,15 +34,15 @@ export default async function FundingLinksEditor() {
 
   async function create(formData: FormData) {
     "use server";
-    await createFundingLink(parse(formData));
+    return createFundingLink(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateFundingLink(Number(formData.get("id")), parse(formData));
+    return updateFundingLink(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteFundingLink(Number(formData.get("id")));
+    return deleteFundingLink(Number(formData.get("id")));
   }
 
   return (

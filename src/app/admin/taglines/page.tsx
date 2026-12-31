@@ -32,15 +32,15 @@ export default async function TaglinesEditor() {
 
   async function create(formData: FormData) {
     "use server";
-    await createTagline(parse(formData));
+    return createTagline(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateTagline(String(formData.get("id")), parse(formData));
+    return updateTagline(String(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteTagline(String(formData.get("id")));
+    return deleteTagline(String(formData.get("id")));
   }
 
   return (

@@ -1,8 +1,9 @@
+import type { ActionResult } from "@/lib/admin-error";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { RecordList, type AdminRow } from "@/components/admin/ui";
 import { RecordFormDialog, type AdminField } from "@/components/admin/RecordFormDialog";
 
-type ServerAction = (formData: FormData) => Promise<void>;
+type ServerAction = (formData: FormData) => Promise<ActionResult>;
 
 /**
  * Shared scaffold for every admin CRUD section. The CRUD actions are passed in as

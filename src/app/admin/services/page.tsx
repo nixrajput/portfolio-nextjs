@@ -48,15 +48,15 @@ export default async function ServicesEditor() {
 
   async function create(formData: FormData) {
     "use server";
-    await createService(parse(formData));
+    return createService(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateService(Number(formData.get("id")), parse(formData));
+    return updateService(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteService(Number(formData.get("id")));
+    return deleteService(Number(formData.get("id")));
   }
 
   return (

@@ -38,15 +38,15 @@ export default async function FaqsEditor() {
 
   async function create(formData: FormData) {
     "use server";
-    await createFaq(parse(formData));
+    return createFaq(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateFaq(Number(formData.get("id")), parse(formData));
+    return updateFaq(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteFaq(Number(formData.get("id")));
+    return deleteFaq(Number(formData.get("id")));
   }
 
   return (

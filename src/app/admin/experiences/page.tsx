@@ -61,15 +61,15 @@ export default async function ExperiencesEditor() {
 
   async function create(formData: FormData) {
     "use server";
-    await createExperience(parse(formData));
+    return createExperience(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateExperience(Number(formData.get("id")), parse(formData));
+    return updateExperience(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteExperience(Number(formData.get("id")));
+    return deleteExperience(Number(formData.get("id")));
   }
 
   return (

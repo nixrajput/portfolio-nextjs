@@ -20,7 +20,7 @@ vi.mock("@/db/client", () => ({
   db: {
     insert: vi.fn(() => ({ values: mockValues })),
     update: vi.fn(() => ({ set: mockSet })),
-    delete: vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) })),
+    delete: vi.fn(() => ({ where: () => ({ returning: mockReturning }) })),
     transaction: mockTransaction,
   },
 }));
@@ -58,11 +58,12 @@ function authedSession() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("AUTH_SECRET", "ci-dummy-secret");
   mockReturning.mockResolvedValue([{ id: 1 }]);
 });
 
 describe("requireAdmin guard", () => {
-  it("throws Unauthorized when there is no session", async () => {
+  it("answers signed-out when there is no session", async () => {
     mockAuth.mockResolvedValue(null);
     await expect(
       createProject({
@@ -74,17 +75,17 @@ describe("requireAdmin guard", () => {
         hidden: false,
         screenshots: [],
       }),
-    ).rejects.toThrow("Unauthorized");
+    ).resolves.toMatchObject({ kind: "signed-out" });
   });
 
-  it("throws Unauthorized when session has no user", async () => {
+  it("answers signed-out when session has no user", async () => {
     mockAuth.mockResolvedValue({ user: null });
-    await expect(deleteProject(1)).rejects.toThrow("Unauthorized");
+    await expect(deleteProject(1)).resolves.toMatchObject({ kind: "signed-out" });
   });
 
   it("allows action when session has a user", async () => {
     mockAuth.mockResolvedValue(authedSession());
-    await expect(deleteProject(1)).resolves.toBeUndefined();
+    await expect(deleteProject(1)).resolves.toMatchObject({ ok: true });
   });
 });
 
@@ -104,7 +105,7 @@ describe("zod validation", () => {
         hidden: false,
         screenshots: [],
       }),
-    ).rejects.toThrow();
+    ).resolves.toMatchObject({ kind: "invalid" });
   });
 
   it("rejects a project with an empty title", async () => {
@@ -118,7 +119,7 @@ describe("zod validation", () => {
         hidden: false,
         screenshots: [],
       }),
-    ).rejects.toThrow();
+    ).resolves.toMatchObject({ kind: "invalid" });
   });
 
   it("accepts a valid project", async () => {
@@ -132,7 +133,7 @@ describe("zod validation", () => {
         hidden: false,
         screenshots: [],
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it("rejects updateProfile with empty name", async () => {
@@ -144,11 +145,13 @@ describe("zod validation", () => {
         roles: [],
         sectionVisibility: {},
       }),
-    ).rejects.toThrow();
+    ).resolves.toMatchObject({ kind: "invalid" });
   });
 
   it("rejects reorderProjects with non-integer id", async () => {
-    await expect(reorderProjects({ items: [{ id: 1.5, order: 0 }] })).rejects.toThrow();
+    await expect(reorderProjects({ items: [{ id: 1.5, order: 0 }] })).resolves.toMatchObject({
+      kind: "invalid",
+    });
   });
 
   it("accepts valid reorderProjects input", async () => {
@@ -159,7 +162,7 @@ describe("zod validation", () => {
           { id: 2, order: 1 },
         ],
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it("accepts valid updateProject input", async () => {
@@ -173,22 +176,26 @@ describe("zod validation", () => {
         hidden: false,
         screenshots: [],
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({ ok: true });
   });
 });
 
 describe("taglines", () => {
   it("blocks creating a tagline without a session", async () => {
     mockAuth.mockResolvedValue(null);
-    await expect(createTagline({ text: "Hi", active: true, order: 0 })).rejects.toThrow(
-      "Unauthorized",
-    );
+    await expect(createTagline({ text: "Hi", active: true, order: 0 })).resolves.toMatchObject({
+      kind: "signed-out",
+    });
   });
 
   it("rejects an empty tagline text", async () => {
     mockAuth.mockResolvedValue(authedSession());
-    await expect(createTagline({ text: "", active: true, order: 0 })).rejects.toThrow();
-    await expect(createTagline({ text: "   ", active: true, order: 0 })).rejects.toThrow();
+    await expect(createTagline({ text: "", active: true, order: 0 })).resolves.toMatchObject({
+      kind: "invalid",
+    });
+    await expect(createTagline({ text: "   ", active: true, order: 0 })).resolves.toMatchObject({
+      kind: "invalid",
+    });
   });
 
   it("accepts a valid tagline and updates/deletes by uuid", async () => {
@@ -196,11 +203,11 @@ describe("taglines", () => {
     const id = "11111111-1111-4111-8111-111111111111";
     await expect(
       createTagline({ text: "Rise above limits", active: true, order: 0 }),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({ ok: true });
     await expect(
       updateTagline(id, { text: "Ship it", active: false, order: 1 }),
-    ).resolves.toBeUndefined();
-    await expect(deleteTagline(id)).resolves.toBeUndefined();
+    ).resolves.toMatchObject({ ok: true });
+    await expect(deleteTagline(id)).resolves.toMatchObject({ ok: true });
   });
 });
 
@@ -219,8 +226,10 @@ const project = {
 describe("reorder", () => {
   it("reorderFaqs and reorderTaglines need an admin", async () => {
     mockAuth.mockResolvedValue(null);
-    await expect(reorderFaqs({ items: [{ id: 1, order: 0 }] })).rejects.toThrow("Unauthorized");
-    await expect(reorderTaglines([UUID])).rejects.toThrow("Unauthorized");
+    await expect(reorderFaqs({ items: [{ id: 1, order: 0 }] })).resolves.toMatchObject({
+      kind: "signed-out",
+    });
+    await expect(reorderTaglines([UUID])).resolves.toMatchObject({ kind: "signed-out" });
     expect(mockTransaction).not.toHaveBeenCalled();
   });
 
@@ -247,10 +256,14 @@ describe("reorder", () => {
       { id: 1, order: 0 },
       { id: 1, order: 1 },
     ];
-    await expect(reorderFaqs({ items })).rejects.toThrow("Each entry can have only one place.");
-    await expect(reorderTaglines([UUID, UUID])).rejects.toThrow(
-      "Each entry can have only one place.",
-    );
+    await expect(reorderFaqs({ items })).resolves.toMatchObject({
+      kind: "invalid",
+      message: "Each entry can have only one place.",
+    });
+    await expect(reorderTaglines([UUID, UUID])).resolves.toMatchObject({
+      kind: "invalid",
+      message: "Each entry can have only one place.",
+    });
     expect(mockTransaction).not.toHaveBeenCalled();
   });
 
@@ -282,14 +295,14 @@ describe("reorder", () => {
       { id: 999, order: 1 },
     ];
     // The error leaves the transaction, so Postgres takes the first write back.
-    await expect(reorderProjects({ items })).rejects.toThrow("This entry no longer exists.");
+    await expect(reorderProjects({ items })).resolves.toMatchObject({ kind: "gone" });
     await expect(mockTransaction.mock.results[0]!.value).rejects.toThrow();
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("refuses a tagline id that is not a uuid", async () => {
     mockAuth.mockResolvedValue(authedSession());
-    await expect(reorderTaglines(["1"])).rejects.toThrow();
+    await expect(reorderTaglines(["1"])).resolves.toMatchObject({ kind: "invalid" });
     expect(mockTransaction).not.toHaveBeenCalled();
   });
 });
@@ -319,7 +332,7 @@ describe("a deleted record", () => {
   ])("an update of a deleted %s throws", async (_, update) => {
     mockAuth.mockResolvedValue(authedSession());
     mockReturning.mockResolvedValue([]);
-    await expect(update()).rejects.toThrow("This entry no longer exists.");
+    await expect(update()).resolves.toMatchObject({ kind: "gone" });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
@@ -343,9 +356,10 @@ describe("artSvg", () => {
 
   it("stores nothing when the text is not a drawing", async () => {
     mockAuth.mockResolvedValue(authedSession());
-    await expect(updateProject(1, { ...project, artSvg: "<p>hello</p>" })).rejects.toThrow(
-      "We couldn't read this SVG. Choose another file.",
-    );
+    await expect(updateProject(1, { ...project, artSvg: "<p>hello</p>" })).resolves.toMatchObject({
+      kind: "invalid",
+      message: "We couldn't read this SVG. Choose another file.",
+    });
     expect(mockSet).not.toHaveBeenCalled();
   });
 

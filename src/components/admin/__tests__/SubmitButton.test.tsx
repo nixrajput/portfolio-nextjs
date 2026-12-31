@@ -47,11 +47,15 @@ describe("SubmitButton", () => {
     expect(button()).toBeEnabled();
   });
 
-  it("returns to disabled after the form is submitted", async () => {
+  // A save that failed sends no "saved", so the button stays ready for another try.
+  it("returns to disabled after the values were saved, not after a submit alone", async () => {
     render(<Form initial="Hello" />);
     await userEvent.type(screen.getByLabelText("title"), "!");
     expect(button()).toBeEnabled();
-    fireEvent.submit(button().closest("form")!);
+    const form = button().closest("form")!;
+    fireEvent.submit(form);
+    expect(button()).toBeEnabled();
+    fireEvent(form, new CustomEvent("saved", { detail: "title=Hello!&image=" }));
     expect(button()).toBeDisabled();
   });
 });

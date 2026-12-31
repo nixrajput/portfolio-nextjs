@@ -3,14 +3,8 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/utils/cn";
 import { gradientButtonBase } from "@/components/admin/styles";
-
-function serialize(form: HTMLFormElement): string {
-  const parts: string[] = [];
-  for (const [key, value] of new FormData(form)) {
-    parts.push(`${key}=${typeof value === "string" ? value : `${value.name}:${value.size}`}`);
-  }
-  return parts.join("&");
-}
+import { useSaving } from "@/components/admin/ActionForm";
+import { serialize } from "@/components/admin/serialize";
 
 /**
  * Disabled until the form differs from how it rendered. Reaches the form through the button's own
@@ -20,24 +14,26 @@ function serialize(form: HTMLFormElement): string {
 export function SubmitButton({ children }: { children: ReactNode }) {
   const [dirty, setDirty] = useState(false);
   const clean = useRef("");
+  const saving = useSaving();
 
   const attach = useCallback((button: HTMLButtonElement | null) => {
     const form = button?.form;
     if (!form) return;
     clean.current = serialize(form);
     const check = () => setDirty(serialize(form) !== clean.current);
-    // Submitting makes the current values the new baseline, so the button settles back to disabled.
-    const rebase = () => {
-      clean.current = serialize(form);
-      setDirty(false);
+    // What was saved is the new baseline, so the button settles back to disabled. A save that failed
+    // sends no "saved", so the button stays ready for another try.
+    const rebase = (e: Event) => {
+      clean.current = (e as CustomEvent<string>).detail;
+      check();
     };
     form.addEventListener("input", check);
     form.addEventListener("change", check);
-    form.addEventListener("submit", rebase);
+    form.addEventListener("saved", rebase);
     return () => {
       form.removeEventListener("input", check);
       form.removeEventListener("change", check);
-      form.removeEventListener("submit", rebase);
+      form.removeEventListener("saved", rebase);
     };
   }, []);
 
@@ -45,14 +41,15 @@ export function SubmitButton({ children }: { children: ReactNode }) {
     <button
       ref={attach}
       type="submit"
-      disabled={!dirty}
+      disabled={!dirty || saving}
+      aria-busy={saving}
       className={cn(
         gradientButtonBase,
         "w-full px-4 py-2.5",
         "disabled:cursor-not-allowed disabled:opacity-45 disabled:before:opacity-60",
       )}
     >
-      {children}
+      {saving ? "Saving" : children}
     </button>
   );
 }

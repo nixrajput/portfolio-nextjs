@@ -33,15 +33,15 @@ export default async function SocialLinksEditor() {
 
   async function create(formData: FormData) {
     "use server";
-    await createSocialLink(parse(formData));
+    return createSocialLink(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateSocialLink(Number(formData.get("id")), parse(formData));
+    return updateSocialLink(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteSocialLink(Number(formData.get("id")));
+    return deleteSocialLink(Number(formData.get("id")));
   }
 
   return (

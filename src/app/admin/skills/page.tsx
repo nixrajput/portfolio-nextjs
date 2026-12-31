@@ -56,15 +56,15 @@ export default async function SkillsEditor() {
 
   async function create(formData: FormData) {
     "use server";
-    await createSkill(parse(formData));
+    return createSkill(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateSkill(Number(formData.get("id")), parse(formData));
+    return updateSkill(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteSkill(Number(formData.get("id")));
+    return deleteSkill(Number(formData.get("id")));
   }
 
   return (

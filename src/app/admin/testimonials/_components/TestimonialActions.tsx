@@ -8,6 +8,8 @@ import {
   deleteTestimonial,
   toggleFeatured,
 } from "@/lib/testimonials/actions";
+import { useQuick } from "@/components/admin/useQuick";
+import { useDelete } from "@/components/admin/useDelete";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +50,14 @@ const actionBtn =
 export default function TestimonialActions({ testimonial }: { testimonial: AdminTestimonial }) {
   const [open, setOpen] = useState(false);
   const t = testimonial;
+  const quick = useQuick();
+  const remove = useDelete();
+  // The dialog closes first, so that the answer is not behind it.
+  const act = (save: Parameters<typeof quick>[0]["save"], done: string) => {
+    setOpen(false);
+    const sorry = "We couldn't save your decision";
+    return quick({ apply() {}, back() {}, save, done, sorry });
+  };
 
   const socials = [
     { label: "LinkedIn", url: t.linkedinUrl },
@@ -117,7 +127,7 @@ export default function TestimonialActions({ testimonial }: { testimonial: Admin
                 description="It will become publicly visible on your portfolio."
                 confirmLabel="Approve"
                 tone="brand"
-                onConfirm={() => approveTestimonial(t.id)}
+                onConfirm={() => act(() => approveTestimonial(t.id), "Published")}
                 className={`${actionBtn} bg-emerald-600 text-white hover:bg-emerald-700`}
               >
                 <Check className="size-4" aria-hidden />
@@ -130,7 +140,7 @@ export default function TestimonialActions({ testimonial }: { testimonial: Admin
                 description="It will be hidden from the site. You can approve it later."
                 confirmLabel="Reject"
                 tone="danger"
-                onConfirm={() => rejectTestimonial(t.id)}
+                onConfirm={() => act(() => rejectTestimonial(t.id), "Rejected")}
                 className={`${actionBtn} bg-amber-600 text-white hover:bg-amber-700`}
               >
                 <X className="size-4" aria-hidden />
@@ -146,7 +156,12 @@ export default function TestimonialActions({ testimonial }: { testimonial: Admin
               }
               confirmLabel={t.featured ? "Unfeature" : "Feature"}
               tone="neutral"
-              onConfirm={() => toggleFeatured(t.id, !t.featured)}
+              onConfirm={() =>
+                act(
+                  () => toggleFeatured(t.id, !t.featured),
+                  t.featured ? "Not first" : "Shown first",
+                )
+              }
               className={`${actionBtn} border-border text-foreground hover:bg-surface-2 border`}
             >
               <Star className="size-4" aria-hidden />
@@ -157,7 +172,10 @@ export default function TestimonialActions({ testimonial }: { testimonial: Admin
               description="This permanently removes the testimonial. This cannot be undone."
               confirmLabel="Delete"
               tone="danger"
-              onConfirm={() => deleteTestimonial(t.id)}
+              onConfirm={() => {
+                setOpen(false);
+                return remove(() => deleteTestimonial(t.id));
+              }}
               className={`${actionBtn} text-red-600 hover:bg-red-500/10`}
             >
               <Trash2 className="size-4" aria-hidden />

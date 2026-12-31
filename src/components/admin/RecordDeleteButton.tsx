@@ -2,6 +2,8 @@
 
 import { Trash2 } from "lucide-react";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
+import { useDelete } from "@/components/admin/useDelete";
+import type { ActionResult } from "@/lib/admin-error";
 
 /**
  * Delete control for an admin record row: confirms in an AlertDialog, then
@@ -14,8 +16,9 @@ export function RecordDeleteButton({
 }: {
   id: number | string;
   label?: string;
-  deleteAction: (formData: FormData) => Promise<void>;
+  deleteAction: (formData: FormData) => Promise<ActionResult>;
 }) {
+  const remove = useDelete();
   return (
     <ConfirmButton
       title="Delete this item?"
@@ -29,7 +32,7 @@ export function RecordDeleteButton({
       onConfirm={() => {
         const fd = new FormData();
         fd.set("id", String(id));
-        return deleteAction(fd);
+        return remove(() => deleteAction(fd));
       }}
       className="text-muted rounded-md p-1.5 text-xs font-medium transition hover:bg-red-500/10 hover:text-red-500"
     >

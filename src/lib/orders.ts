@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
+import { GoneError } from "@/lib/admin-error";
 
 /** Takes the rows that a write returned. None means that the record was deleted in the meantime. */
 export function mustExist(rows: unknown[]): void {
-  if (!rows.length) throw new Error("This entry no longer exists.");
+  if (!rows.length) throw new GoneError();
 }
 
 /** Writes all places or none: one unknown id takes everything back. */
