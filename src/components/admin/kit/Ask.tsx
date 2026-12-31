@@ -80,6 +80,12 @@ export function Modal({
     <dialog
       ref={ref}
       {...props}
+      // The key itself: a browser lets a page refuse "cancel" only a few times, then it closes.
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        onCancel();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onCancel();

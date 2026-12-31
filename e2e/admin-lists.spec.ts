@@ -241,6 +241,24 @@ for (const list of LISTS) {
   });
 }
 
+test("Escape, pressed again and again, never closes the dialog with typed text", async ({
+  page,
+}) => {
+  await visit(page, "faqs");
+  await page.getByRole("button", { name: "Add question" }).click();
+  const record = page.getByRole("dialog");
+  const question = page.getByRole("alertdialog");
+  await record.getByLabel("Question").fill("yy-escape");
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Escape");
+    await expect(question).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
+    await expect(record.getByLabel("Question")).toBeVisible();
+  }
+  await expect(record.getByLabel("Question")).toHaveValue("yy-escape");
+});
+
 test("a question gives the focus back, and the keys go on from there", async ({ page }) => {
   await sql`insert into faqs (question, answer, "order") values ('yy-focus', 'a', 980)`;
   await visit(page, "faqs");
