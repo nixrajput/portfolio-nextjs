@@ -43,7 +43,10 @@ for (const [width, height] of [
   [1440, 900],
   [2560, 1440],
 ] as const) {
-  test(`it opens as a leaf inside the screen at ${width}x${height}`, async ({ page }) => {
+  test(`it opens as a leaf inside the screen at ${width}x${height}`, async ({
+    page,
+    browserName,
+  }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     await portrait(page).click();
@@ -75,7 +78,8 @@ for (const [width, height] of [
     await expect(large).toHaveAttribute("src", /q=90/);
     await expect.poll(() => large.evaluate((i: HTMLImageElement) => i.naturalWidth)).not.toBe(0);
 
-    await page.keyboard.press("Tab");
+    // Safari moves over links and buttons with Option and Tab, not with Tab alone.
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
     await expect(shut).toBeFocused();
     await page.keyboard.press("Escape");
     await shutAndCheck(page);
@@ -185,6 +189,36 @@ test("Escape in the middle of the opening flows it back", async ({ page }) => {
   await expect(dialog(page).locator(".sheet")).toHaveCSS("clip-path", /^path/);
   await page.keyboard.press("Escape");
   await shutAndCheck(page);
+});
+
+test("Tab never leaves the dialog, in either direction", async ({ page, browserName }) => {
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await open(page);
+  // Shift from the panel itself first, then from the close button, both ways.
+  for (const keys of [[`Shift+${tab}`], [tab, tab, `Shift+${tab}`, `Shift+${tab}`]]) {
+    await portrait(page).click();
+    await rested(page);
+    await expect(dialog(page).locator(".panel")).toBeFocused();
+    const at = await page.evaluate(() => {
+      const w = window as unknown as { outside: string[] };
+      w.outside = [];
+      document.addEventListener("focusin", (event) => {
+        const el = event.target as Element;
+        if (!el.closest(".quick")) w.outside.push(el.outerHTML.slice(0, 80));
+      });
+      return scrollY;
+    });
+    for (const key of keys) {
+      await page.keyboard.press(key);
+      await expect(dialog(page).locator(":focus")).toHaveCount(1);
+    }
+    expect(await page.evaluate(() => (window as unknown as { outside: string[] }).outside)).toEqual(
+      [],
+    );
+    expect(await page.evaluate(() => scrollY)).toBe(at);
+    await page.keyboard.press("Escape");
+    await shutAndCheck(page);
+  }
 });
 
 test("a double click leaves it open", async ({ page }) => {
