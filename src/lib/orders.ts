@@ -13,8 +13,10 @@ export async function saveOrder(
   items: { id: number | string; order: number }[],
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    // One order for all transactions, so two of them never wait for each other.
+    const sorted = [...items].sort((a, b) => (a.id < b.id ? -1 : 1));
     const written = await Promise.all(
-      items.map(({ id, order }) =>
+      sorted.map(({ id, order }) =>
         tx.update(table).set({ order }).where(eq(table.id, id)).returning({ id: table.id }),
       ),
     );

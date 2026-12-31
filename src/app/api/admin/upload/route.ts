@@ -7,7 +7,7 @@ import {
   uploadProjectMedia,
   type BlobFolder,
 } from "@/lib/blob";
-import { cleanSvg } from "@/lib/art/clean";
+import { cleanSvg, SvgError } from "@/lib/art/clean";
 
 export const runtime = "nodejs"; // sharp requires the Node runtime
 
@@ -44,7 +44,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    if (folder === ART) return NextResponse.json({ svg: cleanSvg(await file.text()) });
+    if (folder === ART) {
+      if (file.type !== "image/svg+xml") throw new SvgError("Choose an SVG file.");
+      return NextResponse.json({ svg: cleanSvg(await file.text()) });
+    }
 
     // Each folder gets its own box: uploadIcon fits inside 128px, which is correct for a skill
     // icon and would reduce a screenshot to a thumbnail or a portrait to a blur.

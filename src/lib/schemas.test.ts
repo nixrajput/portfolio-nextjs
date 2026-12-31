@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   fundingLinkInsertSchema,
   projectInsertSchema,
+  reorderTaglinesSchema,
   serviceInsertSchema,
+  socialLinkInsertSchema,
   taglineInsertSchema,
 } from "./schemas";
 
@@ -92,5 +94,50 @@ describe("taglineInsertSchema", () => {
     expect(taglineInsertSchema.safeParse({ text: "a".repeat(40) }).success).toBe(true);
     const r = taglineInsertSchema.safeParse({ text: "a".repeat(41) });
     expect(r.error?.issues[0]?.message).toBe("Use up to 40 characters.");
+  });
+
+  it("refuses a tagline of only spaces and takes the outer spaces off", () => {
+    expect(taglineInsertSchema.safeParse({ text: "   " }).success).toBe(false);
+    expect(taglineInsertSchema.parse({ text: " Ship it " }).text).toBe("Ship it");
+  });
+});
+
+describe("reorderTaglinesSchema", () => {
+  it("refuses one id in small and in capital letters", () => {
+    const id = "abcdefab-1111-4111-8111-111111111111";
+    expect(reorderTaglinesSchema.safeParse([id, id.toUpperCase()]).success).toBe(false);
+    expect(reorderTaglinesSchema.parse([id.toUpperCase()])).toEqual([id]);
+  });
+});
+
+describe("socialLinkInsertSchema", () => {
+  const accepts = (url: string) => socialLinkInsertSchema.safeParse({ platform: "x", url }).success;
+
+  it.each(["https://github.com/nixrajput", "http://x.test", "mailto:me@example.com"])(
+    "accepts %s",
+    (url) => expect(accepts(url)).toBe(true),
+  );
+
+  it.each([
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "tel:123",
+    "me@example.com",
+    "mailto:",
+    "mailto:me",
+    "mailto:me@example.com?bcc=you@example.com",
+    "mailto:me@example.com,you@example.com",
+    "mailto:me@example.com%0Abcc:you@example.com",
+    "mailto:me@example.com\nbcc:you@example.com",
+    "mailto:me@example.com ",
+    "x\nmailto:me@example.com",
+    "javascript:alert(1)//mailto:me@example.com",
+  ])("refuses %j", (url) => expect(accepts(url)).toBe(false));
+
+  it("says what to write", () => {
+    const r = socialLinkInsertSchema.safeParse({ platform: "x", url: "me@example.com" });
+    expect(r.error?.issues[0]?.message).toBe(
+      "Enter a link like https://github.com/you or mailto:you@example.com.",
+    );
   });
 });
