@@ -157,6 +157,16 @@ test("over the contact section it is white on nothing", async ({ page }) => {
   await expect(liquid).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });
 
+test("without a free margin it has a ground of its own over contact", async ({ page }) => {
+  // There it lies over content, also over the white email button.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  await page.evaluate(() => scrollBy({ top: -100, behavior: "instant" }));
+  await expect(up(page)).toHaveClass(/deep/);
+  await expect(up(page)).toHaveCSS("background-color", /^rgb\(/);
+});
+
 test("a click sends the drop upwards", async ({ page }) => {
   await open(page);
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));

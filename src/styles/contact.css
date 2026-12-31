@@ -243,6 +243,10 @@
       --size: 44px;
       --float: 1;
     }
+    /* Here it lies over content, so white on nothing would be lost on a white button. */
+    .up.deep {
+      background: var(--brand-deep);
+    }
   }
   @media (max-width: 767px) {
     .up {
