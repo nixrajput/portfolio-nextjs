@@ -303,7 +303,11 @@ test("on a short screen the focused link of the menu is on the screen", async ({
   await page.goto("/");
   await hydrated(page);
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-  const from = await page.evaluate(() => scrollY);
+  // The testimonials fold once the scroll rests, and the page gets shorter. Wait for that.
+  let from = -1;
+  await expect
+    .poll(async () => from === (from = await page.evaluate(() => scrollY)), { intervals: [500] })
+    .toBe(true);
   await openButton(page).focus();
   await page.keyboard.press("Enter");
 

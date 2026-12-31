@@ -248,9 +248,11 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
     const note = () => {
       y = scrollY;
     };
+    let wide = innerWidth;
     const size = () => {
-      // The observer also calls when a navigation takes the page away.
-      if (!el.isConnected) return;
+      // The observer also calls when a navigation takes the page away. On a new width the old place
+      // is still needed: turned() takes it, and WebKit can call the observer first.
+      if (!el.isConnected || innerWidth !== wide) return;
       note();
       const box = el.getBoundingClientRect();
       top = box.top + y;
@@ -262,7 +264,6 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
     size();
     addEventListener("scroll", note, { passive: true });
     // A turned phone gives the section another height. A visitor inside it stays at the same part.
-    let wide = innerWidth;
     const turned = () => {
       if (innerWidth === wide) return;
       wide = innerWidth;
