@@ -1,0 +1,520 @@
+@layer theme, base, components, utilities;
+
+/* The lists of the admin panel: the cards of the site with their tools, and the dialog of a record.
+ * The look of a card comes from the file of its section. Here stands only what the tools need. */
+@layer components {
+  .admin .page h1:focus-visible {
+    outline: none;
+  }
+
+  .admin .page .label b {
+    margin-right: 2px;
+  }
+
+  /* Tools under a card: services and funding links. */
+  .admin .under > li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .admin .under > li > :first-child:not(button) {
+    flex: 1;
+  }
+  .admin .under .hand {
+    justify-content: flex-end;
+    margin-right: 4px;
+  }
+  .admin .under > [data-lifted] {
+    background: none;
+    box-shadow: none;
+  }
+  .admin .under > [data-lifted] > :first-child {
+    border-radius: var(--r3);
+    background: var(--sheet);
+    box-shadow:
+      0 18px 40px -18px rgb(var(--brand-deep-rgb) / 0.7),
+      0 0 0 2px var(--period);
+  }
+  .admin .hand .ends {
+    display: flex;
+  }
+  .admin li[aria-busy="true"] {
+    opacity: 0.45;
+  }
+
+  /* Services. Before the scripts run, a card already looks folded, as it does after them. */
+  .admin .svc:not([data-ready]) .flood {
+    clip-path: circle(24px at var(--at));
+  }
+  .admin .svc:not([data-ready]) :is(.tale, .same) {
+    visibility: hidden;
+  }
+  /* admin.css has a ".flood" of its own, the liquid of the first load. */
+  .admin .page .svc .flood {
+    position: static;
+    z-index: 2;
+    display: block;
+    animation-name: none;
+  }
+  .admin .svc .first p {
+    min-height: 0;
+  }
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .admin .svc-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 2100px) {
+    .admin .svc-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  /* Experiences. The tube stands last in the list, and still behind the beads. */
+  .admin .rail {
+    isolation: isolate;
+  }
+  .admin .rail > .tube {
+    z-index: -1;
+  }
+  .admin .rail > li:not(.tube) {
+    position: relative;
+  }
+  .admin .rail .job {
+    padding-right: 160px;
+  }
+  .admin .rail .hand {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    z-index: 1;
+    border-radius: 99px;
+  }
+  .admin .rail .hand:has(.mover) {
+    background: var(--sheet);
+  }
+  @media (max-width: 699px) {
+    .admin .rail .job {
+      padding-right: 20px;
+      padding-bottom: 60px;
+    }
+    .admin .rail .hand {
+      inset: auto auto 10px 12px;
+    }
+  }
+  @media (min-width: 1800px) {
+    .admin .job > ul {
+      display: block;
+      columns: 2;
+      column-gap: 56px;
+      max-width: 1500px;
+    }
+    .admin .job > ul > li {
+      break-inside: avoid;
+    }
+    .admin .job > ul > li + li {
+      margin-top: 6px;
+    }
+  }
+
+  /* Funding links */
+  .admin .vessels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+    gap: 18px;
+    max-width: none;
+    margin: 0;
+  }
+  .admin .vessels > li > div:first-child {
+    display: grid;
+  }
+  .admin .vessels .plus-tile {
+    display: none;
+  }
+  .admin .add-tile {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    min-height: 150px;
+    margin-bottom: 48px;
+    flex: 1;
+    border: 1.5px dashed var(--edge-line);
+    border-radius: var(--r3);
+    color: var(--period);
+    font: var(--t-ctl);
+  }
+  .admin .add-tile .i {
+    font-size: 24px;
+  }
+  @media (min-width: 1280px) {
+    .admin .vessels .plus-tile {
+      display: flex;
+    }
+  }
+
+  /* Skills: the whole drop is the button. */
+  .admin .tray ul {
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  }
+  .admin .tray li > button {
+    width: 100%;
+    border-radius: var(--r1);
+    font: inherit;
+    touch-action: manipulation;
+  }
+  /* A name like "Collaboration" is a little wider than its column. */
+  .admin .tray .skill > span:last-child {
+    margin-inline: -7px;
+  }
+  /* Or the browser drags the picture in place of the card. */
+  .admin .tray li > button * {
+    pointer-events: none;
+  }
+  .admin .tray [data-lifted] {
+    background: none;
+    box-shadow: none;
+  }
+  .admin .tray [data-lifted] .dew {
+    box-shadow:
+      0 0 0 2px var(--period),
+      0 18px 24px -12px rgb(var(--brand-deep-rgb) / 0.8);
+  }
+  .admin .add-drop {
+    color: var(--period);
+  }
+  .admin .add-drop .dew {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--period) 55%, transparent);
+    font-size: 22px;
+  }
+  .admin .add-drop .dew::after {
+    display: none;
+  }
+  @media (max-width: 1279px) {
+    .admin .bento {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .admin .bento > .tray:nth-child(n) {
+      grid-column: auto;
+    }
+  }
+  @media (max-width: 699px) {
+    .admin .bento {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* FAQs */
+  .admin .ask-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .admin .ask-row .ask {
+    flex: 1;
+    border: 0;
+  }
+  .admin .ask-row .hand {
+    margin-top: 14px;
+  }
+  .admin .ask-row[data-lifted] {
+    padding-left: 14px;
+    border-radius: var(--r1);
+  }
+  @media (max-width: 767px) {
+    .admin .ask-row {
+      flex-direction: column;
+      gap: 0;
+    }
+    .admin .ask-row .ask {
+      width: 100%;
+    }
+    .admin .ask-row .hand {
+      margin: -8px 0 8px -10px;
+    }
+    .admin .ask-row .ask p {
+      padding-right: 0;
+    }
+  }
+
+  /* Plain rows: social links and taglines. */
+  .admin .rows2 {
+    border-top: 1px solid var(--border-color);
+  }
+  .admin .it {
+    display: grid;
+    grid-template: "grip main ends" auto / 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    padding: 12px 8px 12px 0;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .admin .it:has(> .icon-box) {
+    grid-template: "grip pic main ends" auto / 44px 48px minmax(0, 1fr) auto;
+  }
+  .admin .it .hand {
+    display: contents;
+  }
+  .admin .it .grip {
+    grid-area: grip;
+  }
+  .admin .it .icon-box {
+    grid-area: pic;
+  }
+  .admin .it .main {
+    grid-area: main;
+    min-width: 0;
+  }
+  .admin .it :is(.ends, .mover) {
+    grid-area: ends;
+  }
+  .admin .it .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 8px;
+  }
+  .admin .it b {
+    font: var(--t-name);
+    overflow-wrap: anywhere;
+  }
+  .admin .it .sub {
+    overflow: hidden;
+    color: var(--soft);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .admin .it[data-lifted] {
+    border-radius: var(--r1);
+  }
+  @media (hover: hover) {
+    .admin .it:not([data-lifted]):hover {
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--brand-mid) 8%, transparent) 12% 88%,
+        transparent
+      );
+    }
+  }
+  @media (max-width: 559px) {
+    .admin .it {
+      gap: 2px 6px;
+      padding-right: 0;
+    }
+    .admin .it .ends .ibtn + .ibtn {
+      margin-left: -4px;
+    }
+  }
+  .admin .icon-box {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: var(--chip-surface);
+  }
+  .admin .icon-box svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* A list with the real home page beside it. */
+  .admin .beside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px 48px;
+    align-items: start;
+  }
+  .admin .beside > aside {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .admin .beside > aside > p {
+    font: var(--t-help);
+    color: var(--soft);
+  }
+  @media (min-width: 1100px) {
+    .admin .beside {
+      grid-template-columns: minmax(0, 1fr) minmax(400px, 1.05fr);
+    }
+    .admin .beside > aside {
+      position: sticky;
+      top: calc(var(--bar) + 28px);
+    }
+  }
+
+  /* The dialog of a record: only its middle scrolls. */
+  .admin .win.rec {
+    overflow: hidden;
+  }
+  .admin .rec > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 16px 12px 26px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .admin .rec > header h2:focus-visible {
+    outline: none;
+  }
+  .admin .rec > .mid {
+    display: grid;
+    gap: 18px;
+    padding: 20px 26px 24px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .admin .rec > .form-note {
+    padding: 0 26px 14px;
+  }
+  .admin .rec > footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px 14px 26px;
+    border-top: 1px solid var(--border-color);
+  }
+  .admin .rec > footer .link {
+    margin-right: auto;
+    color: var(--bad);
+    --wet: var(--bad-soft);
+    --wet-ink: var(--bad);
+  }
+  @media (max-width: 479px) {
+    .admin .rec > header {
+      padding-left: 18px;
+    }
+    .admin .rec > .mid {
+      padding: 18px 18px 22px;
+    }
+    .admin .rec > .form-note {
+      padding-inline: 18px;
+    }
+    .admin .rec > footer {
+      padding: 12px 14px;
+    }
+    .admin .rec > footer .btn {
+      flex: 1 0 auto;
+    }
+  }
+
+  /* The drawings of the site to choose from. */
+  .admin .draws {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .admin .draws button {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    border-radius: 16px;
+    font: var(--t-help);
+    color: var(--soft);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .admin .draws .pic {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 400 / 260;
+    padding: 12px;
+    border-radius: 13px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border-color);
+  }
+  .admin .draws .pic svg {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .admin .draws button[aria-pressed="true"] {
+    color: var(--fg);
+  }
+  .admin .draws button[aria-pressed="true"] .pic {
+    outline: 3px solid var(--period);
+    outline-offset: 2px;
+  }
+  .admin .draws button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    right: -9px;
+    top: -9px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--brand-fill)
+      url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 12.5l4 4 8-9%27/%3E%3C/svg%3E")
+      center / 16px no-repeat;
+  }
+  @media (hover: hover) {
+    .admin .draws button:not([aria-pressed="true"]):hover .pic {
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--period) 60%, transparent);
+    }
+  }
+
+  /* An icon and its upload. */
+  .admin .icon-up {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 64px;
+  }
+  .admin .icon-up > :first-child {
+    flex: none;
+    max-width: 96px;
+    font: var(--t-help);
+    text-align: center;
+  }
+  .admin .icon-up > .icon-box {
+    width: 64px;
+    height: 64px;
+  }
+  .admin .icon-up .hint {
+    margin-top: 6px;
+  }
+  .admin .load {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 64px;
+    padding: 0 20px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: var(--r2);
+    font: var(--t-name);
+  }
+  .admin .load output {
+    font: var(--t-part);
+    font-variant-numeric: tabular-nums;
+  }
+  .admin .load::before {
+    content: "";
+    position: absolute;
+    inset: -14px 0 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--brand-mid) 26%, var(--sheet));
+    transform: translateY(calc(100% - var(--p, 0) * 100%));
+    -webkit-mask:
+      var(--ripple) 0 0 / 60px 12px repeat-x,
+      linear-gradient(#000 0 0) 0 11px / 100% 100% no-repeat;
+    mask:
+      var(--ripple) 0 0 / 60px 12px repeat-x,
+      linear-gradient(#000 0 0) 0 11px / 100% 100% no-repeat;
+  }
+  .live .admin .load::before {
+    transition: transform 0.3s var(--out);
+  }
+}
