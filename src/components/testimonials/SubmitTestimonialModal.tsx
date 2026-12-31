@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, isValidElement, cloneElement, type ReactElement, type MouseEvent } from "react";
+import dynamic from "next/dynamic";
 import {
   Dialog,
   DialogContent,
@@ -11,8 +12,15 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
-import { SubmitTestimonialForm } from "./SubmitTestimonialForm";
-import { TestimonialSubmitButton, TestimonialThanks } from "./TestimonialParts";
+
+// The form and what comes with it (the photo cropper, framer-motion) load when a visitor reaches for
+// the button, and not with the home page.
+const loadForm = () => import("./SubmitTestimonialForm");
+const loadParts = () => import("./TestimonialParts");
+const SubmitTestimonialForm = dynamic(() => loadForm().then((m) => m.SubmitTestimonialForm));
+const TestimonialSubmitButton = dynamic(() => loadParts().then((m) => m.TestimonialSubmitButton));
+const TestimonialThanks = dynamic(() => loadParts().then((m) => m.TestimonialThanks));
+const reach = () => void Promise.all([loadForm(), loadParts()]);
 
 /**
  * Controlled rather than `DialogTrigger asChild`: Radix's Slot dropped the trigger Button's
@@ -22,7 +30,12 @@ import { TestimonialSubmitButton, TestimonialThanks } from "./TestimonialParts";
 export function SubmitTestimonialModal({
   children,
 }: {
-  children: ReactElement<{ onClick?: (e: MouseEvent) => void }>;
+  children: ReactElement<{
+    onClick?: (e: MouseEvent) => void;
+    onPointerEnter?: () => void;
+    onPointerDown?: () => void;
+    onFocus?: () => void;
+  }>;
 }) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -42,6 +55,10 @@ export function SubmitTestimonialModal({
 
   const trigger = isValidElement(children)
     ? cloneElement(children, {
+        // Mouse, keyboard and finger: each arrives here before its click.
+        onPointerEnter: reach,
+        onPointerDown: reach,
+        onFocus: reach,
         onClick: (e: MouseEvent) => {
           children.props.onClick?.(e);
           setOpen(true);

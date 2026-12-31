@@ -47,3 +47,14 @@ test("the page submits and thanks the sender", async ({ page }) => {
   await expect(submit).toHaveCount(0);
   expect(posts).toBe(1);
 });
+
+// The form is a chunk of its own on the home page, loaded when a visitor reaches for the button.
+test("the dialog of the home page shows the whole form", async ({ page }) => {
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Share your experience" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel(/name/i).first()).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /submit testimonial/i })).toBeEnabled();
+});
