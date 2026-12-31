@@ -74,7 +74,7 @@ export function PhotoField({
   const file = useRef<HTMLInputElement>(null);
   const put = useRef<HTMLButtonElement>(null);
   const lens = useRef<HTMLDivElement>(null);
-  const recrop = useRef<HTMLButtonElement>(null);
+  const moveAgain = useRef<HTMLButtonElement>(null);
   const grip = useRef<{ x: number; y: number; from: Photo } | null>(null);
   const url = useRef("");
   const loading = useRef("");
@@ -243,7 +243,7 @@ export function PhotoField({
                 className="btn secondary wet"
                 onClick={() => {
                   flushSync(() => onChange({ ...photo, done: true }));
-                  recrop.current?.focus();
+                  moveAgain.current?.focus();
                 }}
               >
                 Use this photo
@@ -261,7 +261,7 @@ export function PhotoField({
           <img src={photo.preview} alt="Your photo" width={64} height={64} />
           <span>
             <button
-              ref={recrop}
+              ref={moveAgain}
               type="button"
               className="link wet"
               onClick={() => {

@@ -10,7 +10,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
  * The three parts of the form on the tube of "Experience", which fills with every answer. The
- * children are the three fieldsets.
+ * children are the fields of the three parts.
  */
 export function FormRail({
   progress: { about, words, typed, extra },
