@@ -70,7 +70,8 @@
   .face img {
     transform: scale(1.03);
   }
-  .face .shine {
+  .face .shine,
+  .quick.photo .shine {
     position: absolute;
     left: -55%;
     top: -55%;
@@ -117,6 +118,63 @@
   }
   .face button:is(:hover, :focus-visible) .open {
     opacity: 1;
+  }
+
+  /* The portrait in full: a leaf (PortraitView). It flies like quick view (base.css), whose panel
+   * rules in projects.css do not apply to it. */
+  .quick.photo {
+    touch-action: pinch-zoom;
+  }
+  .quick.photo .sheet {
+    background: none;
+  }
+  /* It moves, so it is a group of its own: the blend of the light has to sit on the group. */
+  .quick.photo .twin {
+    z-index: 1;
+    mix-blend-mode: soft-light;
+  }
+  .quick.photo .panel {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: min(800px, 100vw - 24px, 88svh * var(--ratio));
+    max-height: none;
+    aspect-ratio: var(--ratio);
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .quick.photo .frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 96px 28px;
+  }
+  .quick.photo img {
+    object-fit: cover;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* White with a dark rim, so that it shows over any photo. */
+  .quick.photo .shut {
+    background: #fff;
+    color: var(--brand-deep);
+    box-shadow:
+      0 0 0 1.5px rgb(0 0 0 / 0.55),
+      0 4px 18px rgb(0 0 0 / 0.35);
+    --wet: var(--fill);
+  }
+  /* The resting colour above is more specific than .wet, so the colour on the liquid is said
+     again. */
+  .quick.photo .shut:is(:focus-visible, :active) {
+    color: #fff;
+  }
+  @media (hover: hover) {
+    .quick.photo .shut:hover {
+      color: #fff;
+    }
   }
 
   .stats {
