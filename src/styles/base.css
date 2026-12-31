@@ -41,6 +41,11 @@
   body {
     -webkit-font-smoothing: antialiased;
   }
+  /* An open dialog hides the scrollbar. The gutter above keeps its place, so the margin that Radix
+   * adds for it would move the page. */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
   a,
   button {
     -webkit-tap-highlight-color: transparent;
