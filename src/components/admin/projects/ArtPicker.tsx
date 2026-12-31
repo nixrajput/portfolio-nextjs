@@ -71,6 +71,9 @@ export function ArtPicker({
   drawings,
   names,
   error,
+  link,
+  onLink,
+  onBusy,
   onError,
   onPick,
 }: {
@@ -82,16 +85,21 @@ export function ArtPicker({
   /** The titles of the projects, by repo. An art is named after its repo. */
   names: Record<string, string>;
   error?: string;
+  /** The text that waits in the field for a link. */
+  link: string;
+  onLink: (link: string) => void;
+  onBusy: (busy: boolean) => void;
   onError: (message?: string) => void;
   onPick: (choice: Choice) => void;
 }) {
   const uploaded = draft.artSvg !== null;
   const [tab, setTab] = useState<(typeof TABS)[number][0]>(
-    draft.coverImage || uploaded ? "own" : draft.art ? "art" : "kind",
+    draft.coverImage || uploaded || link ? "own" : draft.art ? "art" : "kind",
   );
   const [all, setAll] = useState(false);
   const [up, setUp] = useState<{ name: string; part: number } | null>(null);
-  const [link, setLink] = useState("");
+  const uploading = !!up;
+  useEffect(() => onBusy(uploading), [uploading, onBusy]);
   const [over, setOver] = useState(false);
   // A newer choice wins over an upload that is still on its way.
   const turn = useRef(0);
@@ -106,6 +114,7 @@ export function ArtPicker({
     turn.current++;
     setUp(null);
     onError();
+    onLink("");
     onPick({ coverImage: null, art: null, artSvg: null, ...choice });
   };
 
@@ -146,7 +155,6 @@ export function ArtPicker({
     onError(no);
     if (no) return;
     pick({ coverImage: link.trim() });
-    setLink("");
   }
 
   const drag = (on: boolean) => (e: DragEvent) => {
@@ -279,7 +287,7 @@ export function ArtPicker({
                 placeholder="Or paste the link of an image"
                 aria-label="Link of a cover image"
                 value={link}
-                onChange={(e) => setLink(e.target.value)}
+                onChange={(e) => onLink(e.target.value)}
                 onKeyDown={(e) => {
                   // Enter would save the whole form.
                   if (e.key !== "Enter") return;

@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Each project has a living drawing: picked, uploaded or by its kind. Uploaded SVG files are cleaned.
 - The testimonial form shows the card while you write, and crops the photo.
 - The admin panel shows real cards and the real home page, and a delete has Undo.
+- Text that you did not save in the admin panel comes back after the back button.
 - You can open the links of a testimonial before you approve it.
 - Fixed: the testimonial form had no submit button, and could stay stuck on "Submitting…".
 - Fixed: the redirect of `/admin` to `/login`, `/favicon.ico`, two skill icons and the top bar after a reload.

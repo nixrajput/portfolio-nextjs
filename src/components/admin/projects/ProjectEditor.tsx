@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { X } from "lucide-react";
 import { saveProject } from "@/app/admin/projects/save";
 import ArtMotion from "@/components/art/ArtMotion";
@@ -31,7 +32,8 @@ import {
   type Errors,
 } from "./draft";
 import { Field, Segment, Switch, tied } from "./parts";
-import { ShotsField } from "./ShotsField";
+import { shotError, ShotsField } from "./ShotsField";
+import { linkError } from "./upload";
 
 /** What the editor knows about the other projects: their names and their places. */
 export type Other = Pick<AdminProject, "id" | "repo" | "title" | "order" | "featured" | "hidden">;
@@ -41,11 +43,23 @@ const KINDS = [
   ["", "Not set"],
 ] as const;
 
+/** Text that waits in a field for Enter, "Add" or "Use". A save takes it too. */
+const NOTHING = { tag: "", shot: "", cover: "" };
+
 const isRedirect = (error: unknown) =>
   String((error as { digest?: unknown } | null)?.digest).startsWith("NEXT_REDIRECT");
 
-function TagBox({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
-  const [text, setText] = useState("");
+function TagBox({
+  tags,
+  text,
+  setText,
+  onChange,
+}: {
+  tags: string[];
+  text: string;
+  setText: (text: string) => void;
+  onChange: (tags: string[]) => void;
+}) {
   const add = (more: string) => {
     onChange(addTags(tags, more));
     setText("");
@@ -175,6 +189,9 @@ export function ProjectEditor({
   const [draft, setDraft] = useState(base);
   const [errors, setErrors] = useState<Errors>({});
   const [resets, setResets] = useState(0);
+  const [waiting, setWaiting] = useState(NOTHING);
+  const [coverUp, setCoverUp] = useState(false);
+  const [shotsUp, setShotsUp] = useState(false);
   // Another repository has another address, and the save goes there.
   const moves = !project || draft.repo.trim() !== base.repo;
 
@@ -190,21 +207,44 @@ export function ProjectEditor({
   };
   const problem = (key: keyof Errors) => (message?: string) =>
     setErrors((now) => ({ ...now, [key]: message }));
+  const wait = (key: keyof typeof NOTHING, field?: keyof Errors) => (text: string) => {
+    setWaiting((now) => ({ ...now, [key]: text }));
+    if (field) problem(field)();
+  };
   /** When he leaves a field that has a text. */
   const leave = (key: "repo" | "title" | "order") => () =>
     draft[key].trim() && problem(key)(errorsOf(draft, others)[key]);
 
   async function save(): Promise<ActionResult> {
+    const { tag, shot, cover } = waiting;
     const wrong = errorsOf(draft, others);
-    const first = (["repo", "title", "order"] as const).find((key) => wrong[key]);
+    if (cover.trim()) wrong.picture = linkError(cover);
+    if (shot.trim()) wrong.screenshots = shotError(shot, draft.screenshots);
+    const keys = ["repo", "title", "picture", "screenshots", "order"] as const;
+    const first = keys.find((key) => wrong[key]);
     if (first) {
       setErrors((now) => ({ ...now, ...wrong }));
       document.getElementById(`f-${first}`)?.focus();
       return { ok: false, kind: "invalid", message: wrong[first]! };
     }
+    if (coverUp || shotsUp) {
+      const message = "The picture is still uploading. Save again in a moment.";
+      return { ok: false, kind: "invalid", message };
+    }
+    const full: Draft = {
+      ...draft,
+      tags: addTags(draft.tags, tag),
+      ...(cover.trim() && { coverImage: cover.trim(), art: null, artSvg: null }),
+      screenshots: shot.trim() ? [...draft.screenshots, shot.trim()] : draft.screenshots,
+    };
+    if (tag || shot || cover)
+      flushSync(() => {
+        setDraft(full);
+        setWaiting(NOTHING);
+      });
     try {
-      const result = await saveProject(project?.id ?? null, changesOf(draft, project && base));
-      if (result.ok) setBase(draft);
+      const result = await saveProject(project?.id ?? null, changesOf(full, project && base));
+      if (result.ok) setBase(full);
       return result;
     } catch (error) {
       // The save worked and the page goes to its new address.
@@ -214,17 +254,27 @@ export function ProjectEditor({
     }
   }
 
-  const { attach, ...form } = useDirtyForm({
+  const { attach, ready, ...form } = useDirtyForm({
     what: base.title || "this project",
+    id: `project:${project?.id ?? "new"}`,
+    now: { ...draft, waiting },
+    base: { ...base, waiting: NOTHING },
+    restore({ waiting: text, ...typed }) {
+      setDraft({ ...base, ...typed });
+      setWaiting(text ?? NOTHING);
+      setResets((n) => n + 1);
+    },
     save,
     discard() {
       setDraft(base);
+      setWaiting(NOTHING);
       setErrors({});
       setResets((n) => n + 1);
     },
   });
   // Most fields here are no fields of the browser, so one hidden field speaks for all of them.
-  const all = JSON.stringify(draft);
+  // An upload counts as unsaved, so leaving asks.
+  const all = JSON.stringify([draft, waiting, coverUp || shotsUp]);
   const hidden = useAnnounceValue(all);
 
   const view = useMemo(
@@ -246,7 +296,7 @@ export function ProjectEditor({
   return (
     <div className="edit">
       {/* A save that goes to another address takes this form away, so nothing may be typed then. */}
-      <form ref={attach} noValidate inert={moves && form.state === "saving"}>
+      <form ref={attach} noValidate inert={!ready || (moves && form.state === "saving")}>
         <input ref={hidden} type="hidden" name="draft" value={all} readOnly />
         <div className="set">
           <div className="pair">
@@ -293,7 +343,12 @@ export function ProjectEditor({
             optional
             hint="Press Enter or type a comma after each tag. The language comes from GitHub."
           >
-            <TagBox tags={draft.tags} onChange={(tags) => change({ tags })} />
+            <TagBox
+              tags={draft.tags}
+              text={waiting.tag}
+              setText={wait("tag")}
+              onChange={(tags) => change({ tags })}
+            />
           </Field>
           <Field
             name="kind"
@@ -319,14 +374,21 @@ export function ProjectEditor({
             drawings={drawings}
             names={names}
             error={errors.picture}
+            link={waiting.cover}
+            onLink={wait("cover", "picture")}
+            onBusy={setCoverUp}
             onError={problem("picture")}
             onPick={change}
           />
         </div>
         <div className="set">
           <ShotsField
+            key={resets}
             shots={draft.screenshots}
             error={errors.screenshots}
+            link={waiting.shot}
+            onLink={wait("shot", "screenshots")}
+            onBusy={setShotsUp}
             onError={problem("screenshots")}
             onChange={(step) => setDraft((now) => ({ ...now, screenshots: step(now.screenshots) }))}
           />

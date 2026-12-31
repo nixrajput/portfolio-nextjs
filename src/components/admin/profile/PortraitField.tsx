@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CircleAlert, CircleCheck, CloudUpload, Trash2 } from "lucide-react";
 import { setProfileAvatar } from "@/app/admin/actions";
 import { skin } from "@/components/home/AboutMotion";
@@ -25,6 +25,9 @@ const SORRY: Partial<Record<ErrorKind, string>> = {
   offline: "You are offline. Your portrait is not saved.",
   "signed-out": "You are signed out. Log in, then try again.",
 };
+
+/** The newest choice wins, also over an upload that he left running when he went to another page. */
+let turn = 0;
 
 /** XMLHttpRequest, because fetch does not tell how much is sent. */
 function upload(file: File, onPart: (part: number) => void): Promise<string> {
@@ -67,6 +70,12 @@ export function PortraitField({
   const change = useRef<HTMLButtonElement>(null);
   const quick = useQuick();
   const busy = part !== null;
+  useEffect(() => {
+    if (!busy) return;
+    const stop = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", stop);
+    return () => removeEventListener("beforeunload", stop);
+  }, [busy]);
 
   async function take(file: File) {
     setDone(false);
@@ -77,10 +86,12 @@ export function PortraitField({
       const size = (file.size / MB).toFixed(1);
       return setError({ text: `This photo has ${size} MB. Choose one up to ${MAX_MB} MB.` });
     }
+    const mine = ++turn;
     setPart(0);
     let kind: ErrorKind | null = null;
     try {
       const next = await upload(file, setPart);
+      if (mine !== turn) return;
       const result = await answerOf(() => setProfileAvatar(next));
       if (result.ok) {
         onSaved(next);
@@ -92,16 +103,20 @@ export function PortraitField({
       kind = errorKind(cause);
     }
     setPart(null);
-    if (!kind) return;
+    if (!kind || mine !== turn) return;
+    const text = SORRY[kind] ?? "We couldn't save your portrait. Try again.";
+    // He went to another page meanwhile.
+    if (!input.current) return toast(text);
     if (kind === "signed-out") await askSignedOut();
     setError({
-      text: SORRY[kind] ?? "We couldn't save your portrait. Try again.",
+      text,
       again: () => void take(file),
     });
   }
 
   function remove() {
     const old = url;
+    turn++;
     setDone(false);
     setError(null);
     // The button goes away, and the focus would go with it.

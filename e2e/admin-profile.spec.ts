@@ -19,8 +19,9 @@ test.beforeEach(async ({ context, page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 test.afterEach(async () => {
-  const { id, name, bio, avatar_url, section_visibility } = before;
-  await sql`update profile set name = ${name}, bio = ${bio}, avatar_url = ${avatar_url},
+  const { id, name, bio, hero_tagline, avatar_url, section_visibility } = before;
+  await sql`update profile set name = ${name}, bio = ${bio},
+    hero_tagline = ${hero_tagline}, avatar_url = ${avatar_url},
     section_visibility = ${sql.json(section_visibility)} where id = ${id}`;
 });
 test.afterAll(async () => {
@@ -112,6 +113,140 @@ test("the portrait saves at once, and Save never puts an older value back", asyn
     avatar_url: NEW,
     section_visibility: { faq: false },
   });
+});
+
+test("leaving during an upload of the portrait never loses it in silence", async ({ page }) => {
+  let end: (status: number) => void = () => {};
+  const holdUpload = async () => {
+    const held = new Promise<number>((resolve) => (end = resolve));
+    await page.route("**/api/admin/upload", async (route) => {
+      const status = await held;
+      const url = "https://nixrajput.com/images/nikhil.png";
+      await route.fulfill({ status, json: { url } }).catch(() => {});
+    });
+  };
+  const choose = () =>
+    page
+      .getByLabel("Choose a portrait")
+      .setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from("x") });
+
+  await holdUpload();
+  await visit(page, "/admin/profile");
+  await choose();
+  await expect(page.getByRole("button", { name: "Uploading" })).toBeVisible();
+  await expect(page.locator(".portrait").getByRole("button", { name: "Remove" })).toHaveCount(0);
+  // Closing or loading the page anew would stop the upload, so the browser asks.
+  let asked = "";
+  page.once("dialog", (d) => {
+    asked = d.type();
+    void d.dismiss();
+  });
+  await page.locator(".portrait h2").click();
+  await page.evaluate(() => location.reload()).catch(() => {});
+  await expect.poll(() => asked).toBe("beforeunload");
+
+  // Another page of the panel does not stop it. A failure is told there.
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  await expect(page).toHaveURL("/admin/faqs");
+  end(500);
+  await expect(page.locator("#toasts")).toContainText("We couldn't save your portrait");
+  expect((await row()).avatar_url).toBe(before.avatar_url);
+});
+
+test("an older upload never replaces a newer portrait", async ({ page }) => {
+  const url = (name: string) => `https://nixrajput.com/images/zz-${name}.png`;
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  let sent = 0;
+  await page.route("**/api/admin/upload", async (route) => {
+    const older = ++sent === 1;
+    if (older) await held;
+    await route.fulfill({ status: 201, json: { url: url(older ? "older" : "newer") } });
+  });
+  const choose = () =>
+    page
+      .getByLabel("Choose a portrait")
+      .setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from("x") });
+  await visit(page, "/admin/profile");
+  await choose();
+  await expect(page.getByRole("button", { name: "Uploading" })).toBeVisible();
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  await expect(page).toHaveURL("/admin/faqs");
+  await page.locator('.side a[href="/admin/profile"]').click();
+  await choose();
+  await expect(page.locator("#toasts")).toContainText("Portrait saved");
+  const answered = page.waitForResponse("**/api/admin/upload");
+  arrive();
+  await answered;
+  // A save after it, so that a late write would be there too.
+  await page.getByLabel("Name", { exact: true }).fill("zz later");
+  await save(page);
+  await expect(state(page)).toContainText("Saved at");
+  expect((await row()).avatar_url).toBe(url("newer"));
+});
+
+test("back and forward keep the typed profile until it is saved or discarded", async ({ page }) => {
+  await visit(page, "/admin", { frame: false });
+  await page.locator('.side a[href="/admin/profile"]').click();
+  const bio = page.getByLabel("Bio");
+  await bio.fill("zz a bio that took an hour");
+  await page.goBack();
+  await expect(page).toHaveURL("/admin");
+  await page.goForward();
+  await expect(bio).toHaveValue("zz a bio that took an hour");
+  await expect(state(page)).toContainText("Unsaved changes");
+  await expect(page.frameLocator(".site-frame iframe").locator("#about .bio")).toContainText(
+    "zz a bio that took an hour",
+  );
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(bio).toHaveValue(before.bio);
+  await page.goBack();
+  await expect(page).toHaveURL("/admin");
+  await page.goForward();
+  await expect(bio).toHaveValue(before.bio);
+  await expect(page.locator(".savebar")).toHaveCount(0);
+});
+
+test("a save that fails after a click on another page asks first", async ({ page }) => {
+  await visit(page, "/admin/profile");
+  let cut = () => {};
+  const held = new Promise<void>((done) => (cut = done));
+  await page.route("**/admin/profile", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await held;
+    await route.abort();
+  });
+  await page.getByLabel("Bio").fill("zz not saved");
+  await save(page);
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  cut();
+  await expect(page.getByRole("alertdialog")).toContainText("Leave without saving?");
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.getByLabel("Bio")).toHaveValue("zz not saved");
+});
+
+test("nothing can be typed that React would not hear", async ({ page }) => {
+  let start = () => {};
+  const held = new Promise<void>((done) => (start = done));
+  await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  await page.goto("/admin/profile", { waitUntil: "commit" });
+  const fields = [page.getByLabel("Name", { exact: true }), page.getByLabel("Bio")];
+  await expect(fields[0]!).toBeVisible();
+  for (const field of fields) {
+    await field.focus();
+    await page.keyboard.type("early ");
+  }
+  const early = await Promise.all(fields.map((field) => field.inputValue()));
+  start();
+  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await page.getByLabel("Line above your name").fill("zz late");
+  expect(await Promise.all(fields.map((field) => field.inputValue()))).toEqual(early);
+  await save(page);
+  await expect(state(page)).toContainText("Saved at");
+  expect(await row()).toMatchObject({ name: early[0]!.trim(), bio: early[1]!.trim() });
 });
 
 test("the portrait opens in the full view of the home page", async ({ page }) => {

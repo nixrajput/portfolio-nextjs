@@ -10,6 +10,7 @@ import { ask } from "../kit/Ask";
 import { EmptyState } from "../kit/EmptyState";
 import { Hand } from "../kit/Hand";
 import { Note } from "../kit/Note";
+import { forget, kept } from "../kept";
 import { useDelete } from "../useDelete";
 import { useReorder } from "../useReorder";
 import type { Field, Input, Values } from "./fields";
@@ -139,6 +140,20 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
   const changed = useRef<T["id"] | null>(null);
   const remove = useDelete();
 
+  const nameOf = (row?: T) => `${one}:${row?.id ?? "new"}`;
+  const close = (row?: T) => {
+    forget(nameOf(row));
+    setOpen(null);
+  };
+  // He left an open dialog with the back button, and here he is again.
+  useEffect(() => {
+    const all = [undefined, ...rows];
+    const at = all.findIndex((row) => kept(nameOf(row), {}));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows it
+    if (at >= 0) setOpen({ row: all[at] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, []);
+
   // A saved card can stand in another group, and a deleted one is gone: the focus goes with it.
   useEffect(() => {
     if (open || going !== null || changed.current === null) return;
@@ -162,7 +177,7 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
     });
     if (answer !== "yes") return;
     changed.current = row.id;
-    setOpen(null);
+    close(row);
     setGoing(row.id);
     await remove(() => actions.remove(row.id));
     setGoing(null);
@@ -260,6 +275,7 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
       )}
       {open ? (
         <RecordDialog
+          id={nameOf(row)}
           one={one}
           fields={fields}
           row={row}
@@ -271,7 +287,7 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
             return row ? actions.update(row.id, input) : actions.create(input);
           }}
           onDelete={row && (() => void drop(row))}
-          onClose={() => setOpen(null)}
+          onClose={() => close(row)}
         />
       ) : null}
     </>

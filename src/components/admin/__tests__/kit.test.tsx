@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -5,7 +6,7 @@ import { Ask } from "../kit/Ask";
 import { Note, PageNote } from "../kit/Note";
 import { SaveBar } from "../kit/SaveBar";
 import { toast, Toasts } from "../kit/Toasts";
-import { useDirtyForm } from "../useDirtyForm";
+import { mayLeave, useDirtyForm } from "../useDirtyForm";
 import type { ActionResult } from "@/lib/admin-error";
 
 vi.mock("next/navigation", () => ({
@@ -54,12 +55,34 @@ describe("toasts", () => {
   });
 });
 
-function Dirty({ save }: { save: () => Promise<ActionResult> }) {
-  const { attach, ...form } = useDirtyForm({ what: "your profile", save });
+function Dirty({
+  save,
+  id = "one",
+  saved = "Nikhil",
+}: {
+  save: () => Promise<ActionResult>;
+  id?: string;
+  saved?: string;
+}) {
+  const [name, setName] = useState(saved);
+  const { attach, ready, ...form } = useDirtyForm({
+    what: "your profile",
+    id,
+    now: { name },
+    base: { name: saved },
+    restore: (typed) => setName(typed.name ?? saved),
+    save,
+    discard: () => setName(saved),
+  });
   return (
     <>
-      <form ref={attach}>
-        <input name="name" aria-label="Name" defaultValue="Nikhil" />
+      <form ref={attach} inert={!ready}>
+        <input
+          name="name"
+          aria-label="Name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       </form>
       <SaveBar form={form} />
       <Ask />
@@ -114,10 +137,68 @@ describe("the save bar", () => {
     await userEvent.type(screen.getByLabelText("Name"), "!");
     const moved = fireEvent.click(screen.getByRole("link", { name: "FAQs" }));
     expect(moved).toBe(false);
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Leave without saving?");
+    await screen.findByRole("alertdialog", { name: "Leave without saving?" });
     const stay = screen.getByRole("button", { name: "Keep editing" });
     await waitFor(() => expect(stay).toHaveFocus());
     await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+
+describe("unsaved text", () => {
+  const name = () => screen.getByLabelText("Name");
+  const answer = () => {
+    let end!: (result: ActionResult) => void;
+    const save = vi.fn(() => new Promise<ActionResult>((resolve) => (end = resolve)));
+    return { save, end: (result: ActionResult) => act(async () => end(result)) };
+  };
+
+  it("comes back with its form, and never in the form of another record", async () => {
+    const first = render(<Dirty save={vi.fn()} />);
+    await userEvent.type(name(), "!");
+    first.unmount();
+
+    const other = render(<Dirty save={vi.fn()} id="two" saved="Grace" />);
+    expect(name()).toHaveValue("Grace");
+    expect(screen.queryByRole("status")).toBeNull();
+    other.unmount();
+
+    const again = render(<Dirty save={vi.fn()} />);
+    expect(name()).toHaveValue("Nikhil!");
+    expect(screen.getByRole("status")).toHaveTextContent("Unsaved changes");
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    again.unmount();
+    render(<Dirty save={vi.fn()} />);
+    expect(name()).toHaveValue("Nikhil");
+  });
+
+  it("is gone when a save ends after the form went away", async () => {
+    const { save, end } = answer();
+    const view = render(<Dirty save={save} />);
+    await userEvent.type(name(), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    view.unmount();
+    expect(sessionStorage).toHaveLength(1);
+    await end({ ok: true });
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("leaving waits for a save that runs, and asks only when it failed", async () => {
+    const { save, end } = answer();
+    render(<Dirty save={save} />);
+    await userEvent.type(name(), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    let left = mayLeave();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await end(fail("server", "x"));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Leave without saving?");
+    await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(await left).toBe(false);
+
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    left = mayLeave();
+    await end({ ok: true });
+    expect(await left).toBe(true);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

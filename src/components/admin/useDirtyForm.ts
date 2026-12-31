@@ -1,20 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { answerOf, type ActionResult, type Failure } from "@/lib/admin-error";
 import { ask, askSignedOut } from "./kit/Ask";
+import { toast } from "./kit/Toasts";
+import { forget, kept, useKeep } from "./kept";
 import { serialize } from "./serialize";
 
 export type DirtyState = "clean" | "dirty" | "saving" | "saved" | "failed";
 
-type Guard = { what: string; save: () => Promise<boolean> };
+type Guard = {
+  what: string;
+  save(): Promise<boolean>;
+  /** Waits for a save that runs. True: nothing is left to save. */
+  settled(): Promise<boolean>;
+  lose(): void;
+};
 let guard: Guard | null = null;
 
 /** Unsaved changes: save, throw away or stay. False means: stay on the page. */
 export async function mayLeave(): Promise<boolean> {
   if (!guard) return true;
-  const { what, save } = guard;
+  const { what, save, settled, lose } = guard;
+  if (await settled()) return true;
   const answer = await ask({
     title: "Leave without saving?",
     text: `Your changes to ${what} are not saved yet.`,
@@ -27,16 +36,27 @@ export async function mayLeave(): Promise<boolean> {
   if (answer === "save") return save();
   if (answer !== "lose") return false;
   guard = null;
+  lose();
   return true;
 }
+
+const never = () => () => {};
 
 /**
  * The life of a form: clean, dirty, saving, saved or failed. Take "attach" out, put it on the
  * <form> as its ref, and give the rest to <SaveBar>. A field that JavaScript writes must send a
- * bubbling "input" event (useAnnounceValue), and "discard" has to set back its state.
+ * bubbling "input" event (useAnnounceValue), and "discard" has to set back its state. Keep the form
+ * "inert" until "ready", because React does not hear what is typed before it starts.
  */
-export function useDirtyForm(options: {
+export function useDirtyForm<T extends object>(options: {
   what: string;
+  /** Names the record. Its unsaved text is kept under this name. */
+  id: string;
+  now: T;
+  /** What the server has. */
+  base: T;
+  /** Puts text back that he typed before he left with the back button. */
+  restore(typed: Partial<T>): void;
   save(): Promise<ActionResult | void>;
   discard?(): void;
 }) {
@@ -45,52 +65,81 @@ export function useDirtyForm(options: {
   const form = useRef<HTMLFormElement | null>(null);
   const clean = useRef("");
   const busy = useRef(false);
+  const running = useRef<Promise<boolean> | null>(null);
   const latest = useRef(options);
   useEffect(() => {
     latest.current = options;
   });
   const router = useRouter();
+  const ready = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+  useKeep(options.id, options.now, options.base);
 
   const differs = () => !!form.current && serialize(form.current) !== clean.current;
 
-  const save = useCallback(async (): Promise<boolean> => {
-    if (busy.current) return false;
-    busy.current = true;
-    setState("saving");
-    const sent = form.current ? serialize(form.current) : "";
-    const result = await answerOf(() => latest.current.save());
-    busy.current = false;
-    if (result.ok) {
-      // What he typed while it saved stays unsaved.
-      clean.current = sent;
-      setState(differs() ? "dirty" : "saved");
-      return true;
-    }
-    setFailure(result);
-    setState("failed");
-    if (result.kind === "signed-out") await askSignedOut();
-    return false;
+  const save = useCallback((): Promise<boolean> => {
+    const run = async () => {
+      busy.current = true;
+      setState("saving");
+      const answer = answerOf(() => latest.current.save());
+      // Not before: "save" can still put a waiting text in its place.
+      const sent = form.current ? serialize(form.current) : "";
+      const result = await answer;
+      busy.current = false;
+      if (result.ok) {
+        // What he typed while it saved stays unsaved.
+        clean.current = sent;
+        const newer = differs();
+        setState(newer ? "dirty" : "saved");
+        // The form can be gone by now, and then useKeep does not do it.
+        if (!newer) forget(latest.current.id);
+        return true;
+      }
+      setFailure(result);
+      setState("failed");
+      if (!form.current?.isConnected)
+        toast(`We couldn't save ${latest.current.what}. Open it again to find your changes.`);
+      else if (result.kind === "signed-out") await askSignedOut();
+      return false;
+    };
+    running.current ??= run().finally(() => {
+      running.current = null;
+    });
+    return running.current;
   }, []);
 
   const attach = useCallback(
     (element: HTMLFormElement | null) => {
       form.current = element;
       if (!element) return;
+      // Some browsers put old text back into the fields, and React does not know it.
+      element.reset();
       clean.current = serialize(element);
-      const check = () => {
-        if (busy.current) return;
+      const { id, base, restore } = latest.current;
+      const typed = kept(id, base);
+      if (typed) {
+        restore(typed);
+        setState("dirty");
+      }
+      const check = (e: Event) => {
+        if (busy.current || !element.contains(e.target as Node)) return;
         setState((was) => (differs() ? (was === "failed" ? was : "dirty") : "clean"));
       };
       const submit = (e: Event) => {
         e.preventDefault();
         if (differs()) void save();
       };
-      element.addEventListener("input", check);
-      element.addEventListener("change", check);
+      // On the window, so that React hears the event first. A new state before that would draw the
+      // old text over the typed one.
+      addEventListener("input", check);
+      addEventListener("change", check);
       element.addEventListener("submit", submit);
       return () => {
-        element.removeEventListener("input", check);
-        element.removeEventListener("change", check);
+        removeEventListener("input", check);
+        removeEventListener("change", check);
         element.removeEventListener("submit", submit);
       };
     },
@@ -104,6 +153,8 @@ export function useDirtyForm(options: {
   }, []);
 
   const dirty = state === "dirty" || state === "failed";
+  // A save that runs can fail.
+  const guarded = dirty || state === "saving";
 
   useEffect(() => {
     if (state !== "saved") return;
@@ -112,13 +163,21 @@ export function useDirtyForm(options: {
   }, [state]);
 
   useEffect(() => {
-    if (!dirty) return;
-    const mine: Guard = { what: latest.current.what, save };
+    if (!guarded) return;
+    const mine: Guard = {
+      what: latest.current.what,
+      save,
+      async settled() {
+        await running.current;
+        return !form.current?.isConnected || !differs();
+      },
+      lose: () => forget(latest.current.id),
+    };
     guard = mine;
     const unload = (e: BeforeUnloadEvent) => e.preventDefault();
     // In the capture phase, so that next/link does not move first.
-    // shortcut: the back button of the browser leaves without the question. The App Router has no
-    // event that can stop it.
+    // The back button leaves without the question, because the App Router has no event that can
+    // stop it. The text comes back with the form (useKeep).
     const click = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.<HTMLAnchorElement>("a[href]");
       if (!link || link.target === "_blank" || e.defaultPrevented || e.button) return;
@@ -136,10 +195,11 @@ export function useDirtyForm(options: {
       removeEventListener("beforeunload", unload);
       document.removeEventListener("click", click, true);
     };
-  }, [dirty, save, router]);
+  }, [guarded, save, router]);
 
   return {
     attach,
+    ready,
     dirty,
     state,
     failure,
@@ -149,4 +209,4 @@ export function useDirtyForm(options: {
   };
 }
 
-export type DirtyForm = Omit<ReturnType<typeof useDirtyForm>, "attach">;
+export type DirtyForm = Omit<ReturnType<typeof useDirtyForm>, "attach" | "ready">;
