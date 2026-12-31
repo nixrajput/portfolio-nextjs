@@ -160,6 +160,12 @@ jobs:
           AUTH_SECRET: ci-dummy-secret
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
 
+      # Playwright hides the scrollbar, but on Linux Chromium keeps its 15px free. No visitor has that.
+      - name: Take the scrollbar gutter out of the built CSS
+        run: |
+          grep -rl 'scrollbar-gutter:stable' .next/static > gutter.txt
+          xargs sed -i 's/scrollbar-gutter:stable/scrollbar-gutter:auto/g' < gutter.txt
+
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
 
