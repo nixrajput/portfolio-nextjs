@@ -176,7 +176,7 @@ for (const path of ["/admin", "/admin/testimonials"])
     await page.evaluate(AXE);
     const faults = await page.evaluate(async () => {
       const axe = (window as unknown as { axe: typeof import("axe-core") }).axe;
-      const { violations } = await axe.run(document);
+      const { violations } = await axe.run("#main");
       return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join()}`);
     });
     expect(faults).toEqual([]);

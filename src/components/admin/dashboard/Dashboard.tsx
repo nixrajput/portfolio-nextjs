@@ -92,13 +92,10 @@ export function Dashboard({ data }: { data: DashboardData }) {
         {picks.length ? (
           <div className="shelf">
             {picks.map((p, i) => (
-              <Link
-                key={p.repo}
-                href={`/admin/projects/${p.repo}`}
-                aria-label={`${i + 1} ${p.title}`}
-                data-card={p.repo}
-              >
-                <ProjectArt {...p} sizes="(min-width: 760px) 25vw, 50vw" />
+              <Link key={p.repo} href={`/admin/projects/${p.repo}`} data-card={p.repo}>
+                <div aria-hidden>
+                  <ProjectArt {...p} sizes="(min-width: 760px) 25vw, 50vw" />
+                </div>
                 <small>{i + 1}</small> {p.title}
               </Link>
             ))}
