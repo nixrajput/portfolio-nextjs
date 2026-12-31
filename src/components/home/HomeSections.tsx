@@ -1,22 +1,19 @@
-import nextDynamic from "next/dynamic";
 import { Bar } from "@/components/navbar/Bar";
 import { Footer } from "@/components/layout/Footer";
 import type { HomeData } from "@/lib/home-data";
 import { Drop } from "./Drop";
 import { Hero } from "./Hero";
-
-// One chunk for each section below the first screen.
-const About = nextDynamic(() => import("./About"));
-const Skills = nextDynamic(() => import("./Skills"));
-const Experience = nextDynamic(() => import("./Experience"));
-const Projects = nextDynamic(() => import("./Projects"));
-const Services = nextDynamic(() => import("./Services"));
-const Testimonials = nextDynamic(() =>
-  import("@/components/sections/Testimonials").then((m) => m.Testimonials),
-);
-const Support = nextDynamic(() => import("./Support"));
-const Faq = nextDynamic(() => import("@/components/sections/Faq"));
-const Contact = nextDynamic(() => import("./Contact"));
+// In the order of the page, which is also the order of their CSS. Not next/dynamic: it saves nothing
+// here, and with the preview it makes the public page load the code of each section twice.
+import About from "./About";
+import Skills from "./Skills";
+import Experience from "./Experience";
+import Projects from "./Projects";
+import Services from "./Services";
+import { Testimonials } from "@/components/sections/Testimonials";
+import Support from "./Support";
+import Faq from "@/components/sections/Faq";
+import Contact from "./Contact";
 
 /** The sections that carry a number, in the order of the page. 01 is the first screen. */
 const NUMBERED = [

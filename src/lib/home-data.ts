@@ -19,6 +19,7 @@ import {
   type SocialRow,
   type TestimonialRow,
 } from "@/lib/queries";
+import { emailOf } from "@/lib/socials";
 
 /** Everything the home page shows. Plain values, so a client part can get it too. */
 export type HomeData = {
@@ -42,10 +43,13 @@ export type HomeData = {
   email: string;
 };
 
-/** A hidden section runs no query. Socials and funding feed the bar, the hero and the footer. */
-export async function loadHome(): Promise<HomeData> {
+/**
+ * A hidden section runs no query. Socials and funding feed the bar, the hero and the footer.
+ * `hidden` loads the hidden sections too. Only for the preview, behind the check of the session.
+ */
+export async function loadHome({ hidden = false } = {}): Promise<HomeData> {
   const { name, bio, roles, avatarUrl, heroTagline, stats, sectionVisibility } = await getProfile();
-  const show = (id: string) => sectionVisibility[id] !== false;
+  const show = (id: string) => hidden || sectionVisibility[id] !== false;
 
   const [projects, experiences, skills, services, testimonials, faqs, socials, funding, tagline] =
     await Promise.all([
@@ -60,8 +64,6 @@ export async function loadHome(): Promise<HomeData> {
       getRandomTagline(),
     ]);
 
-  const link = socials.find((s) => s.platform.toLowerCase() === "email")?.url ?? "";
-
   return {
     visible: sectionVisibility,
     tagline,
@@ -74,6 +76,6 @@ export async function loadHome(): Promise<HomeData> {
     funding,
     faqs,
     socials,
-    email: /^mailto:/i.test(link) ? link.slice("mailto:".length) : "",
+    email: emailOf(socials),
   };
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keep, kept, NOTE_MOVES } from "./place";
+import { keep, kept, NOTE_MOVES, returned } from "./place";
 
 const navigation = (type: string) =>
   vi
@@ -29,5 +29,20 @@ describe("the place of the visitor", () => {
     }
     navigation("navigate");
     expect(kept("list")).toBeNull();
+  });
+
+  it("is neither written nor read in the preview of the admin panel", () => {
+    navigation("reload");
+    keep("list", { y: 5 });
+    const before = { ...sessionStorage };
+    history.replaceState(null, "", "/preview");
+    try {
+      expect(returned()).toBe(false);
+      expect(kept("list")).toBeNull();
+      keep("list", { y: 9 });
+      expect({ ...sessionStorage }).toEqual(before);
+    } finally {
+      history.replaceState(null, "", "/");
+    }
   });
 });

@@ -1,0 +1,11 @@
+@layer theme, base, components, utilities;
+
+/* The home page in the frame of the admin panel. */
+@layer components {
+  .framed :is(.skip, .up) {
+    display: none;
+  }
+  html:has(.framed) {
+    scrollbar-width: none;
+  }
+}

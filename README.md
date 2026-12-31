@@ -208,7 +208,7 @@ The admin panel is at `/admin` and requires authentication via GitHub OAuth.
 - After signing in you have access to CRUD tabs for profile, projects, experiences, skills, services, social links, taglines, FAQs, and funding links.
 - The profile editor manages your name, bio, hero role marquee, "Currently" tagline, resume link, and avatar (upload or URL). Skill icons are uploaded or URL-pasted per skill.
 - The projects editor curates which repos appear and how: title, blurb, tags, order, featured/hidden flags, a cover image, and up to six screenshots for the quick view. `order` doubles as the showcase ranking - the leading featured rows get the large cells above the grid, and the rest keep a "Featured" badge inside it.
-- Settings controls per-section visibility. A hidden section runs no query and never loads its chunk, so hiding one also makes the page lighter.
+- Settings controls per-section visibility. A hidden section runs no query and sends no content, so hiding one also makes the page lighter.
 - Testimonial submissions appear in a moderation queue. Approve a testimonial to make it visible on the site; reject to discard it.
 
 Image uploads (avatar, skill icons, project cover and screenshots) require `BLOB_READ_WRITE_TOKEN` to be set.

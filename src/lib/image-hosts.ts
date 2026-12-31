@@ -1,3 +1,6 @@
+/** Shown when the profile has no portrait yet. Served from public/. */
+export const FALLBACK_AVATAR = "/images/nikhil.png";
+
 // Mirrors the hostnames in next.config.js `images.remotePatterns` by hand, because a Next config
 // is not safely importable into runtime app code. image-hosts.test.ts derives its expectations
 // from that config, so the two cannot drift - the same guard brand.ts uses against globals.css.

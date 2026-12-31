@@ -17,11 +17,8 @@ import { getProjects } from "@/lib/projects";
 import type { MergedProject } from "@/lib/projects";
 import { getCachedUserStats } from "@/lib/github-cache";
 import { professionalYears } from "@/lib/experience";
+import { FALLBACK_AVATAR } from "@/lib/image-hosts";
 import type { VoiceView } from "@/components/testimonials/Voice";
-
-// Bundled asset shown when the profile has no avatar set yet (e.g. before the
-// admin uploads one). Served from `public/`, so a relative src is correct here.
-const FALLBACK_AVATAR = "/images/nikhil.png";
 
 // GitHub account backing the live stats (same owner as the curated repos).
 const GITHUB_USERNAME = "nixrajput";

@@ -66,6 +66,14 @@ describe("loadHome", () => {
     expect(data.visible.faq).toBe(false);
   });
 
+  it("the preview gets the hidden sections too, and still knows that they are hidden", async () => {
+    given({ projects: false, faq: false });
+    const data = await loadHome({ hidden: true });
+    expect(getProjectsMerged).toHaveBeenCalledOnce();
+    expect(getFaqs).toHaveBeenCalledOnce();
+    expect(data.visible).toEqual({ projects: false, faq: false });
+  });
+
   it('top picks carry the drawing, all others { type: "later" }', async () => {
     given({});
     const project = { repo: "siphon", title: "Siphon", tags: [], coverImage: null, art: "siphon" };

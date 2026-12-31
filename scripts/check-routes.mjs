@@ -146,6 +146,26 @@ await group("/admin redirects anonymous requests and leaks no curated data", asy
   }
 });
 
+// The one page that may stand in a frame. It shows hidden sections, so it has a gate of its own.
+await group("/preview redirects anonymous requests, and no other page can be framed", async () => {
+  const res = await fetch(`${base}/preview`, { redirect: "manual" });
+  if (res.status !== 307 || res.headers.get("location") !== "/login") {
+    fail(`/preview (${res.status}) did not redirect to /login`);
+  }
+  for (const [path, parents] of [
+    ["/", "'none'"],
+    ["/login", "'none'"],
+    ["/admin", "'none'"],
+    ["/preview", "'self'"],
+  ]) {
+    const { headers } = await fetch(`${base}${path}`, { redirect: "manual" });
+    const policy = headers.get("content-security-policy") ?? "";
+    if (!policy.includes(`frame-ancestors ${parents}`)) {
+      fail(`${path} does not have the policy frame-ancestors ${parents}`);
+    }
+  }
+});
+
 // Vercel serves this only in production, so a local 404 is expected; only a wrong redirect
 // is actionable.
 {
