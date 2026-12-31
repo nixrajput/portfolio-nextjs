@@ -91,6 +91,25 @@ describe("testimonials", () => {
     expect(screen.getAllByText("Maybe sent twice")).toHaveLength(2);
   });
 
+  it("the links of the sender can be opened before the decision, web addresses only", () => {
+    const links = [
+      { kind: "linkedin", url: "https://www.linkedin.com/in/zz-ann" },
+      { kind: "website", url: "http://example.test" },
+      { kind: "github", url: "javascript:alert(1)" },
+    ] as const;
+    render(page([word("Ann", { voice: { ...word("Ann").voice, links: [...links] } })]));
+    // The picture of the card is inert, so only the links beside it can be used.
+    const inCard = within(document.querySelector<HTMLElement>(".read")!).getAllByRole("link");
+    const usable = inCard.filter((a) => !a.closest("[inert]"));
+    expect(usable.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["LinkedIn", "https://www.linkedin.com/in/zz-ann"],
+      ["Website", "http://example.test"],
+    ]);
+    expect(usable[0]).toHaveAccessibleName("LinkedIn: Ann");
+    expect(usable[0]).toHaveAttribute("target", "_blank");
+    expect(usable[0]).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
   it("Published and Rejected: each has its own actions", async () => {
     render(page(ALL));
     await userEvent.click(tab("Published"));

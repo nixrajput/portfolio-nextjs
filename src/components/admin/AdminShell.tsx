@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { AppearanceMenu } from "@/components/navbar/AppearanceMenu";
-import { BrandInitialsAvatar } from "@/components/ui/avatar";
+import { BrandInitialsAvatar, initialsFromName } from "@/components/ui/avatar";
 import { pill } from "@/lib/liquid/pill";
 import { Ask, Modal } from "./kit/Ask";
 import { PageNote } from "./kit/Note";
@@ -157,6 +157,8 @@ function Account({
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // A button that shows initials has them in its name, for voice control.
+  const initials = initialsFromName(name);
 
   useEffect(() => {
     if (!open) return;
@@ -183,7 +185,7 @@ function Account({
         ref={button}
         type="button"
         className="round wet"
-        aria-label="Account"
+        aria-label={initials ? `${initials}, account` : "Account"}
         aria-expanded={open}
         aria-controls="account"
         onClick={() => setOpen((o) => !o)}

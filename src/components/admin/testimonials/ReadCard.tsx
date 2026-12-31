@@ -3,10 +3,20 @@ import { RealSize } from "@/components/real/RealSize";
 import { Voice } from "@/components/testimonials/Voice";
 import type { ShownWord, WordActs } from "./useWords";
 
+const SITES = {
+  linkedin: "LinkedIn",
+  github: "GitHub",
+  x: "X",
+  instagram: "Instagram",
+  website: "Website",
+} as const;
+
 /** A testimonial as it looks on the site, what only the admin may know, and what to do with it. */
 export function ReadCard({ word, acts }: { word: ShownWord; acts: WordActs }) {
   const { status, featured, twice, email, sent, leaving, voice } = word;
   const { name, relationship, content } = voice;
+  // The sender typed these, so only a web address becomes a link.
+  const links = voice.links.filter(({ url }) => /^https?:\/\//i.test(url));
   return (
     <li className="read" aria-busy={leaving}>
       {/* The picture of the card is inert, so a screen reader gets the words here. */}
@@ -18,6 +28,22 @@ export function ReadCard({ word, acts }: { word: ShownWord; acts: WordActs }) {
           </div>
         </div>
       </RealSize>
+      {links.length > 0 ? (
+        <div className="facts">
+          {links.map(({ kind, url }) => (
+            <a
+              key={kind}
+              className="link wet"
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${SITES[kind]}: ${name}`}
+            >
+              {SITES[kind]}
+            </a>
+          ))}
+        </div>
+      ) : null}
       <div className="facts">
         {featured ? (
           <span className="tag">
