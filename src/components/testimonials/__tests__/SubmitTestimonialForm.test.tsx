@@ -136,6 +136,46 @@ describe("SubmitTestimonialForm", () => {
     }
   });
 
+  it("a form that comes after a failed send tells of it, until the next send", async () => {
+    const reply = held();
+    const first = render(<SubmitTestimonialForm />);
+    fill();
+    await send(first.container);
+    first.unmount();
+    await reply({ ok: false, status: 429 });
+
+    const second = render(<SubmitTestimonialForm />);
+    expect(problem()).toHaveTextContent("Too many tries");
+    expect(screen.getByText("Your testimonial was not sent")).toBeInTheDocument();
+    second.unmount();
+
+    fetchMock.mockResolvedValue({ ok: true, status: 201 });
+    const third = render(<SubmitTestimonialForm />);
+    expect(problem()).toHaveTextContent("Too many tries");
+    fill();
+    await send(third.container);
+    third.unmount();
+
+    render(<SubmitTestimonialForm />);
+    expect(problem()).toBeEmptyDOMElement();
+  });
+
+  it("does not say that a visitor is offline who is back", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fetchMock.mockRejectedValue(new TypeError("offline"));
+    const first = render(<SubmitTestimonialForm />);
+    fill();
+    await send(first.container);
+    first.unmount();
+
+    onLine.mockReturnValue(true);
+    render(<SubmitTestimonialForm />);
+    expect(problem()).toHaveTextContent("Something went wrong. Try again.");
+    expect(problem()).not.toHaveTextContent("offline");
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(problem()).toBeEmptyDOMElement();
+  });
+
   it.each([
     [400, { error: "Choose a photo up to 5 MB." }, "Choose a photo up to 5 MB."],
     [429, { error: "x" }, "Too many tries"],
@@ -178,7 +218,9 @@ describe("SubmitTestimonialForm", () => {
     first.unmount();
 
     render(<SubmitTestimonialForm />);
-    expect(screen.getByText("We kept your text")).toBeInTheDocument();
+    expect(
+      screen.getByText("Enter your email again, and add your photo if you had one."),
+    ).toBeInTheDocument();
     expect(field("Your name").value).toBe("Jane Smith");
     expect(field("Your email").value).toBe("");
   });
