@@ -151,6 +151,10 @@
     }
   }
   @media (max-width: 359px) {
+    /* "Collaboration" fills its place to the last pixel, and Linux and Android draw text wider. */
+    .skill {
+      letter-spacing: -0.025em;
+    }
     .dew {
       width: 58px;
       height: 58px;
