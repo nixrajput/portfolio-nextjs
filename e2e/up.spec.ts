@@ -171,9 +171,19 @@ test("a click sends the drop upwards", async ({ page }) => {
   await open(page);
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
   await expect(up(page)).toBeVisible();
+  // The class is there for 700 ms only, and a busy machine can look too late. So each change of it
+  // is written down from before the click.
+  await up(page).evaluate((el) => {
+    const seen: boolean[] = ((window as unknown as { went: boolean[] }).went = []);
+    new MutationObserver(() => seen.push(el.classList.contains("go"))).observe(el, {
+      attributeFilter: ["class"],
+    });
+  });
   await link(page).click();
-  await expect(up(page)).toHaveClass(/\bgo\b/);
-  await expect(up(page)).not.toHaveClass(/\bgo\b/);
+  const went = () => page.evaluate(() => (window as unknown as { went: boolean[] }).went);
+  // It leaves, and then it is back.
+  await expect.poll(async () => (await went()).includes(true)).toBe(true);
+  await expect.poll(async () => (await went()).at(-1)).toBe(false);
 });
 
 /** What lies under the button, while the page goes up from its end in steps. */
