@@ -342,8 +342,9 @@ for (const size of [
       await page.setViewportSize(size);
       await open(page);
       await look(page);
-      await page.getByRole("button", { name: "Next testimonial" }).click();
       const second = (await names(page))[1];
+      // By its name: the voices also change by themselves, so "Next" can lead further.
+      await section(page).getByRole("button", { name: second, exact: true }).click();
       await expect(shownName(page)).toHaveText(second);
       // Below the section: the height above the visitor is what the script changes.
       await section(page).evaluate((el) =>
