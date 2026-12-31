@@ -133,6 +133,30 @@ test("a save that fails after a click on another page asks first", async ({ page
   await expect(page.getByLabel("Bio")).toHaveValue("zz not saved");
 });
 
+test("nothing can be typed that React would not hear", async ({ page }) => {
+  let start = () => {};
+  const held = new Promise<void>((done) => (start = done));
+  await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  await page.goto("/admin/profile", { waitUntil: "commit" });
+  const fields = [page.getByLabel("Name", { exact: true }), page.getByLabel("Bio")];
+  await expect(fields[0]!).toBeVisible();
+  for (const field of fields) {
+    await field.focus();
+    await page.keyboard.type("early ");
+  }
+  const early = await Promise.all(fields.map((field) => field.inputValue()));
+  start();
+  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await page.getByLabel("Line above your name").fill("zz late");
+  expect(await Promise.all(fields.map((field) => field.inputValue()))).toEqual(early);
+  await save(page);
+  await expect(state(page)).toContainText("Saved at");
+  expect(await row()).toMatchObject({ name: early[0]!.trim(), bio: early[1]!.trim() });
+});
+
 test("the portrait opens in the full view of the home page", async ({ page }) => {
   await visit(page, "/admin/profile");
   const face = page.getByRole("button", { name: /^View portrait/ });

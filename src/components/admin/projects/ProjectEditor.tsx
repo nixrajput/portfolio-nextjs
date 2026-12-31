@@ -214,7 +214,7 @@ export function ProjectEditor({
     }
   }
 
-  const { attach, ...form } = useDirtyForm({
+  const { attach, ready, ...form } = useDirtyForm({
     what: base.title || "this project",
     save,
     discard() {
@@ -246,7 +246,7 @@ export function ProjectEditor({
   return (
     <div className="edit">
       {/* A save that goes to another address takes this form away, so nothing may be typed then. */}
-      <form ref={attach} noValidate inert={moves && form.state === "saving"}>
+      <form ref={attach} noValidate inert={!ready || (moves && form.state === "saving")}>
         <input ref={hidden} type="hidden" name="draft" value={all} readOnly />
         <div className="set">
           <div className="pair">

@@ -97,7 +97,7 @@ export function ProfileForm({
     return result;
   }
 
-  const { attach, ...form } = useDirtyForm({
+  const { attach, ready, ...form } = useDirtyForm({
     what: "your profile",
     save,
     discard() {
@@ -167,7 +167,7 @@ export function ProfileForm({
 
   return (
     <div className="side-form" ref={box}>
-      <form ref={attach} noValidate>
+      <form ref={attach} noValidate inert={!ready}>
         <div className="set">
           {row("name", "Name", <input {...field("name")} autoComplete="off" />)}
           {row("bio", "Bio", <textarea {...field("bio", bioHint)} rows={9} />, bioHint)}

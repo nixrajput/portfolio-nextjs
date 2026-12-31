@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { answerOf, type ActionResult, type Failure } from "@/lib/admin-error";
 import { ask, askSignedOut } from "./kit/Ask";
@@ -36,10 +36,13 @@ export async function mayLeave(): Promise<boolean> {
   return true;
 }
 
+const never = () => () => {};
+
 /**
  * The life of a form: clean, dirty, saving, saved or failed. Take "attach" out, put it on the
  * <form> as its ref, and give the rest to <SaveBar>. A field that JavaScript writes must send a
- * bubbling "input" event (useAnnounceValue), and "discard" has to set back its state.
+ * bubbling "input" event (useAnnounceValue), and "discard" has to set back its state. Keep the form
+ * "inert" until "ready", because React does not hear what is typed before it starts.
  */
 export function useDirtyForm(options: {
   what: string;
@@ -57,6 +60,11 @@ export function useDirtyForm(options: {
     latest.current = options;
   });
   const router = useRouter();
+  const ready = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
 
   const differs = () => !!form.current && serialize(form.current) !== clean.current;
 
@@ -89,6 +97,8 @@ export function useDirtyForm(options: {
     (element: HTMLFormElement | null) => {
       form.current = element;
       if (!element) return;
+      // Some browsers put old text back into the fields, and React does not know it.
+      element.reset();
       clean.current = serialize(element);
       const check = (e: Event) => {
         if (busy.current || !element.contains(e.target as Node)) return;
@@ -164,6 +174,7 @@ export function useDirtyForm(options: {
 
   return {
     attach,
+    ready,
     dirty,
     state,
     failure,
@@ -173,4 +184,4 @@ export function useDirtyForm(options: {
   };
 }
 
-export type DirtyForm = Omit<ReturnType<typeof useDirtyForm>, "attach">;
+export type DirtyForm = Omit<ReturnType<typeof useDirtyForm>, "attach" | "ready">;

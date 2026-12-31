@@ -283,6 +283,34 @@ test("leaving while it saves waits, and asks when something is not saved", async
   expect((await row())?.title).toBe("zz three");
 });
 
+test("nothing can be typed that React would not hear", async ({ page }) => {
+  await add();
+  let start = () => {};
+  const held = new Promise<void>((done) => (start = done));
+  await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  await page.goto(`/admin/projects/${REPO}`, { waitUntil: "commit" });
+  const title = page.getByLabel("Title", { exact: true });
+  await expect(title).toBeVisible();
+  await title.focus();
+  await page.keyboard.type("early ");
+  await blurb(page).focus();
+  await page.keyboard.type("early ");
+  const early = [await title.inputValue(), await blurb(page).inputValue()];
+  start();
+  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await blurb(page).pressSequentially("late");
+  expect([await title.inputValue(), await blurb(page).inputValue()]).toEqual([
+    early[0],
+    `${early[1]}late`,
+  ]);
+  await save(page);
+  await saved(page);
+  expect(await row()).toMatchObject({ title: early[0], custom_blurb: `${early[1]}late` });
+});
+
 test("wide screens: the list stands beside the top picks, and nothing is too wide", async ({
   page,
 }) => {
