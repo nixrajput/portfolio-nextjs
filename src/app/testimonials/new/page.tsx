@@ -42,6 +42,12 @@ export default function NewTestimonialPage() {
             Friends, classmates, teachers, and colleagues - share how you know me. Submissions are
             reviewed before they appear.
           </p>
+          <noscript>
+            <p className="no-script">
+              This form needs JavaScript. Turn it on, then reload the page. Or use the{" "}
+              <Link href="/#contact">contact section</Link> of the site.
+            </p>
+          </noscript>
         </header>
         <SubmitTestimonialPanel />
       </section>

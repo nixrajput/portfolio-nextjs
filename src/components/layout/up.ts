@@ -28,7 +28,9 @@ export function watchUp(): () => void {
     if (!button) return;
     const y = window.scrollY;
     const lift = float ? max(0, y + screen - footer - 32) : 0;
-    button.classList.toggle("on", y > from && (upward || !float));
+    // A button that goes away would take the focus of the keyboard with it.
+    const focused = button.matches(":focus-visible");
+    button.classList.toggle("on", focused || (y > from && (upward || !float)));
     button.classList.toggle("deep", y + middle - lift > deep);
     // Over the footer it rides on top of it, so that it covers no line.
     button.style.translate = lift ? `0 ${-lift}px` : "";

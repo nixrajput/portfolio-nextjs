@@ -7,6 +7,7 @@ export type TestimonialStatus = (typeof TESTIMONIAL_STATUSES)[number];
 // Only http(s) URLs are safe to store and later render as an href — reject
 // other schemes (javascript:, data:, etc.) to avoid a stored-XSS vector.
 function isSafeHttpUrl(v: string): boolean {
+  if (/\p{Cc}/u.test(v)) return false;
   try {
     const u = new URL(v);
     return u.protocol === "http:" || u.protocol === "https:";
@@ -15,11 +16,14 @@ function isSafeHttpUrl(v: string): boolean {
   }
 }
 
+// Postgres takes no NUL, and the name stands in the subject of a mail.
+const line = z.string().overwrite((v) => v.replace(/[\p{Cc}\u2028\u2029]+/gu, " "));
+
+const link = z.string().trim().max(300, "Shorten this link to 300 characters.");
+
 // A plain optional URL (e.g. personal website): empty -> undefined, otherwise
 // must be a safe http(s) URL.
-const optionalUrl = z
-  .string()
-  .trim()
+const optionalUrl = link
   .optional()
   .transform((v) => (v === "" || v === undefined ? undefined : v))
   .superRefine((v, ctx) => {
@@ -31,9 +35,7 @@ const optionalUrl = z
 // Accepts a full URL or a bare handle. A handle is normalized to the canonical profile URL and
 // a URL is kept only if it is safe http(s), so the stored value is always render-safe.
 function socialHandle(baseUrl: string, handlePattern: RegExp, label: string) {
-  return z
-    .string()
-    .trim()
+  return link
     .optional()
     .transform((v) => (v === "" || v === undefined ? undefined : v))
     .superRefine((v, ctx) => {
@@ -74,11 +76,12 @@ const instagramHandle = socialHandle(
 );
 
 export const submitTestimonialSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
+  name: line.trim().min(2, "Name must be at least 2 characters").max(80),
   email: z.email("Enter a valid email").trim().toLowerCase().max(200),
-  relationship: z.string().trim().min(2, "Tell me how you know me").max(120),
+  relationship: line.trim().min(2, "Tell me how you know me").max(120),
   content: z
     .string()
+    .overwrite((v) => v.replaceAll("\0", ""))
     .trim()
     .min(20, "Please write at least 20 characters")
     .max(1000, "Keep it under 1000 characters"),

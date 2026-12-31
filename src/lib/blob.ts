@@ -24,12 +24,17 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif
 // above stays raster-only.
 const SVG_TYPE = "image/svg+xml";
 
+/** sharp cannot read the file, or it has more pixels than allowed. */
+export class UnreadableImage extends Error {}
+
 type ResizeOptions = {
   width: number;
   height: number;
   /** "cover" center-crops to the box; "inside" preserves aspect within it. */
   fit?: "cover" | "inside";
   quality?: number;
+  /** More pixels are refused before they are decoded. Without it the limit of sharp counts. */
+  maxPixels?: number;
 };
 
 /**
@@ -49,13 +54,16 @@ export async function optimizeAndUploadImage(
   }
 
   const input = Buffer.from(await file.arrayBuffer());
-  const optimized = await sharp(input)
+  const optimized = await sharp(input, { limitInputPixels: resize.maxPixels })
     .resize(resize.width, resize.height, {
       fit: resize.fit ?? "cover",
       position: "center",
     })
     .webp({ quality: resize.quality ?? 80 })
-    .toBuffer();
+    .toBuffer()
+    .catch((cause: Error) => {
+      throw new UnreadableImage(cause.message, { cause });
+    });
 
   const key = `${folder}/${crypto.randomUUID()}.webp`;
   const blob = await put(key, optimized, {

@@ -10,6 +10,7 @@ import {
   type ChangeEvent,
   type FocusEvent,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import { flushSync } from "react-dom";
 import { RealSize } from "@/components/real/RealSize";
@@ -89,6 +90,12 @@ async function post(data: FormData, photo: Photo | null): Promise<"sent" | Probl
  */
 let onItsWay: Promise<"sent" | Problem> | null = null;
 
+/** Why the last send failed, for the form of the next opening. Empty after the next send. */
+let failed: Problem | null = null;
+
+const failedBefore = () =>
+  onItsWay ? null : failed === "offline" && navigator.onLine ? "server" : failed;
+
 /** The answers that stand in the form. */
 const read = (form: HTMLFormElement): Values =>
   Object.fromEntries(
@@ -139,7 +146,8 @@ function Answers({
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [kept, setKept] = useState(false);
   const [sending, setSending] = useState(() => !!onItsWay);
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [late] = useState(failedBefore);
+  const [problem, setProblem] = useState<Problem | null>(late);
   const busy = useRef(sending);
   const touched = useRef(new Set<string>());
   const form = useRef<HTMLFormElement>(null);
@@ -180,15 +188,15 @@ function Answers({
   useEffect(() => chosen.current!.go(), [values.relationship]);
 
   // A page with errors says so in its title.
-  const failed = wrong.length > 0;
+  const faulty = wrong.length > 0;
   useEffect(() => {
-    if (!failed) return;
+    if (!faulty) return;
     const title = document.title;
     document.title = `Error: ${title}`;
     return () => {
       document.title = title;
     };
-  }, [failed]);
+  }, [faulty]);
 
   const judge = (name: FieldName, value: string) =>
     setErrors((old) => ({ ...old, [name]: check(name, value) || undefined }));
@@ -215,7 +223,16 @@ function Answers({
     if (touched.current.has(name) && value?.trim()) judge(name as FieldName, value);
   };
 
-  const focus = (name: string) => document.getElementById(idOf(name))?.focus();
+  const focus = (name: string) => {
+    const el = document.getElementById(idOf(name));
+    el?.focus();
+    el?.scrollIntoView({ block: "nearest" });
+  };
+
+  // On Tab a browser brings only the caret of a text field into sight, not the whole field.
+  const onKeyUp = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key === "Tab") (e.target as Element).scrollIntoView({ block: "nearest" });
+  };
 
   function quick(word: string) {
     (form.current!.elements.namedItem("relationship") as HTMLInputElement).value = word;
@@ -232,6 +249,7 @@ function Answers({
 
   function startAgain() {
     forgetDraft();
+    failed = null;
     onAgain();
   }
 
@@ -256,7 +274,12 @@ function Answers({
     busy.current = true;
     const data = new FormData(el);
     setSending(true);
-    onItsWay = post(data, photo).finally(() => (onItsWay = null));
+    failed = null;
+    onItsWay = post(data, photo).then((outcome) => {
+      onItsWay = null;
+      if (outcome !== "sent") failed = outcome;
+      return outcome;
+    });
     end(await onItsWay);
   }
 
@@ -326,7 +349,9 @@ function Answers({
         <div className="note kept">
           <Undo2 className="i" aria-hidden />
           <div>
-            <strong>We kept your text</strong>
+            <strong>
+              {late && problem ? "Your testimonial was not sent" : "We kept your text"}
+            </strong>
             You can go on where you stopped.
           </div>
           <button type="button" className="link wet" onClick={startAgain}>
@@ -340,6 +365,7 @@ function Answers({
         onSubmit={submit}
         onChange={onChange}
         onBlur={onBlur}
+        onKeyUp={onKeyUp}
         aria-busy={sending}
       >
         {tried && wrong.length > 1 && (
