@@ -10,6 +10,10 @@ vi.mock("@/components/testimonials/SubmitTestimonialForm", () => ({
   growFrom: () => {},
 }));
 
+// False: the page came as HTML from the server, as on a first visit.
+const { mounted } = vi.hoisted(() => ({ mounted: vi.fn(() => false) }));
+vi.mock("@/hooks/useMounted", () => ({ useMounted: mounted }));
+
 const voice = (id: string, more: Partial<VoiceView> = {}) => ({
   id,
   name: `Name ${id}`,
@@ -166,6 +170,21 @@ describe("Testimonials", () => {
     place(100, 400);
     expect(box(container)).toHaveAttribute("data-say", "said");
     expect(box(container)).toHaveAttribute("data-near");
+  });
+
+  test("a section that the browser builds itself is folded from its first frame", () => {
+    live();
+    mounted.mockReturnValueOnce(true);
+    const { container } = render(<Testimonials items={two} />);
+    expect(inert(container)).toEqual([false, true]);
+    expect(names()).toBeInTheDocument();
+    expect(box(container)).not.toHaveAttribute("data-say", "wait");
+  });
+
+  test("without motion it is not folded there either", () => {
+    mounted.mockReturnValueOnce(true);
+    const { container } = render(<Testimonials items={two} />);
+    expect(inert(container)).toEqual([false, false]);
   });
 
   test("voices that the visitor sees stay as they are", () => {

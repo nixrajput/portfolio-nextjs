@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useLiquid } from "@/hooks/useLiquid";
+import { useMounted } from "@/hooks/useMounted";
 import { pill } from "@/lib/liquid/pill";
 import { isLive } from "@/lib/look";
 import { jumpBack, keep, kept } from "@/lib/place";
@@ -40,7 +41,9 @@ export function VoicesMotion({
   const [at, setAt] = useState(0);
   const [turn, setTurn] = useState(0);
   const [held, setHeld] = useState(false);
-  const [folded, setFolded] = useState(false);
+  // Without server HTML on the screen, as after "Back to the site", nothing moves: fold at once.
+  const fresh = useMounted();
+  const [folded, setFolded] = useState(() => fresh && isLive());
   // Null: the words were never dimmed. False: they wait below the screen. True: they inked in.
   const [heard, setHeard] = useState<boolean | null>(null);
   const [near, setNear] = useState(false);
@@ -51,7 +54,7 @@ export function VoicesMotion({
   const marker = useRef<ReturnType<typeof pill>>(null);
   const returnTo = useRef<number>(null);
   // A ref: development runs the effect twice, and the second run has to find the voices folded.
-  const one = useRef(false);
+  const one = useRef(folded);
 
   const show = (next: number) => {
     if (next === shown) return;
@@ -145,6 +148,12 @@ export function VoicesMotion({
     if (left?.folded && (!window.moved || el.getBoundingClientRect().top >= innerHeight)) {
       one.current = true;
       returnTo.current = left.y;
+      setFolded(true);
+    }
+    // A link to this section brings the visitor here before the script: the head stays, the rest folds.
+    const here = location.hash === `#${el.closest("section")?.id}`;
+    if (!left && here && !window.moved && !one.current) {
+      one.current = true;
       setFolded(true);
     }
     eye.observe(talk);

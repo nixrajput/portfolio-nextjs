@@ -424,3 +424,20 @@ test("every voice prints", async ({ page }) => {
   }
   await expect(page.locator("#testimonials .who-row")).toBeHidden();
 });
+
+for (const how of ["Back to the site", "a link to the section"])
+  test(`${how} shows one voice, with its head under the bar`, async ({ page }) => {
+    if (how === "Back to the site") {
+      await page.goto("/testimonials/new");
+      await page.getByRole("link", { name: how }).click();
+      await page.waitForURL("**/#testimonials");
+    } else await page.goto("/#testimonials");
+    await expect(voices(page)).toHaveAttribute("data-folded");
+    await expect(page.locator("#testimonials .say:not([inert])")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Next testimonial" })).toBeInViewport();
+    const bar = await page.locator("nav.bar").evaluate((el) => el.getBoundingClientRect().bottom);
+    const head = section(page).getByRole("heading", { level: 2 });
+    const top = await head.evaluate((el) => el.getBoundingClientRect().top);
+    expect(top).toBeGreaterThanOrEqual(bar);
+    expect(top).toBeLessThan(bar + 200);
+  });
