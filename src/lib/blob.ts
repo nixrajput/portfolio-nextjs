@@ -17,8 +17,8 @@ export const BLOB_FOLDERS = {
 
 export type BlobFolder = (typeof BLOB_FOLDERS)[keyof typeof BLOB_FOLDERS];
 
-const MAX_BYTES = 5 * 1024 * 1024; // 5MB raw upload cap
-const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
+export const MAX_BYTES = 5 * 1024 * 1024; // 5MB raw upload cap
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
 // SVG is allowed for icon-style uploads, cleaned and stored as SVG (vectors don't
 // go through the sharp raster pipeline). Kept separate so the resize helper
 // above stays raster-only.
@@ -41,7 +41,7 @@ export async function optimizeAndUploadImage(
   folder: BlobFolder,
   resize: ResizeOptions,
 ): Promise<string> {
-  if (!ALLOWED.includes(file.type)) {
+  if (!PHOTO_TYPES.includes(file.type)) {
     throw new Error(`Unsupported image type: ${file.type}`);
   }
   if (file.size > MAX_BYTES) {

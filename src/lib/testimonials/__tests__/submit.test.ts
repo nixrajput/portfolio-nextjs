@@ -10,7 +10,9 @@ vi.mock("@/db/client", () => ({
   },
 }));
 vi.mock("@/db/schema", () => ({ testimonials: {} }));
-vi.mock("../upload-image", () => ({
+vi.mock("@vercel/blob", () => ({ put: vi.fn() }));
+vi.mock("../upload-image", async (actual) => ({
+  ...(await actual<typeof import("../upload-image")>()),
   optimizeAndUploadAvatar: vi.fn().mockResolvedValue("https://blob.test/a.webp"),
 }));
 vi.mock("../notify", () => ({
@@ -18,7 +20,7 @@ vi.mock("../notify", () => ({
 }));
 
 import { db } from "@/db/client";
-import { optimizeAndUploadAvatar } from "../upload-image";
+import { optimizeAndUploadAvatar, PhotoRefused } from "../upload-image";
 import { notifyNewTestimonial } from "../notify";
 import { submitTestimonial } from "../submit";
 
@@ -89,5 +91,42 @@ describe("submitTestimonial", () => {
     const r = await submitTestimonial(fd(good), headers("10.0.0.10"));
     expect(r.ok).toBe(true);
     expect(insertMock).toHaveBeenCalled();
+  });
+
+  const withPhoto = () => {
+    const form = fd(good);
+    form.set("image", new File(["x"], "a.png", { type: "image/png" }));
+    return form;
+  };
+  const PLAIN = "Something went wrong. Try again.";
+
+  it("says why a photo is refused, and stores nothing", async () => {
+    uploadMock.mockRejectedValueOnce(new PhotoRefused("Choose a photo up to 5 MB."));
+    const r = await submitTestimonial(withPhoto(), headers("10.0.1.1"));
+    expect(r).toEqual({ ok: false, status: 400, error: "Choose a photo up to 5 MB." });
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  // Ruling 22: the text of an internal error can name environment variables.
+  it.each([
+    ["the photo upload", () => uploadMock.mockRejectedValueOnce(new Error("SECRET_TOKEN"))],
+    [
+      "the database",
+      () =>
+        insertMock.mockImplementationOnce(() => {
+          throw new Error("SECRET_TOKEN");
+        }),
+    ],
+  ])("a fault of %s is logged, and the sender gets a plain message", async (_, fail) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    fail();
+    const r = await submitTestimonial(withPhoto(), headers(`10.0.2.${Math.random()}`));
+    expect(r).toEqual({ ok: false, status: 500, error: PLAIN });
+    expect(log).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: "SECRET_TOKEN" }),
+    );
+    expect(notifyMock).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 });

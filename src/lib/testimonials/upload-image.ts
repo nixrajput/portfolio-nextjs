@@ -1,4 +1,19 @@
-import { BLOB_FOLDERS, optimizeAndUploadImage } from "@/lib/blob";
+import { BLOB_FOLDERS, MAX_BYTES, optimizeAndUploadImage, PHOTO_TYPES } from "@/lib/blob";
+
+/** A photo that the site does not take. The message is written for the sender. */
+export class PhotoRefused extends Error {}
+
+/**
+ * The type of a file is what the browser claims. The first bytes say what it is: sharp would also
+ * draw an SVG that claims to be a PNG.
+ */
+async function looksLikePhoto(file: File): Promise<boolean> {
+  const start = String.fromCharCode(...new Uint8Array(await file.slice(0, 32).arrayBuffer()));
+  return (
+    /^(\xff\xd8\xff|\x89PNG\r\n\x1a\n|GIF8[79]a|RIFF[\s\S]{4}WEBP)/.test(start) ||
+    (start.slice(4, 8) === "ftyp" && /avi[fs]/.test(start.slice(8)))
+  );
+}
 
 /**
  * Optimize a testimonial avatar (512px square, center-cropped WebP) and store
@@ -6,6 +21,9 @@ import { BLOB_FOLDERS, optimizeAndUploadImage } from "@/lib/blob";
  * helper so testimonial uploads keep their own folder and sizing.
  */
 export async function optimizeAndUploadAvatar(file: File): Promise<string> {
+  if (file.size > MAX_BYTES) throw new PhotoRefused("Choose a photo up to 5 MB.");
+  if (!PHOTO_TYPES.includes(file.type) || !(await looksLikePhoto(file)))
+    throw new PhotoRefused("Choose a JPG, PNG, WebP, AVIF or GIF photo.");
   return optimizeAndUploadImage(file, BLOB_FOLDERS.testimonials, {
     width: 512,
     height: 512,
