@@ -11,6 +11,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { HashScrollFix } from "@/components/util/HashScrollFix";
 import { Glow } from "@/components/background/Glow";
 import { MOTION_STORAGE_KEY } from "@/lib/look";
+import { NOTE_MOVES } from "@/lib/place";
 import { PersonJsonLd, WebSiteJsonLd } from "@/lib/seo/jsonld";
 import { SITE } from "@/lib/seo/site";
 
@@ -105,6 +106,7 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
               "document.documentElement.dataset.palette=p}catch(e){}",
           }}
         />
+        <script dangerouslySetInnerHTML={{ __html: NOTE_MOVES }} />
         {/* "live" = motion is on: the saved choice, else not reduced motion. Set before paint. */}
         <script
           dangerouslySetInnerHTML={{

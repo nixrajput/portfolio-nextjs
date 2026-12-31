@@ -231,7 +231,7 @@ function start(section: HTMLElement) {
   };
 }
 
-/** The switch "Animations" changes the height of the section. The page stays where it was. */
+/** The switch "Animations" and a turned phone change the height of the section. The page stays. */
 function useKeepPlace(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current;
@@ -252,6 +252,18 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
     eye.observe(el);
     size();
     addEventListener("scroll", note, { passive: true });
+    // A turned phone gives the section another height. A visitor inside it stays at the same part.
+    let wide = innerWidth;
+    const turned = () => {
+      if (innerWidth === wide) return;
+      wide = innerWidth;
+      const share = (y - top) / height;
+      if (share <= 0 || share >= 1) return;
+      const to = el.getBoundingClientRect().top + scrollY + share * el.offsetHeight;
+      scrollTo({ top: to, behavior: "instant" });
+      size();
+    };
+    addEventListener("resize", turned);
     const off = onMotion(() => {
       if (y > top - innerHeight / 2 && y < top + height - innerHeight / 2)
         el.scrollIntoView({ behavior: "instant" });
@@ -262,6 +274,7 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
       off();
       eye.disconnect();
       removeEventListener("scroll", note);
+      removeEventListener("resize", turned);
     };
   }, [ref]);
 }

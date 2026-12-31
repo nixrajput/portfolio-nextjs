@@ -63,7 +63,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.documentElement.className = "";
   sessionStorage.clear();
-  delete window.projectsMoved;
+  delete window.moved;
 });
 
 describe("cards", () => {
@@ -310,7 +310,7 @@ describe("a return to the page", () => {
     came("reload");
     entry("a");
     left(false, "a", "Dart");
-    window.projectsMoved = true;
+    window.moved = true;
     render(<Projects projects={projects} />);
     await act(() => new Promise((done) => setTimeout(done, 100)));
     expect(window.scrollTo).not.toHaveBeenCalled();
@@ -324,7 +324,7 @@ describe("a return to the page", () => {
     came("reload");
     entry("a");
     left(true);
-    window.projectsMoved = true;
+    window.moved = true;
     render(<Projects projects={projects} />);
     expect(row("Go-7")).toBeVisible();
     expect(window.scrollTo).not.toHaveBeenCalled();
@@ -339,15 +339,6 @@ describe("a return to the page", () => {
     expect(screen.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
     expect(row("Go-7")).toBeVisible();
   });
-});
-
-test("a script before the bundles notes that the visitor has moved", () => {
-  const { container } = render(<Projects projects={[project()]} />);
-  // React does not run a script it renders: the test runs it as the parser would.
-  new Function(container.querySelector("script")!.textContent!)();
-  expect(window.projectsMoved).toBe(false);
-  window.dispatchEvent(new Event("wheel"));
-  expect(window.projectsMoved).toBe(true);
 });
 
 test("the client part gets no drawing text", () => {

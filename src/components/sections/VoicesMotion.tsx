@@ -14,40 +14,17 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useLiquid } from "@/hooks/useLiquid";
 import { pill } from "@/lib/liquid/pill";
 import { isLive } from "@/lib/look";
-
-declare global {
-  interface Window {
-    /** Set by the script in the section: the visitor has scrolled, touched or typed. */
-    voicesMoved?: boolean;
-  }
-}
+import { jumpBack, keep, kept } from "@/lib/place";
 
 /** What the section showed when the visitor left this history entry, and where they were. */
 type Left = { folded: boolean; at: number; held: boolean; y: number };
-const slot = () => `voices-left ${window.navigation?.currentEntry?.key ?? ""}`;
 let restored = false;
 
-/** Only a reload or a step back returns the visitor, and only the first run in a document reads. */
-function kept(): Left | null {
+/** Only the first run in a document reads: motion off and on again must not go back. */
+function takeKept(): Left | null {
   if (restored) return null;
   restored = true;
-  const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  if (entry?.type !== "reload" && entry?.type !== "back_forward") return null;
-  // Without keys, only the path tells a later visit inside this document from the return that made it.
-  if (!window.navigation && new URL(entry.name).pathname !== location.pathname) return null;
-  try {
-    return JSON.parse(sessionStorage.getItem(slot()) ?? "null") as Left | null;
-  } catch {
-    return null;
-  }
-}
-
-function keep(left: Left) {
-  try {
-    sessionStorage.setItem(slot(), JSON.stringify(left));
-  } catch {
-    // Storage is blocked: each load then counts as a new visit.
-  }
+  return kept<Left>("voices-left");
 }
 
 /**
@@ -160,13 +137,13 @@ export function VoicesMotion({
 
     // A reload or a step back returns the visitor by the height the page had. So the voices take the
     // shape they had then, also on the screen.
-    const left = kept();
+    const left = takeKept();
     if (left) {
       setAt(left.at);
       setHeld(left.held);
     }
     // A visitor who has moved already is not pulled back: voices on their screen stay as they are.
-    if (left?.folded && (!window.voicesMoved || el.getBoundingClientRect().top >= innerHeight)) {
+    if (left?.folded && (!window.moved || el.getBoundingClientRect().top >= innerHeight)) {
       one.current = true;
       returnTo.current = left.y;
       setFolded(true);
@@ -196,21 +173,15 @@ export function VoicesMotion({
     restored = true;
   }, []);
 
-  // The kept place, not window.scrollY: html scrolls smoothly, so the browser may still be on its
-  // way there. The jump ends that scroll. The second one takes back what its last step still added.
   useLayoutEffect(() => {
     const top = returnTo.current;
     if (!folded || top === null) return;
     returnTo.current = null;
-    const jump = () => {
-      if (!window.voicesMoved) window.scrollTo({ top, behavior: "instant" });
-    };
-    jump();
-    requestAnimationFrame(() => requestAnimationFrame(jump));
+    jumpBack(top);
   }, [folded]);
 
   useEffect(() => {
-    const leave = () => keep({ folded, at: shown, held, y: window.scrollY });
+    const leave = () => keep("voices-left", { folded, at: shown, held, y: window.scrollY });
     window.addEventListener("pagehide", leave);
     return () => window.removeEventListener("pagehide", leave);
   }, [folded, shown, held]);

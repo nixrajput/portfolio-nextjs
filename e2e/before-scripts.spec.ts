@@ -117,8 +117,9 @@ test.describe("with JavaScript off", () => {
 test("content below the screen comes in on scroll", async ({ page }) => {
   await page.goto("/");
   // Not a named section: an admin can switch any of them off.
-  const last = page.locator("main [data-reveal]").last();
+  const last = page.locator("main .rise").last();
 
+  await expect(last).toHaveClass(/(^| )wait( |$)/);
   await expect(last).toHaveCSS("opacity", "0");
   await last.scrollIntoViewIfNeeded();
   await expect(last).toHaveCSS("opacity", "1");
@@ -126,7 +127,7 @@ test("content below the screen comes in on scroll", async ({ page }) => {
 
 test("printing shows the content that has not come in yet", async ({ page }) => {
   await page.goto("/");
-  const hidden = page.locator('main [data-reveal][style*="opacity: 0"]');
+  const hidden = page.locator("main .rise.wait");
   await expect.poll(() => hidden.count()).toBeGreaterThan(0);
 
   await page.emulateMedia({ media: "print" });
@@ -135,7 +136,7 @@ test("printing shows the content that has not come in yet", async ({ page }) => 
   await expect
     .poll(() =>
       page
-        .locator("main [data-reveal]")
+        .locator("main .rise")
         .evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity !== "1").length),
     )
     .toBe(0);

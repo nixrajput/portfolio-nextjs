@@ -66,6 +66,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "axe-core": "4.14.1",
     "cspell": "10.7.0",
     "drizzle-kit": "0.31.11",
     "eslint": "10.17.0",

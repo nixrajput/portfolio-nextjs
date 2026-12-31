@@ -360,7 +360,7 @@ describe("a return to the page", () => {
   }
   afterEach(() => {
     vi.restoreAllMocks();
-    delete window.voicesMoved;
+    delete window.moved;
   });
 
   test.each(["reload", "back_forward"])("%s: the voice and the place come back", async (type) => {
@@ -429,7 +429,7 @@ describe("a return to the page", () => {
     came("reload");
     entry("a");
     left();
-    window.voicesMoved = true;
+    window.moved = true;
     const { container, scroll } = await back();
     // The voices can be on the screen: they stay as they are until the observer finds them off it.
     expect(inert(container)).toEqual([false, false]);
@@ -443,7 +443,7 @@ describe("a return to the page", () => {
     came("reload");
     entry("a");
     left();
-    window.voicesMoved = true;
+    window.moved = true;
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 5000 } as DOMRect);
     const { container, scroll } = await back();
     expect(inert(container)).toEqual([true, false]);
