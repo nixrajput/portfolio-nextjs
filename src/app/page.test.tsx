@@ -13,6 +13,7 @@ vi.mock("@/lib/queries", () => ({
   getSocialLinks: vi.fn(),
   getFundingLinks: vi.fn(async () => []),
   getFaqs: vi.fn(async () => []),
+  getTestimonials: vi.fn(async () => []),
   getRandomTagline: vi.fn(async () => null),
 }));
 

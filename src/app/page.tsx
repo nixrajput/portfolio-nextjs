@@ -9,6 +9,7 @@ import {
   getFundingLinks,
   getFaqs,
   getRandomTagline,
+  getTestimonials,
 } from "@/lib/queries";
 import { viewOf } from "@/lib/projects";
 import { Hero } from "@/components/home/Hero";
@@ -41,10 +42,8 @@ const Services = nextDynamic(() =>
 const Support = nextDynamic(() =>
   import("@/components/home/Support").then((m) => ({ default: m.Support })),
 );
-const TestimonialsSection = nextDynamic(() =>
-  import("@/components/sections/TestimonialsSection").then((m) => ({
-    default: m.TestimonialsSection,
-  })),
+const Testimonials = nextDynamic(() =>
+  import("@/components/sections/Testimonials").then((m) => ({ default: m.Testimonials })),
 );
 const Contact = nextDynamic(() =>
   import("@/components/home/Contact").then((m) => ({ default: m.Contact })),
@@ -62,12 +61,13 @@ export default async function Home() {
   // Fetch only the data for VISIBLE sections - a hidden section runs no query
   // (and its component chunk never loads via the gated dynamic import below).
   // Socials + funding are shared (nav/footer + hero sponsor), so always load.
-  const [projects, experiences, skills, services, faqs, socials, funding, tagline] =
+  const [projects, experiences, skills, services, testimonials, faqs, socials, funding, tagline] =
     await Promise.all([
       show("projects") ? getProjectsMerged() : Promise.resolve([]),
       show("experience") ? getExperiences() : Promise.resolve([]),
       show("skills") ? getSkills() : Promise.resolve([]),
       show("services") ? getServices() : Promise.resolve([]),
+      show("testimonials") ? getTestimonials() : Promise.resolve([]),
       show("faq") ? getFaqs() : Promise.resolve([]),
       getSocialLinks(),
       getFundingLinks(),
@@ -117,7 +117,7 @@ export default async function Home() {
 
       {show("services") && <Services services={services} />}
 
-      {show("testimonials") && <TestimonialsSection />}
+      {show("testimonials") && <Testimonials items={testimonials} />}
 
       {show("support") && <Support funding={funding} />}
 
