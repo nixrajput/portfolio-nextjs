@@ -236,17 +236,25 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // What the visitor reads after the drop. styles/about.css also lifts the next section with motion,
+    // so the height of the drop alone does not tell how far this moves.
+    const content = () => el.nextElementSibling!.querySelector(".wrap")!.getBoundingClientRect().top;
     // The place before the change: it cannot be read after it.
     let y = 0;
     let top = 0;
     let height = 0;
+    let lead = 0;
     const note = () => {
       y = scrollY;
     };
     const size = () => {
+      // The observer also calls when a navigation takes the page away.
+      if (!el.isConnected) return;
       note();
-      top = el.getBoundingClientRect().top + y;
+      const box = el.getBoundingClientRect();
+      top = box.top + y;
       height = el.offsetHeight;
+      lead = content() - box.top;
     };
     const eye = new ResizeObserver(size);
     eye.observe(el);
@@ -267,7 +275,10 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
     const off = onMotion(() => {
       if (y > top - innerHeight / 2 && y < top + height - innerHeight / 2)
         el.scrollIntoView({ behavior: "instant" });
-      else if (y > top) scrollTo({ top: y + el.offsetHeight - height, behavior: "instant" });
+      else if (y > top) {
+        const moved = content() - el.getBoundingClientRect().top - lead;
+        scrollTo({ top: y + moved, behavior: "instant" });
+      }
       size();
     });
     return () => {

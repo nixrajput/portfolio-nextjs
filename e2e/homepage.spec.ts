@@ -193,3 +193,38 @@ test("a hash does not pull back a visitor who scrolls before the scripts arrive"
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => scrollY)).toBe(y);
 });
+
+// Every section that changes its height with motion, together: the drop, the lift of the section
+// after it, the folded voices and the headings in letters.
+for (const size of [
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+]) {
+  test(`"Animations" off and on at the end of the page moves nothing at ${size.width}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize(size);
+    await page.goto("/");
+    await expect(page.locator("#drop .sea")).toHaveAttribute("style", /visibility/);
+    // Down step by step, so that every section has come in and folded.
+    for (let i = 0; i < 40; i++) {
+      await page.mouse.wheel(0, size.height);
+      await page.waitForTimeout(60);
+    }
+    await rest(page);
+    const top = () => page.locator("footer").evaluate((el) => el.getBoundingClientRect().top);
+    const before = await top();
+    const moved = async () => Math.abs((await top()) - before);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("html")).not.toHaveClass(/(^| )live( |$)/);
+    await rest(page);
+    await expect.poll(moved).toBeLessThan(2);
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(page.locator("html")).toHaveClass(/(^| )live( |$)/);
+    await rest(page);
+    await expect.poll(moved).toBeLessThan(2);
+  });
+}

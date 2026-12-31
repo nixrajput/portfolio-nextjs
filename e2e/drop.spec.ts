@@ -397,7 +397,8 @@ test.describe("in the middle of section 2", () => {
   test("motion off below the section keeps the same content on the screen", async ({ page }) => {
     await open(page);
     await page.addStyleTag({ content: "* { overflow-anchor: none !important }" });
-    const next = page.locator("#drop + *");
+    // The content, not the section: the lift of the next section also goes with motion.
+    const next = page.locator("#drop + * .wrap");
     const top = () => next.evaluate((el) => Math.round(el.getBoundingClientRect().top));
     await next.evaluate((el) => {
       const y = el.getBoundingClientRect().top + scrollY + 40;
@@ -407,7 +408,8 @@ test.describe("in the middle of section 2", () => {
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator("#drop .pin")).toHaveCSS("position", "relative");
-    await expect.poll(top).toBe(-40);
+    // The lift is a fraction of a pixel, and the page scrolls by whole ones.
+    await expect.poll(async () => Math.abs((await top()) + 40)).toBeLessThan(2);
   });
 });
 
