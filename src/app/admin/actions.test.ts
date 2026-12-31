@@ -1,24 +1,31 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 // Hoisted, because the vi.mock factories below are hoisted too
-const { mockAuth, mockSet, mockValues, mockReturning, tx, mockTransaction } = vi.hoisted(() => {
-  const mockReturning = vi.fn();
-  const mockSet = vi.fn(() => ({ where: () => ({ returning: mockReturning }) }));
-  const tx = { update: vi.fn(() => ({ set: mockSet })) };
-  return {
-    mockAuth: vi.fn(),
-    mockSet,
-    mockValues: vi.fn().mockResolvedValue(undefined),
-    mockReturning,
-    tx,
-    mockTransaction: vi.fn((run: (t: typeof tx) => Promise<void>) => run(tx)),
-  };
-});
+const { mockAuth, mockSet, mockValues, mockReturning, mockLimit, tx, mockTransaction } = vi.hoisted(
+  () => {
+    const mockReturning = vi.fn();
+    const mockSet = vi.fn(() => ({
+      where: () => ({ returning: mockReturning }),
+      returning: mockReturning,
+    }));
+    const tx = { update: vi.fn(() => ({ set: mockSet })) };
+    return {
+      mockAuth: vi.fn(),
+      mockSet,
+      mockValues: vi.fn().mockResolvedValue(undefined),
+      mockReturning,
+      mockLimit: vi.fn(),
+      tx,
+      mockTransaction: vi.fn((run: (t: typeof tx) => Promise<void>) => run(tx)),
+    };
+  },
+);
 
 // Mock DB so no DATABASE_URL is needed
 vi.mock("@/db/client", () => ({
   db: {
     insert: vi.fn(() => ({ values: mockValues })),
+    select: vi.fn(() => ({ from: () => ({ limit: mockLimit }) })),
     update: vi.fn(() => ({ set: mockSet })),
     delete: vi.fn(() => ({ where: () => ({ returning: mockReturning }) })),
     transaction: mockTransaction,
@@ -47,6 +54,7 @@ import {
   reorderFaqs,
   reorderTaglines,
   updateProfile,
+  setSectionVisibility,
   createTagline,
   updateTagline,
   deleteTagline,
@@ -60,6 +68,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("AUTH_SECRET", "ci-dummy-secret");
   mockReturning.mockResolvedValue([{ id: 1 }]);
+  mockLimit.mockResolvedValue([{ id: 1 }]);
 });
 
 describe("requireAdmin guard", () => {
@@ -143,7 +152,6 @@ describe("zod validation", () => {
         bio: "b",
         stats: {},
         roles: [],
-        sectionVisibility: {},
       }),
     ).resolves.toMatchObject({ kind: "invalid" });
   });
@@ -323,7 +331,7 @@ describe("a deleted record", () => {
           order: 0,
         }),
     ],
-    ["skill", () => updateSkill(1, { name: "a", iconPath: "b", category: "c", order: 0 })],
+    ["skill", () => updateSkill(1, { name: "a", iconPath: "/b.svg", category: "c", order: 0 })],
     ["service", () => updateService(1, { title: "a", description: "b", order: 0 })],
     ["social link", () => updateSocialLink(1, { platform: "a", ...link })],
     ["funding link", () => updateFundingLink(1, { label: "a", primary: false, ...link })],
@@ -335,6 +343,61 @@ describe("a deleted record", () => {
     await expect(update()).resolves.toMatchObject({ kind: "gone" });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+});
+
+describe("an update", () => {
+  beforeEach(() => mockAuth.mockResolvedValue(authedSession()));
+
+  it.each([
+    ["experience", () => updateExperience(1, { location: null }), { location: null }],
+    ["skill", () => updateSkill(1, { name: "a" }), { name: "a" }],
+    ["service", () => updateService(1, { shortDescription: null }), { shortDescription: null }],
+    ["social link", () => updateSocialLink(1, { platform: "a" }), { platform: "a" }],
+    ["funding link", () => updateFundingLink(1, { label: "a" }), { label: "a" }],
+    ["FAQ", () => updateFaq(1, { answer: "a" }), { answer: "a" }],
+    ["tagline", () => updateTagline(UUID, { active: false }), { active: false }],
+    ["profile", () => updateProfile({ roles: [] }), { roles: [], updatedAt: expect.any(Date) }],
+  ])("of a %s writes only what it got", async (_, update, written) => {
+    await expect(update()).resolves.toEqual({ ok: true });
+    expect(mockSet.mock.calls).toEqual([[written]]);
+  });
+
+  it("without a change writes nothing, and still checks what it got", async () => {
+    await expect(updateFaq(1, {})).resolves.toEqual({ ok: true });
+    await expect(updateProject(1, {})).resolves.toEqual({ ok: true });
+    await expect(updateFaq(1, { answer: "" })).resolves.toMatchObject({ kind: "invalid" });
+    await expect(updateProfile({ name: " " })).resolves.toMatchObject({ kind: "invalid" });
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+
+  it("the first save of the profile makes the row with its defaults", async () => {
+    mockLimit.mockResolvedValue([]);
+    await expect(updateProfile({ name: "a" })).resolves.toMatchObject({ kind: "invalid" });
+    await expect(updateProfile({ name: "a", bio: "b" })).resolves.toEqual({ ok: true });
+    expect(mockValues).toHaveBeenCalledExactlyOnceWith({ name: "a", bio: "b", roles: [] });
+  });
+});
+
+describe("the switches of the sections", () => {
+  beforeEach(() => mockAuth.mockResolvedValue(authedSession()));
+
+  it("are written without reading them first", async () => {
+    await expect(setSectionVisibility({ faq: false })).resolves.toEqual({ ok: true });
+    expect(mockSet).toHaveBeenCalledOnce();
+    expect(db.select).not.toHaveBeenCalled();
+    mockReturning.mockResolvedValue([]);
+    await expect(setSectionVisibility({ faq: false })).resolves.toMatchObject({
+      message: "Save your profile first.",
+    });
+  });
+
+  it.each([{ zzodd: true }, { hero: false }, { faq: "no" }, { faq: null }, "faq", null])(
+    "take known sections and true or false only: %j",
+    async (map) => {
+      await expect(setSectionVisibility(map as never)).resolves.toMatchObject({ kind: "invalid" });
+      expect(mockSet).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("an update of a project", () => {

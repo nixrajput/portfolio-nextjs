@@ -19,8 +19,9 @@ test.beforeEach(async ({ context, page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 test.afterEach(async () => {
-  const { id, name, bio, avatar_url, section_visibility } = before;
-  await sql`update profile set name = ${name}, bio = ${bio}, avatar_url = ${avatar_url},
+  const { id, name, bio, roles, hero_tagline, avatar_url, section_visibility } = before;
+  await sql`update profile set name = ${name}, bio = ${bio}, roles = ${sql.json(roles)},
+    hero_tagline = ${hero_tagline}, avatar_url = ${avatar_url},
     section_visibility = ${sql.json(section_visibility)} where id = ${id}`;
 });
 test.afterAll(async () => {
@@ -142,6 +143,51 @@ test("a switch is saved at once, and the frame shows its section", async ({ page
   await skills.hover();
   await expect.poll(async () => Math.abs(await top(site, "skills"))).toBeLessThan(200);
   expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("two tabs change the profile: each writes only its own field", async ({ page, context }) => {
+  await sql`update profile set hero_tagline = 'zz line'`;
+  const other = await context.newPage();
+  await other.setViewportSize({ width: 1440, height: 900 });
+  for (const tab of [page, other]) await visit(tab, "/admin/profile");
+  await page.getByLabel("Bio").fill("zz bio of the first tab");
+  await page.getByLabel("Roles").fill("zz role");
+  await save(page);
+  await expect(state(page)).toContainText("Saved at");
+  await other.getByLabel("Line above your name").fill("");
+  await save(other);
+  await expect(state(other)).toContainText("Saved at");
+  expect(await row()).toMatchObject({
+    name: before.name,
+    bio: "zz bio of the first tab",
+    roles: ["zz role"],
+    // Emptied, so it is empty.
+    hero_tagline: null,
+  });
+});
+
+test("two switches at the same moment are both saved", async ({ page, context }) => {
+  await sql`update profile set section_visibility = '{"about": true}'`;
+  const other = await context.newPage();
+  for (const tab of [page, other]) await visit(tab, "/admin/settings", { frame: false });
+  // The row is held until both saves wait for it.
+  await sql.begin(async (tx) => {
+    await tx`select id from profile for update`;
+    await page.getByRole("switch", { name: /^Skills/ }).click();
+    await other.getByRole("switch", { name: /^FAQ/ }).click();
+    await expect
+      .poll(
+        async () =>
+          (
+            await sql`select count(*)::int as n from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`
+          )[0]!.n,
+      )
+      .toBe(2);
+  });
+  for (const tab of [page, other])
+    await expect(tab.locator("#toasts")).toContainText("Section hidden");
+  expect((await row()).section_visibility).toEqual({ about: true, skills: false, faq: false });
 });
 
 test("a switch that is not saved goes back", async ({ page, context }) => {

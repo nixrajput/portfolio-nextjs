@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   profile,
@@ -25,6 +25,7 @@ import {
   taglineInsertSchema,
   reorderSchema,
   reorderTaglinesSchema,
+  sectionVisibilitySchema,
   type ProfileInput,
   type ProjectInput,
   type ExperienceInput,
@@ -96,22 +97,19 @@ export async function setProfileAvatar(url: string | null): Promise<ActionResult
   });
 }
 
-// Save the homepage section-visibility map (dashboard Save button). Merges the
-// submitted keys into the existing map so any section not in the form keeps its
-// state.
+/** Switches sections on or off. One statement, so two switches at the same moment both count. */
 export async function setSectionVisibility(map: Record<string, boolean>): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    const [existing] = await db
-      .select({ id: profile.id, sectionVisibility: profile.sectionVisibility })
-      .from(profile)
-      .limit(1);
-    if (!existing) throw new InvalidError("Save your profile first.");
-    const next = { ...(existing.sectionVisibility ?? {}), ...map };
-    await db
+    const given = JSON.stringify(read(sectionVisibilitySchema, map));
+    const rows = await db
       .update(profile)
-      .set({ sectionVisibility: next, updatedAt: new Date() })
-      .where(eq(profile.id, existing.id));
+      .set({
+        sectionVisibility: sql`${profile.sectionVisibility} || ${given}::jsonb`,
+        updatedAt: new Date(),
+      })
+      .returning({ id: profile.id });
+    if (!rows.length) throw new InvalidError("Save your profile first.");
     revalidatePortfolio();
   });
 }
