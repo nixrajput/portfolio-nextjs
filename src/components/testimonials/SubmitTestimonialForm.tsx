@@ -352,7 +352,7 @@ function Answers({
             <strong>
               {late && problem ? "Your testimonial was not sent" : "We kept your text"}
             </strong>
-            Enter your email again, and add your photo if you had one.
+            You can go on where you stopped.
           </div>
           <button type="button" className="link wet" onClick={startAgain}>
             Start again

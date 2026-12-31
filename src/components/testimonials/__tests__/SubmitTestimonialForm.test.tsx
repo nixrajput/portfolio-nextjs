@@ -218,9 +218,7 @@ describe("SubmitTestimonialForm", () => {
     first.unmount();
 
     render(<SubmitTestimonialForm />);
-    expect(
-      screen.getByText("Enter your email again, and add your photo if you had one."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("You can go on where you stopped.")).toBeInTheDocument();
     expect(field("Your name").value).toBe("Jane Smith");
     expect(field("Your email").value).toBe("");
   });
