@@ -1,6 +1,8 @@
 // Payload and TTFB budgets per route, measured against `pnpm start`. Not Lighthouse: no
 // browser, so it is stable enough to gate a PR (Lighthouse CI covers real LCP/CLS separately).
 // Budgets come from measuring a production build - re-measure deliberately, do not nudge.
+import { gzipSync } from "node:zlib";
+
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 
 async function get(url) {
@@ -13,13 +15,13 @@ async function get(url) {
   }
 }
 
-// Re-measured 2026-11-24 in CI: ~1017KB on all three, down from 1492 on 2026-08-17. The ROOT
-// LAYOUT dominates (ThemeProvider, AmbientBackground, CustomCursor and three analytics scripts
-// load everywhere). A ceiling to ratchet DOWN, not an endorsement of 1.5MB.
+// Re-measured 2026-12-31 with the liquid design: the measured JavaScript plus 5%, down from about
+// 1042KB on all three. A ceiling to ratchet DOWN.
+// html is gzip, as sent: the size of the page before the design plus 60KB, for the drawings.
 const BUDGETS = [
-  { path: "/", js: 1560, ttfb: 800 },
-  { path: "/testimonials/new", js: 1560, ttfb: 800 },
-  { path: "/login", js: 1560, ttfb: 800 },
+  { path: "/", js: 676, html: 96, ttfb: 800 },
+  { path: "/testimonials/new", js: 708, html: 67, ttfb: 800 },
+  { path: "/login", js: 528, html: 68, ttfb: 800 },
 ];
 
 // Both a wrong site and a dev server produce believable numbers, and unminified bundles read
@@ -38,7 +40,7 @@ if (identity.includes("next-devtools")) {
 
 let failed = false;
 
-for (const { path, js: jsBudget, ttfb: ttfbBudget } of BUDGETS) {
+for (const { path, js: jsBudget, html: htmlBudget, ttfb: ttfbBudget } of BUDGETS) {
   const started = Date.now();
   const res = await get(`${base}${path}`);
   // Before res.text(): measuring after it makes this time-to-LAST-byte, which grows with page
@@ -72,10 +74,13 @@ for (const { path, js: jsBudget, ttfb: ttfbBudget } of BUDGETS) {
   }
   const kb = bytes / 1024;
 
-  const over = kb > jsBudget || ttfb > ttfbBudget;
+  const htmlKb = gzipSync(html).byteLength / 1024;
+
+  const over = kb > jsBudget || htmlKb > htmlBudget || ttfb > ttfbBudget;
   if (over) failed = true;
   console.log(
     `${over ? "FAIL" : "PASS"}: ${path} js=${kb.toFixed(1)}KB (budget ${jsBudget}) ` +
+      `html=${htmlKb.toFixed(1)}KB (budget ${htmlBudget}) ` +
       `ttfb=${ttfb}ms (budget ${ttfbBudget}) across ${assets.size} chunks`,
   );
 }
