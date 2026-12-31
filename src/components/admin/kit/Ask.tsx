@@ -91,10 +91,26 @@ export function Modal({
   );
 }
 
+/**
+ * Safari does not focus a button or a link that the mouse clicks, as other browsers do. Without the
+ * focus on it, a dialog cannot give it back, and a deleted card does not send it to the heading.
+ */
+function focusClicked(e: MouseEvent) {
+  const el = (e.target as Element).closest?.<HTMLElement>("button, a[href]");
+  // Enter in a field also clicks the submit button, and the focus stays in the field.
+  const byEnter = !e.detail && el?.matches("[type=submit]");
+  if (el && !byEnter) el.focus({ preventScroll: true });
+}
+
 /** The outlet. AdminShell holds the only one. */
 export function Ask() {
   const question = open.use();
   const id = useId();
+  useEffect(() => {
+    // On the window, so that it runs before the click of useDirtyForm on the document.
+    addEventListener("click", focusClicked, true);
+    return () => removeEventListener("click", focusClicked, true);
+  }, []);
   if (!question) return null;
   const { title, text, acts, answer } = question;
   // A new question is a new dialog, so its own safe button gets the focus.

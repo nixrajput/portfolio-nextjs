@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Ask } from "../kit/Ask";
+import { Ask, ask, type Question } from "../kit/Ask";
 import { Note, PageNote } from "../kit/Note";
 import { SaveBar } from "../kit/SaveBar";
 import { toast, toastFailure, Toasts } from "../kit/Toasts";
@@ -275,6 +275,42 @@ describe("unsaved text", () => {
     await end({ ok: true });
     expect(await left).toBe(true);
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+
+describe("a question", () => {
+  it("gives the focus back to the button that asked, also in Safari", async () => {
+    const question = {
+      title: "Sure?",
+      text: "",
+      acts: [{ key: "no", label: "No", look: "danger" }],
+    };
+    render(
+      <main tabIndex={-1}>
+        <button type="button" onClick={() => void ask(question as Question)}>
+          Delete
+        </button>
+        <Ask />
+      </main>,
+    );
+    screen.getByRole("main").focus();
+    // The click alone does not focus the button, as in Safari.
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "No" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete" })).toHaveFocus());
+  });
+
+  it("Enter in a field does not move the focus to the submit button", () => {
+    render(
+      <form onSubmit={(e) => e.preventDefault()}>
+        <input aria-label="Name" />
+        <button type="submit">Save</button>
+        <Ask />
+      </form>,
+    );
+    screen.getByLabelText("Name").focus();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByLabelText("Name")).toHaveFocus();
   });
 });
 

@@ -42,7 +42,7 @@ export function FormRail({
             ? height
             : third
           : mix(second, third, clamp(typed) * 0.5);
-      fill.style.transform = `translateY(${((clamp(to / height) - 1) * 100).toFixed(1)}%)`;
+      fill.style.setProperty("--up", `${((clamp(to / height) - 1) * 100).toFixed(1)}%`);
     };
     const eye = new ResizeObserver(paint);
     eye.observe(steps);
