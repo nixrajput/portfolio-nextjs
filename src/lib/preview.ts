@@ -43,7 +43,10 @@ const line = z.string().max(200);
 const shows = (src: string) =>
   /^\/(?![/\\])/.test(src) || (src.startsWith("https://") && isAllowedImageHost(src));
 
-/** Wide enough for a form that is half filled in, and never an address that can run a script. */
+/**
+ * Never an address that can run a script. One field that does not fit refuses the whole draft, so
+ * the page that sends it keeps to these limits.
+ */
 export const previewDraftSchema = z.strictObject({
   visible: z
     .record(z.string(), z.boolean())

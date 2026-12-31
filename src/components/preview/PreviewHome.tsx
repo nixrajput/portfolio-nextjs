@@ -76,7 +76,7 @@ export function PreviewHome({ data }: { data: HomeData }) {
 
   useEffect(() => {
     if (!at) return;
-    // Also when a section comes later or grows. Nobody can scroll in the frame.
+    // Also when a section comes later or grows. Only this scrolls the frame (preview.css).
     const eye = new ResizeObserver(() => go(at));
     eye.observe(document.body);
     go(at);

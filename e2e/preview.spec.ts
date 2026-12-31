@@ -108,6 +108,8 @@ test("it is the home page, word for word", async ({ page }) => {
     return page.evaluate(() => {
       // The sentence of section 2 can be another one on each load.
       document.querySelectorAll("#drop, .motto, .skip, .up").forEach((el) => el.remove());
+      // The liquid mark adds a copy of the choices, some time after the page is there.
+      document.querySelectorAll("main .pill").forEach((el) => el.remove());
       return document.querySelector("main")!.textContent;
     });
   };
@@ -147,6 +149,28 @@ test("nothing in the frame can be clicked or focused, and no dialog opens", asyn
   expect(await frame.evaluate(() => location.pathname + location.hash)).toBe("/preview");
   // The menu is always in the page.
   await expect(frame.locator("[role=dialog]:visible")).toHaveCount(0);
+});
+
+test("the wheel over the frame scrolls the admin page, not the preview", async ({ page }) => {
+  const frame = await openFrame(page);
+  await send(page, { at: "projects" });
+  const top = () =>
+    frame.evaluate(() =>
+      Math.round(document.getElementById("projects")!.getBoundingClientRect().top),
+    );
+  await expect.poll(top).toBeLessThan(200);
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = "900px";
+    document.querySelector("#site")!.scrollIntoView({ behavior: "instant" });
+  });
+  await settle(page);
+  const [before, outer] = [await top(), await page.evaluate(() => scrollY)];
+  await page.mouse.move(400, 300);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(outer + 300);
+  expect(await top()).toBe(before);
+  await send(page, { at: "drop" });
+  await expect.poll(top).toBeGreaterThan(900);
 });
 
 test("a draft shows, and html in it is text", async ({ page }) => {
