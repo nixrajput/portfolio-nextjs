@@ -24,6 +24,11 @@
   .fx-level {
     display: block;
   }
+  /* Single letters have no kerning. The plain heading must break as they do, or a switch of
+     "Animations" moves the page. */
+  .fx-letters {
+    font-kerning: none;
+  }
   /* The hidden copy is for assistive technology. A selection takes the visible letters once. */
   .fx-letters .vh {
     -webkit-user-select: none;
@@ -108,6 +113,7 @@
     }
     .live .fx-level.wait {
       color: var(--fg);
+      background: none;
     }
   }
 }

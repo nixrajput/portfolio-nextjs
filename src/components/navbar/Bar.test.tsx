@@ -84,6 +84,24 @@ describe("Bar", () => {
     ]);
   });
 
+  it("opens the links of the menu in a new tab, but never the email link", () => {
+    render(
+      <ThemeProvider attribute="class" enableSystem>
+        <Bar
+          tagline={null}
+          socials={[
+            ...socials,
+            { platform: "Email", url: "https://example.test/write", username: "", order: 3 },
+          ]}
+          hidden={[]}
+        />
+      </ThemeProvider>,
+    );
+    const link = (name: string) => menu().querySelector(`a.link[href*="${name}"]`)!;
+    expect(link("github.com")).toHaveAttribute("target", "_blank");
+    expect(link("example.test")).not.toHaveAttribute("target");
+  });
+
   it("has a skip link to the first section that shows", () => {
     show(["about"]);
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute(

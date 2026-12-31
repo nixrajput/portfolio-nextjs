@@ -72,6 +72,10 @@
   }
   /* Paper gets the calm band: motion is for screens only. */
   @media screen {
+    /* The wave hangs into what follows while it passes, whichever section that is. */
+    .live #drop + * {
+      margin-top: calc(100lvh - 100svh + var(--skirt) * 0.72);
+    }
     .live .drop {
       height: 265svh;
     }
@@ -121,7 +125,10 @@
   }
   /* The script writes these inline. */
   @media print {
+    /* Also without "background graphics": else the white sentence prints pale. */
     .drop .sea {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
       visibility: visible !important;
       clip-path: ellipse(112% 100% at 50% 0) !important;
     }

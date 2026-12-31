@@ -166,15 +166,17 @@ const quick = async (page: Page) => {
   return dialog;
 };
 
-test("Tab goes round inside quick view, in both directions", async ({ page }) => {
+test("Tab goes round inside quick view, in both directions", async ({ page, browserName }) => {
+  // Safari moves over links and buttons with Option and Tab, not with Tab alone.
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
   await open(page);
   const stops = (await quick(page)).locator(".panel").locator("a, button");
   const n = await stops.count();
   for (let i = 0; i <= n; i++) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     await expect(stops.nth(i % n)).toBeFocused();
   }
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press(`Shift+${tab}`);
   await expect(stops.last()).toBeFocused();
 });
 
@@ -244,7 +246,10 @@ test("a reload or a step back below the list keeps the place", async ({ page }) 
   site.close();
 });
 
-test("a visitor who scrolls before the script arrives is not pulled back", async ({ page }) => {
+test("a visitor who scrolls before the script arrives is not pulled back", async ({
+  page,
+  browserName,
+}) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page);
@@ -260,7 +265,8 @@ test("a visitor who scrolls before the script arrives is not pulled back", async
     await page.reload({ waitUntil: "commit" });
     const at = () => page.evaluate(() => Math.round(scrollY));
     // Until its script is here the page stands where the browser put it, which is near, not exact.
-    await expect.poll(at).toBeGreaterThan(2900);
+    // WebKit returns to the old place only when the page has loaded, so it still stands at the top.
+    if (browserName !== "webkit") await expect.poll(at).toBeGreaterThan(2900);
     await page.waitForTimeout(500);
     const from = await at();
     await page.mouse.wheel(0, 2000);
@@ -290,13 +296,17 @@ test("after a reload, a later visit inside the site starts at the top", async ({
   expect(await page.evaluate(() => Math.round(scrollY))).toBeLessThan(10);
 });
 
-test("a count that waits below the screen prints its number", async ({ page }) => {
+test("a count that is running prints its number", async ({ page }) => {
   await page.goto("/");
-  await expect(all(page)).toBeVisible();
-  const number = page.locator("#projects .num.run > span").first();
-  await expect(number).toHaveCSS("opacity", "0");
+  const number = page.locator("#projects .counts .num").first();
+  // As Num leaves it mid-run: the true number unseen below the running one.
+  await number.evaluate((el: HTMLElement) => {
+    el.classList.add("run");
+    el.dataset.now = "0";
+  });
+  await expect(number.locator("> span")).toHaveCSS("opacity", "0");
   await page.emulateMedia({ media: "print" });
-  await expect(number).toHaveCSS("opacity", "1");
+  await expect(number.locator("> span")).toHaveCSS("opacity", "1");
 });
 
 test.describe("without scripts", () => {

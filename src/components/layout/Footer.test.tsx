@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { Footer } from "./Footer";
 import type { SocialRow } from "@/components/home/Contact";
 
@@ -20,7 +20,7 @@ describe("Footer", () => {
   it("names each social link by its platform, in order", () => {
     render(<Footer socials={socials} />);
     expect(
-      screen
+      within(screen.getByRole("contentinfo"))
         .getAllByRole("link")
         .slice(1)
         .map((a) => a.getAttribute("aria-label")),
@@ -33,6 +33,6 @@ describe("Footer", () => {
     expect(
       screen.getByText(`© ${new Date().getFullYear()} Nikhil Rajput. All rights reserved.`),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(within(screen.getByRole("contentinfo")).getAllByRole("link")).toHaveLength(1);
   });
 });

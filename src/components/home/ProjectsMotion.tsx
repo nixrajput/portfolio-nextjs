@@ -1,66 +1,14 @@
-/* The motion of the section "Projects": counts that count, the list that glides, and the card that
+/* The motion of the section "Projects": the list that glides, and the card that
  * opens into quick view. The pictures live by ArtMotion. */
 import { apart } from "@/lib/art/kind";
 import { run, stop } from "@/lib/liquid/clock";
 import { settle, spring } from "@/lib/liquid/spring";
 import { isLive } from "@/lib/look";
 
-const { abs, max, min, round } = Math;
+const { abs, max, min } = Math;
 const clamp = (v: number) => min(1, max(0, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const part = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-
-/** Counts from 0 to the number of data-n. The true number stays in the text all the time. */
-export function count(el: HTMLElement, least: number) {
-  const end = el.dataset.n ?? "";
-  const n = parseInt(end);
-  const tail = end.slice(String(n).length);
-  if (!isLive() || !(n >= least)) return el.classList.remove("run");
-  const length = min(1.3, max(0.6, 0.45 + n / 400));
-  let t = 0;
-  el.dataset.now = 0 + tail;
-  el.classList.add("run");
-  run((dt) => {
-    t += dt / length;
-    if (t >= 1 || !isLive()) {
-      el.classList.remove("run");
-      return false;
-    }
-    el.dataset.now = round(n * (1 - (1 - t) ** 3)) + tail;
-    return true;
-  });
-}
-
-/**
- * A count below the screen waits at 0 and runs when it comes in. A number that is painted already
- * when the script arrives stays as it is, so none drops from its value to 0. Small numbers stay.
- */
-export function watchCounts(root: HTMLElement) {
-  // No rootMargin: a number that is in view must not rest at 0.
-  const eye = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting) continue;
-      eye.unobserve(target);
-      count(target as HTMLElement, 10);
-    }
-  });
-  const waiting = [...root.querySelectorAll<HTMLElement>(".counts .num")].filter(
-    (el) =>
-      isLive() &&
-      Number(el.dataset.n) >= 10 &&
-      // A number in a folded row has no box: it is not painted.
-      !(el.getClientRects().length && el.getBoundingClientRect().top < window.innerHeight),
-  );
-  for (const el of waiting) {
-    el.dataset.now = "0";
-    el.classList.add("run");
-    eye.observe(el);
-  }
-  return () => {
-    eye.disconnect();
-    waiting.forEach((el) => el.classList.remove("run"));
-  };
-}
 
 const PINNED = ["position", "left", "top", "width", "height", "z-index"];
 

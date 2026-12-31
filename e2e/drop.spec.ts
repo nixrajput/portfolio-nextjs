@@ -342,6 +342,23 @@ async function expectCalm(page: Page) {
   await expect(page.locator(DOT).first()).toHaveCSS("opacity", "1");
 }
 
+// The wave hangs below the section: what follows leaves room for it, whichever it is.
+test("whatever follows the drop stays clear of its wave", async ({ page }) => {
+  await open(page);
+  const room = () =>
+    page.locator("#drop").evaluate((drop) => {
+      const skirt = Math.min(Math.max(innerWidth * 0.11, 64), 168);
+      const top = drop.nextElementSibling!.getBoundingClientRect().top;
+      return top - drop.getBoundingClientRect().bottom - skirt * 0.72;
+    });
+  expect(await room()).toBeGreaterThan(-1);
+  // As with "About" switched off, and then with everything off.
+  for (const rest of ["#about", "main > section:not(#hero, #drop)"]) {
+    await page.evaluate((all) => document.querySelectorAll(all).forEach((el) => el.remove()), rest);
+    expect(await room(), `without ${rest}`).toBeGreaterThan(-1);
+  }
+});
+
 test.describe("in the middle of section 2", () => {
   test("a reload keeps the place and paints the drop", async ({ page }) => {
     await open(page);
@@ -397,7 +414,8 @@ test.describe("in the middle of section 2", () => {
   test("motion off below the section keeps the same content on the screen", async ({ page }) => {
     await open(page);
     await page.addStyleTag({ content: "* { overflow-anchor: none !important }" });
-    const next = page.locator("#drop + *");
+    // The content, not the section: the lift of the next section also goes with motion.
+    const next = page.locator("#drop + * .wrap");
     const top = () => next.evaluate((el) => Math.round(el.getBoundingClientRect().top));
     await next.evaluate((el) => {
       const y = el.getBoundingClientRect().top + scrollY + 40;
@@ -407,7 +425,8 @@ test.describe("in the middle of section 2", () => {
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator("#drop .pin")).toHaveCSS("position", "relative");
-    await expect.poll(top).toBe(-40);
+    // The lift is a fraction of a pixel, and the page scrolls by whole ones.
+    await expect.poll(async () => Math.abs((await top()) + 40)).toBeLessThan(2);
   });
 });
 

@@ -3,7 +3,7 @@ import { FaqJsonLd } from "@/lib/seo/jsonld";
 import type { FaqRow } from "@/lib/queries";
 import "@/styles/faq.css";
 
-export function Faq({ faqs }: { faqs: FaqRow[] }) {
+export function Faq({ faqs, n }: { faqs: FaqRow[]; n?: string }) {
   if (faqs.length === 0) return null;
   return (
     <section id="faq">
@@ -11,7 +11,9 @@ export function Faq({ faqs }: { faqs: FaqRow[] }) {
       <div className="wrap">
         <header className="head rise">
           <p className="label">
-            <span>FAQ</span>
+            <span>
+              <b>{n}</b>FAQ
+            </span>
             <i />
           </p>
           <h2>Frequently asked</h2>

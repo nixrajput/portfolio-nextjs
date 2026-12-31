@@ -4,7 +4,6 @@ import { installMatchMedia } from "@/test/matchMedia";
 import { Experience } from "@/components/home/Experience";
 import { Hero } from "@/components/home/Hero";
 import { Bar } from "@/components/navbar/Bar";
-import { Reveal } from "./Reveal";
 
 // The server HTML is what a visitor sees before the scripts run, and all they see if those fail.
 const HIDDEN = /opacity:0(?![.\d])|translateY\(110%\)/;
@@ -24,9 +23,8 @@ const experience = {
 
 describe("server HTML hides nothing", () => {
   it.each([
-    ["Hero", <Hero key="h" name="Ada Lovelace" roles={["Dev"]} line="Hi" />],
+    ["Hero", <Hero key="h" name="Ada Lovelace" roles={["Dev"]} line="Hi" work />],
     ["Bar", <Bar key="n" tagline="Hi" socials={[]} hidden={[]} />],
-    ["Reveal", <Reveal key="r">Text</Reveal>],
     ["Experience", <Experience key="e" experiences={[experience]} />],
   ])("%s", (_, element) => {
     expect(renderToString(element)).not.toMatch(HIDDEN);

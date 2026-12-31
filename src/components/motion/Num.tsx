@@ -40,8 +40,10 @@ export function Num({ value }: { value: number | string }) {
           const entry = entries[entries.length - 1];
           if (first) {
             first = false;
-            // On the screen at the start, or passed: it keeps its number.
-            if (entry.boundingClientRect.top < window.innerHeight) leave();
+            // On the screen at the start, or passed: it keeps its number. A number without a box,
+            // for example in a folded row, is not painted yet: it waits.
+            const { top, height } = entry.boundingClientRect;
+            if (top < window.innerHeight && height !== 0) leave();
           } else if (entry.isIntersecting) {
             leave();
             show(0);

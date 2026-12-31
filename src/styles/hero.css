@@ -159,5 +159,21 @@
       opacity: 1 !important;
       transform: none !important;
     }
+    /* On paper the roles stand still, once, and wrap. */
+    .hero .roles {
+      -webkit-mask-image: none;
+      mask-image: none;
+      white-space: normal;
+    }
+    .live .roles .track {
+      animation: none;
+    }
+    .hero .roles .track > span + span,
+    .hero .roles .track > span > i:last-child {
+      display: none;
+    }
+    .hero .roles .track > span > * {
+      margin-inline: 0 0.8em;
+    }
   }
 }

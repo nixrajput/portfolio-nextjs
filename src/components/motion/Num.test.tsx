@@ -5,7 +5,7 @@ import { setMotion } from "@/lib/look";
 import { installMatchMedia } from "@/test/matchMedia";
 import { Num } from "./Num";
 
-type Seen = Partial<IntersectionObserverEntry> & { top?: number };
+type Seen = Partial<IntersectionObserverEntry> & { top?: number; height?: number };
 let tell: (...entries: Seen[]) => void;
 let observers = 0;
 let frames: FrameRequestCallback[] = [];
@@ -40,7 +40,7 @@ beforeEach(() => {
               (e) =>
                 ({
                   ...e,
-                  boundingClientRect: { top: e.top },
+                  boundingClientRect: { top: e.top, height: e.height },
                 }) as unknown as IntersectionObserverEntry,
             ),
             this as unknown as IntersectionObserver,
@@ -114,6 +114,14 @@ describe("Num", () => {
     const el = mount(36);
     act(() => tell({ isIntersecting: false, top: window.innerHeight - 20 }));
     expect(el).not.toHaveClass("run");
+  });
+
+  // A row of the folded project list: it counts when "Show all" brings it below the screen.
+  it("waits for a number without a box", () => {
+    const el = mount(36);
+    act(() => tell({ isIntersecting: false, top: 0, height: 0 }));
+    act(() => tell(onScreen()));
+    expect(el).toHaveClass("run");
   });
 
   it("takes the last of several entries", () => {

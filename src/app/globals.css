@@ -406,14 +406,6 @@ body {
     cursor: not-allowed;
   }
 }
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
 /* Brand gradient clipped to text. Uses --gradient-ink (theme-aware: rich on
    paper, bright ice in dark) so gradient text is legible in both themes. */
 @utility gradient-text {
@@ -435,23 +427,12 @@ body {
   }
 }
 
-/* Printing does not scroll, so content that is waiting below the screen must show anyway. */
 @media print {
-  [data-reveal] {
-    opacity: 1 !important;
-    transform: none !important;
-  }
   /* Paper has no backgrounds, so ink that is clipped to the text would not print. */
   .gradient-text {
     color: var(--accent-on-chip);
     background: none;
   }
-}
-
-/* Custom cursor active: hide the native cursor everywhere while it renders */
-html.cursor-hidden,
-html.cursor-hidden * {
-  cursor: none !important;
 }
 
 /* ── Dialog motion (Radix data-state driven) ─────────────────────────────
@@ -513,60 +494,6 @@ html.cursor-hidden * {
 @media (prefers-reduced-motion: reduce) {
   .dialog-pop[data-state],
   .dialog-overlay-fade[data-state] {
-    animation: none;
-  }
-}
-
-@keyframes meteor {
-  0% {
-    transform: rotate(215deg) translateX(0);
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    transform: rotate(215deg) translateX(-500px);
-    opacity: 0;
-  }
-}
-
-.meteor {
-  animation-name: meteor;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-.meteor::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 50px;
-  height: 1px;
-  background: linear-gradient(90deg, var(--color-brand-mid), transparent);
-}
-
-/* Vertical marquee for the testimonials grid. The track renders its items
-   twice; translating up by 50% creates a seamless loop. Paused on hover and
-   disabled entirely under reduced-motion. */
-@keyframes marquee-up {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    /* -100% = one set's height (the duplicate is out of flow, so the track's
-       own height equals a single set + its trailing gap). */
-    transform: translateY(-100%);
-  }
-}
-.marquee-track {
-  animation: marquee-up linear infinite;
-}
-.marquee-group:hover .marquee-track {
-  animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce) {
-  .marquee-track {
     animation: none;
   }
 }

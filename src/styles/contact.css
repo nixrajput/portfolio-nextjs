@@ -122,6 +122,44 @@
     font-size: 13px;
   }
 
+  /* The way to the top. Twice the class: ".wet" says "position: relative". */
+  .up.wet {
+    position: fixed;
+    right: max(16px, calc(var(--gut) / 2 - 24px));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background: var(--sheet);
+    font-size: 20px;
+    visibility: hidden;
+    opacity: 0;
+  }
+  .up.wet.on {
+    visibility: visible;
+    opacity: 1;
+  }
+  .up svg {
+    width: 1em;
+    height: 1em;
+  }
+  .live .up.wet {
+    scale: 0.7;
+    transition:
+      opacity 0.2s,
+      scale 0.3s var(--out),
+      visibility 0s 0.2s,
+      transform 0.38s var(--out);
+  }
+  .live .up.wet.on {
+    scale: 1;
+    transition-delay: 0s;
+  }
+
   /* Paper has no fills, so what stands on the brand colour takes the text colour. */
   @media print {
     #contact {

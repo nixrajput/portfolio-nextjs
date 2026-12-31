@@ -231,37 +231,63 @@ function start(section: HTMLElement) {
   };
 }
 
-/** The switch "Animations" changes the height of the section. The page stays where it was. */
+/** The switch "Animations" and a turned phone change the height of the section. The page stays. */
 function useKeepPlace(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // What the visitor reads after the drop. styles/drop.css also moves it down with motion, so the
+    // height of the drop alone does not tell how far this moves.
+    const content = () =>
+      el.nextElementSibling!.querySelector(".wrap")!.getBoundingClientRect().top;
     // The place before the change: it cannot be read after it.
     let y = 0;
     let top = 0;
     let height = 0;
+    let lead = 0;
     const note = () => {
       y = scrollY;
     };
+    let wide = innerWidth;
     const size = () => {
+      // The observer also calls when a navigation takes the page away. On a new width the old place
+      // is still needed: turned() takes it, and WebKit can call the observer first.
+      if (!el.isConnected || innerWidth !== wide) return;
       note();
-      top = el.getBoundingClientRect().top + y;
+      const box = el.getBoundingClientRect();
+      top = box.top + y;
       height = el.offsetHeight;
+      lead = content() - box.top;
     };
     const eye = new ResizeObserver(size);
     eye.observe(el);
     size();
     addEventListener("scroll", note, { passive: true });
+    // A turned phone gives the section another height. A visitor inside it stays at the same part.
+    const turned = () => {
+      if (innerWidth === wide) return;
+      wide = innerWidth;
+      const share = (y - top) / height;
+      if (share <= 0 || share >= 1) return;
+      const to = el.getBoundingClientRect().top + scrollY + share * el.offsetHeight;
+      scrollTo({ top: to, behavior: "instant" });
+      size();
+    };
+    addEventListener("resize", turned);
     const off = onMotion(() => {
       if (y > top - innerHeight / 2 && y < top + height - innerHeight / 2)
         el.scrollIntoView({ behavior: "instant" });
-      else if (y > top) scrollTo({ top: y + el.offsetHeight - height, behavior: "instant" });
+      else if (y > top) {
+        const moved = content() - el.getBoundingClientRect().top - lead;
+        scrollTo({ top: y + moved, behavior: "instant" });
+      }
       size();
     });
     return () => {
       off();
       eye.disconnect();
       removeEventListener("scroll", note);
+      removeEventListener("resize", turned);
     };
   }, [ref]);
 }

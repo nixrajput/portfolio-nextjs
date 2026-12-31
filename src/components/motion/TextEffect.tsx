@@ -32,6 +32,18 @@ function letters(text: string) {
   );
 }
 
+/** As the letters do, "open-source" does not break at its hyphen. */
+const whole = (text: string) =>
+  text.split(/(\S+-\S+)/).map((part, i) =>
+    i % 2 ? (
+      <span key={i} className="wd">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 /**
  * Words that arrive in their own way: a heading in letters, a wipe or a rising level, and a
  * paragraph that inks in word by word. It is plain text unless it starts below the screen.
@@ -95,9 +107,9 @@ export function TextEffect({ kind, children }: { kind: Kind; children: ReactNode
   useLiquid(ref, start);
 
   let content = children;
-  if (phase !== "plain" && typeof children === "string") {
-    if (kind === "letters") content = letters(children);
-    if (kind === "flow") content = words(children);
+  if (typeof children === "string") {
+    if (kind === "letters") content = phase === "plain" ? whole(children) : letters(children);
+    if (kind === "flow" && phase !== "plain") content = words(children);
   }
 
   return (

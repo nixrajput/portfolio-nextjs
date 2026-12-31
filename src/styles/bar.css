@@ -594,5 +594,8 @@
     .bar {
       position: absolute;
     }
+    .skip {
+      display: none;
+    }
   }
 }

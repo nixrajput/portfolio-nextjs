@@ -38,4 +38,11 @@ describe("llms.txt", () => {
     const text = await res.text();
     expect(text).toContain("Who is Nikhil Rajput?");
   });
+
+  it("writes every line under Links as a Markdown link", async () => {
+    const text = await (await GET()).text();
+    const lines = text.split("## Links\n")[1].split("\n## ")[0].trim().split("\n");
+    expect(lines.length).toBeGreaterThan(4);
+    for (const line of lines) expect(line).toMatch(/^- \[[^\]]+\]\(https:\/\/[^)]+\)$/);
+  });
 });
