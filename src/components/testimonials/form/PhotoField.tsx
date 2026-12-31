@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { Crop, Image as ImageIcon, Trash2, User, ZoomIn } from "lucide-react";
+import { PICTURE_LIMIT, PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 import { ErrorLine } from "./Fields";
 
 /** A chosen photo. x and y move its middle, in parts of the side of the square that is cut. */
@@ -19,7 +20,6 @@ export type Photo = {
 };
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
-const MB = 5;
 /** The share of the crop view that the round window takes. */
 const WINDOW = 0.86;
 const MOVES: Record<string, [number, number]> = {
@@ -101,11 +101,7 @@ export function PhotoField({
     setError("");
     if (!TYPES.includes(chosen.type))
       return setError("Choose a JPG, PNG, WebP, AVIF or GIF photo.");
-    if (chosen.size > MB * 1048576) {
-      // Rounded up, so that a file just over the limit does not read as the limit.
-      const size = (Math.ceil((chosen.size / 1048576) * 10) / 10).toFixed(1);
-      return setError(`This photo has ${size} MB. Choose one up to ${MB} MB.`);
-    }
+    if (chosen.size >= PICTURE_MAX) return setError(PICTURE_TOO_LARGE);
     if (loading.current) URL.revokeObjectURL(loading.current);
     const src = (loading.current = URL.createObjectURL(chosen));
     const image = new Image();
@@ -195,7 +191,7 @@ export function PhotoField({
           </span>
           <span>
             <b>Add a photo</b>
-            <small>JPG, PNG, WebP, AVIF or GIF, up to {MB} MB</small>
+            <small>JPG, PNG, WebP, AVIF or GIF, {PICTURE_LIMIT}</small>
           </span>
         </button>
       )}

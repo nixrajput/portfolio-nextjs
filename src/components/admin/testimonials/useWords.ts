@@ -112,7 +112,7 @@ export function useWords(from: Word[]) {
         });
         if (answer !== "yes") return;
         leaver.current = id;
-        await remove(async () => {
+        await remove(voice.name, async () => {
           put(id, { leaving: true }, true);
           let ok = false;
           try {

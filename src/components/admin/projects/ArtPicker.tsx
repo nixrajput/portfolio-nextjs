@@ -13,6 +13,7 @@ import { CloudUpload } from "lucide-react";
 import ProjectArt from "@/components/art/ProjectArt";
 import { apart, ART_KINDS, type ArtKind, type Picture } from "@/lib/art/kind";
 import type { Drawings } from "@/lib/art/read";
+import { PICTURE_LIMIT } from "@/lib/limits";
 import { say } from "../kit/Toasts";
 import { kindPicture, type Draft } from "./draft";
 import { alive, Field, Segment, tied } from "./parts";
@@ -264,7 +265,7 @@ export function ArtPicker({
                 <b>Choose a file or drop it here</b>
                 <small>
                   SVG up to 50 KB becomes living art and follows theme and colours. JPG, PNG, WebP,
-                  AVIF or GIF up to 5 MB becomes a cover image.
+                  AVIF or GIF {PICTURE_LIMIT} becomes a cover image.
                 </small>
               </button>
             )}

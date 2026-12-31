@@ -8,6 +8,7 @@ import type { ActionResult } from "@/lib/admin-error";
 import { BIO_MAX, LINE_MAX, ROLES_MAX } from "@/lib/limits";
 import type { PreviewDraft } from "@/lib/preview";
 import { SaveBar } from "../kit/SaveBar";
+import { onlyChanged } from "../serialize";
 import { useDirtyForm } from "../useDirtyForm";
 import { PortraitField } from "./PortraitField";
 import "@/styles/admin-profile.css";
@@ -31,6 +32,14 @@ const rolesOf = (text: string) =>
     .split(/[\n,]/)
     .map((role) => role.trim())
     .filter(Boolean);
+
+const inputOf = (text: ProfileText) => ({
+  name: text.name.trim(),
+  bio: text.bio.trim(),
+  roles: rolesOf(text.roles),
+  heroTagline: text.heroTagline.trim() || null,
+  resumeUrl: text.resumeUrl.trim() || null,
+});
 
 function tooLong(text: string, limit: number): string {
   const over = text.length - limit;
@@ -86,13 +95,7 @@ export function ProfileForm({
     }
     // Never the portrait: PortraitField alone writes it, so this save cannot put an old one back.
     // Nor the switches of the sections, which another tab may have changed.
-    const result = await updateProfile({
-      name: now.name.trim(),
-      bio: now.bio.trim(),
-      roles: rolesOf(now.roles),
-      heroTagline: now.heroTagline.trim() || null,
-      resumeUrl: now.resumeUrl.trim() || null,
-    });
+    const result = await updateProfile(onlyChanged(inputOf(now), inputOf(base)));
     if (result.ok) setBase(now);
     return result;
   }

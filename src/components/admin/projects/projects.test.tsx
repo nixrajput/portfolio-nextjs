@@ -11,6 +11,7 @@ import { Toasts } from "../kit/Toasts";
 import { addTags, blank, changesOf, draftOf, errorsOf, viewOfDraft } from "./draft";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectList } from "./ProjectList";
+import { refusal } from "./upload";
 
 const actions = vi.hoisted(() => ({
   updateProject: vi.fn(),
@@ -495,6 +496,15 @@ describe("the draft", () => {
     expect(changesOf(blank(3), null)).toMatchObject({ order: 3, tags: [], customBlurb: null });
   });
 
+  it("takes a picture under 4 MB", () => {
+    const file = (size: number) =>
+      Object.defineProperty(new File(["x"], "a.png", { type: "image/png" }), "size", {
+        value: size,
+      });
+    expect(refusal(file(4 * 1024 * 1024 - 1), true)).toBeNull();
+    expect(refusal(file(4 * 1024 * 1024), true)).toContain("Choose a picture under 4 MB.");
+  });
+
   it("splits tags and leaves out repeats", () => {
     expect(addTags(["Go"], " go, Rust,,rust , C++")).toEqual(["Go", "Rust", "C++"]);
   });
@@ -503,6 +513,7 @@ describe("the draft", () => {
     [{ repo: "" }, "repo"],
     [{ repo: "https://github.com/a/b" }, "repo"],
     [{ repo: "new" }, "repo"],
+    [{ repo: ".." }, "repo"],
     [{ title: "  " }, "title"],
     [{ order: "-1" }, "order"],
     [{ order: "1.5" }, "order"],

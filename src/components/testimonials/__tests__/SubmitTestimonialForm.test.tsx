@@ -160,6 +160,29 @@ describe("SubmitTestimonialForm", () => {
     expect(problem()).toBeEmptyDOMElement();
   });
 
+  it("a form that comes after a failed send asks for what was not kept, until it sends", async () => {
+    const reply = held();
+    const first = render(<SubmitTestimonialForm />);
+    fill();
+    await send(first.container);
+    first.unmount();
+    const second = render(<SubmitTestimonialForm />);
+    await reply({ ok: false, status: 500 });
+    // No photo was given, so nobody asks for one.
+    const kept = () => screen.getByRole("button", { name: "Start again" }).parentElement!;
+    expect(kept()).toHaveTextContent("Enter your email address again.");
+    second.unmount();
+
+    const third = render(<SubmitTestimonialForm />);
+    expect(kept()).toHaveTextContent("Enter your email address again.");
+    type("Your email", "jane@example.test");
+    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+    await send(third.container);
+    // It stands in this form.
+    expect(kept()).not.toHaveTextContent("again.");
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+  });
+
   it("does not say that a visitor is offline who is back", async () => {
     const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     fetchMock.mockRejectedValue(new TypeError("offline"));
@@ -177,7 +200,9 @@ describe("SubmitTestimonialForm", () => {
   });
 
   it.each([
-    [400, { error: "Choose a photo up to 5 MB." }, "Choose a photo up to 5 MB."],
+    [400, { error: "Choose a picture under 4 MB." }, "Choose a picture under 4 MB."],
+    // The host answers with a page of its own.
+    [413, null, "Choose a picture under 4 MB."],
     [429, { error: "x" }, "Too many tries"],
     [500, { error: "BLOB_READ_WRITE_TOKEN is not set" }, "Something went wrong. Try again."],
     [502, null, "Something went wrong. Try again."],
@@ -188,6 +213,8 @@ describe("SubmitTestimonialForm", () => {
     await send(container);
     await waitFor(() => expect(problem()).toHaveTextContent(text));
     expect(problem()).not.toHaveTextContent("BLOB");
+    // The same photo can't go through a second time.
+    if (status === 413) expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(field("Your testimonial").value).toBe("A".repeat(25));
   });
 
@@ -218,7 +245,7 @@ describe("SubmitTestimonialForm", () => {
     first.unmount();
 
     render(<SubmitTestimonialForm />);
-    expect(screen.getByText("You can go on where you stopped.")).toBeInTheDocument();
+    expect(screen.getByText(/You can go on where you stopped\./)).toBeInTheDocument();
     expect(field("Your name").value).toBe("Jane Smith");
     expect(field("Your email").value).toBe("");
   });

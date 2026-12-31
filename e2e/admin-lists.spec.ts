@@ -282,6 +282,88 @@ test("one funding link is the main link", async ({ page }) => {
   }
 });
 
+test("two deletes and a save: each delete keeps its own Undo", async ({ page }) => {
+  await sql`insert into faqs (question, answer, "order")
+    values ('yy-del-1', 'a', 970), ('yy-del-2', 'a', 971), ('yy-del-3', 'a', 972)`;
+  const left = async () =>
+    (await sql`select question from faqs where question like 'yy-del-%' order by 1`).map(
+      (row) => row.question,
+    );
+  await visit(page, "faqs");
+  for (const name of ["yy-del-1", "yy-del-2"]) {
+    await page.getByRole("button", { name: `Delete ${name}` }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("button", { name: `Delete ${name}` })).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Edit yy-del-3" }).click();
+  await dialog(page).getByLabel("Answer").fill("b");
+  await dialog(page).getByRole("button", { name: "Save changes" }).click();
+  await expect(toast(page)).toContainText("Changes saved");
+  const undo = toast(page).getByRole("button", { name: "Undo" });
+  await expect(undo).toHaveCount(2);
+  const of = (name: string) => toast(page).locator(".toast").filter({ hasText: name });
+  await of("yy-del-1").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(left).toEqual(["yy-del-1", "yy-del-3"]);
+  await of("yy-del-2").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(left).toEqual(["yy-del-1", "yy-del-2", "yy-del-3"]);
+});
+
+test("two tabs change one record: each writes only its own field", async ({ page, context }) => {
+  await sql`insert into experiences (role, org, period, location, description, "order")
+    values ('yy-tabs', 'Old org', '2020', 'Pune', '["one"]', 960)`;
+  const row = async () =>
+    (
+      await sql`select org, period, location, description, "order" from experiences
+      where role = 'yy-tabs'`
+    )[0];
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await visit(tab, "experiences");
+    await tab.getByRole("button", { name: "Edit yy-tabs" }).click();
+  }
+  await dialog(page).getByLabel("Organisation").fill("New org");
+  await dialog(page).getByLabel("Description").fill("one\ntwo");
+  await dialog(page).getByRole("button", { name: "Save changes" }).click();
+  await expect(toast(page)).toContainText("Changes saved");
+  // An optional field that he empties is empty.
+  await dialog(other).getByLabel("Location").fill("");
+  await dialog(other).getByRole("button", { name: "Save changes" }).click();
+  await expect(toast(other)).toContainText("Changes saved");
+  expect(await row()).toEqual({
+    org: "New org",
+    period: "2020",
+    location: null,
+    description: ["one", "two"],
+    order: 960,
+  });
+});
+
+test("the Undo of a main link makes no second main link", async ({ page }) => {
+  const before = await sql`select id, "primary" from funding_links`;
+  try {
+    await sql`update funding_links set "primary" = false`;
+    await sql`insert into funding_links (label, url, "primary", "order")
+      values ('yy-old-main', 'https://example.com/o', true, 960),
+        ('yy-new-main', 'https://example.com/n', false, 961)`;
+    await visit(page, "funding-links");
+    await page.getByRole("button", { name: "Delete yy-old-main" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Edit yy-new-main" }).click();
+    await dialog(page).getByRole("switch", { name: "Main link" }).click();
+    await dialog(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog(page)).toBeHidden();
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("button", { name: "Edit yy-old-main" })).toBeVisible();
+    expect(await sql`select label from funding_links where "primary"`).toEqual([
+      { label: "yy-new-main" },
+    ]);
+  } finally {
+    await sql`delete from funding_links where label like 'yy-%-main'`;
+    for (const row of before)
+      await sql`update funding_links set "primary" = ${row.primary} where id = ${row.id}`;
+  }
+});
+
 test("an icon that is uploading is neither lost nor saved half", async ({ page }) => {
   let arrive!: () => void;
   await answerUpload(page, new Promise((done) => (arrive = done)));

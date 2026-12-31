@@ -3,6 +3,7 @@
 // server code (the testimonials API route), so it never reaches the client.
 import { put } from "@vercel/blob";
 import sharp from "sharp";
+import { PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 
 // Vercel Blob is a flat key/value store; a "folder" is just a key prefix
 // containing "/". Define every folder once here so uploads stay organized as
@@ -17,7 +18,6 @@ export const BLOB_FOLDERS = {
 
 export type BlobFolder = (typeof BLOB_FOLDERS)[keyof typeof BLOB_FOLDERS];
 
-export const MAX_BYTES = 5 * 1024 * 1024; // 5MB raw upload cap
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
 // SVG is allowed for icon-style uploads, cleaned and stored as SVG (vectors don't
 // go through the sharp raster pipeline). Kept separate so the resize helper
@@ -49,8 +49,8 @@ export async function optimizeAndUploadImage(
   if (!PHOTO_TYPES.includes(file.type)) {
     throw new Error(`Unsupported image type: ${file.type}`);
   }
-  if (file.size > MAX_BYTES) {
-    throw new Error("Image too large (max 5MB)");
+  if (file.size >= PICTURE_MAX) {
+    throw new Error(PICTURE_TOO_LARGE);
   }
 
   const input = Buffer.from(await file.arrayBuffer());
@@ -94,8 +94,8 @@ async function putRawSvg(file: File, folder: BlobFolder): Promise<string> {
  * optimizeAndUploadImage. Returns the public CDN URL.
  */
 export async function uploadIcon(file: File, folder: BlobFolder): Promise<string> {
-  if (file.size > MAX_BYTES) {
-    throw new Error("Image too large (max 5MB)");
+  if (file.size >= PICTURE_MAX) {
+    throw new Error(PICTURE_TOO_LARGE);
   }
   if (file.type === SVG_TYPE) return putRawSvg(file, folder);
   // Raster icons: fit inside a 128px box (preserve aspect), WebP.
@@ -108,8 +108,8 @@ export async function uploadIcon(file: File, folder: BlobFolder): Promise<string
  * pixels on a 2x screen. `inside` keeps the uploaded aspect; the card crops via CSS object-cover.
  */
 export async function uploadAvatar(file: File): Promise<string> {
-  if (file.size > MAX_BYTES) {
-    throw new Error("Image too large (max 5MB)");
+  if (file.size >= PICTURE_MAX) {
+    throw new Error(PICTURE_TOO_LARGE);
   }
   if (file.type === SVG_TYPE) return putRawSvg(file, BLOB_FOLDERS.avatar);
   return optimizeAndUploadImage(file, BLOB_FOLDERS.avatar, {

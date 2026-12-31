@@ -62,5 +62,20 @@ export async function putBack(token: string): Promise<void> {
   const columns = getTableColumns(TABLES[name]) as Record<string, { dataType: string }>;
   for (const [key, value] of Object.entries(row))
     if (columns[key]?.dataType === "date" && value) row[key] = new Date(value as string);
+  // The site has one main link, and another one may have become it since.
+  if (name === "fundingLinks" && row.primary) {
+    const main = db.select({ id: fundingLinks.id }).from(fundingLinks);
+    row.primary = !(await main.where(eq(fundingLinks.primary, true)).limit(1)).length;
+  }
+  if (row.artSvg) {
+    const { cleanSvg, SvgError } = await import("@/lib/art/clean");
+    try {
+      row.artSvg = cleanSvg(row.artSvg as string);
+    } catch (error) {
+      if (!(error instanceof SvgError)) throw error;
+      // The project comes back without a drawing, which is better than not at all.
+      row.artSvg = null;
+    }
+  }
   await db.insert(tableOf(name)).values(row as never);
 }

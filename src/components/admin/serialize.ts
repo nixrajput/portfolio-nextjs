@@ -6,3 +6,11 @@ export function serialize(form: HTMLFormElement): string {
   }
   return parts.join("&");
 }
+
+/** Only the fields that differ, so that a save leaves alone what another tab wrote. */
+export const onlyChanged = <T extends object>(now: T, old: T): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(now).filter(
+      ([key, value]) => JSON.stringify(value) !== JSON.stringify(old[key as keyof T]),
+    ),
+  ) as Partial<T>;

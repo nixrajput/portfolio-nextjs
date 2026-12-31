@@ -68,7 +68,9 @@ describe("uploadAvatar", () => {
   });
 
   it("rejects oversize files", async () => {
-    await expect(uploadAvatar(fakeFile("image/png", 6 * 1024 * 1024))).rejects.toThrow(/too large/);
+    await expect(uploadAvatar(fakeFile("image/png", 4 * 1024 * 1024))).rejects.toThrow(
+      "Choose a picture under 4 MB.",
+    );
   });
 
   it("leaves icons on the 128px box", async () => {

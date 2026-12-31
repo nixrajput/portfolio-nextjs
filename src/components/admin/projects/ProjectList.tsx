@@ -138,7 +138,7 @@ export function ProjectList({ projects }: { projects: AdminProject[] }) {
     if (answer === "hide") return flip(p, "hidden");
     if (answer !== "delete") return;
     deleted.current = p.id;
-    await remove(() => deleteProject(p.id));
+    await remove(p.title, () => deleteProject(p.id));
   }
 
   const switches = (p: AdminProject) => (

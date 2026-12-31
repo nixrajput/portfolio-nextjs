@@ -628,6 +628,14 @@
     bottom: calc(var(--tabs) + 16px);
     translate: -50% 0;
     z-index: 85;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+  }
+  .admin .toast > span {
+    max-width: min(46vw, 420px);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .admin .toast {
     display: flex;

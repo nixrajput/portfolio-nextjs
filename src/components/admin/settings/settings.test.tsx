@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { setSectionVisibility } from "@/app/admin/actions";
 import type { ActionResult } from "@/lib/admin-error";
 import type { PreviewDraft } from "@/lib/preview";
+import { sectionVisibilitySchema } from "@/lib/schemas";
 import { Ask } from "../kit/Ask";
 import { PageNote } from "../kit/Note";
 import { Toasts } from "../kit/Toasts";
@@ -75,6 +76,16 @@ it.each([
   await userEvent.click(sw("FAQ"));
   expect(screen.queryByRole("alert")).toBeNull();
   expect(sw("FAQ")).toBeChecked();
+});
+
+it("the server knows the section of every switch", async () => {
+  save.mockResolvedValue({ ok: true });
+  open();
+  const all = screen.getAllByRole("switch");
+  for (const one of all) await userEvent.click(one);
+  expect(save).toHaveBeenCalledTimes(all.length);
+  for (const [map] of save.mock.calls)
+    expect(sectionVisibilitySchema.safeParse(map).success, JSON.stringify(map)).toBe(true);
 });
 
 it("Undo switches back on the server too", async () => {

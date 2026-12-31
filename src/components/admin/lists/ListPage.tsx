@@ -11,9 +11,10 @@ import { EmptyState } from "../kit/EmptyState";
 import { Hand } from "../kit/Hand";
 import { Note } from "../kit/Note";
 import { forget, kept } from "../kept";
+import { onlyChanged } from "../serialize";
 import { useDelete } from "../useDelete";
 import { useReorder } from "../useReorder";
-import type { Field, Input, Values } from "./fields";
+import { inputOf, valuesOf, type Field, type Input, type Values } from "./fields";
 import { RecordDialog } from "./RecordDialog";
 import "@/styles/admin-lists.css";
 
@@ -57,7 +58,7 @@ export type ListPageProps<T extends Row> = {
   site?: { text: string; draft: PreviewDraft };
   actions: {
     create(input: Input): Promise<ActionResult>;
-    update(id: T["id"], input: Input): Promise<ActionResult>;
+    update(id: T["id"], input: Partial<Input>): Promise<ActionResult>;
     remove(id: T["id"]): Promise<ActionResult>;
     reorder(input: { items: { id: T["id"]; order: number }[] }): Promise<ActionResult>;
   };
@@ -179,7 +180,7 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
     changed.current = row.id;
     close(row);
     setGoing(row.id);
-    await remove(() => actions.remove(row.id));
+    await remove(String(row[page.name]), () => actions.remove(row.id));
     setGoing(null);
   }
 
@@ -284,7 +285,9 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
           top={page.top}
           save={(input) => {
             changed.current = row?.id ?? "new";
-            return row ? actions.update(row.id, input) : actions.create(input);
+            if (!row) return actions.create(input);
+            const old = inputOf(fields, valuesOf(fields, row, row.order));
+            return actions.update(row.id, onlyChanged(input, old));
           }}
           onDelete={row && (() => void drop(row))}
           onClose={() => close(row)}

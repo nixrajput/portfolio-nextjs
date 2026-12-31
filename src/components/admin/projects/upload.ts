@@ -1,13 +1,15 @@
 import { isAllowedImageHost } from "@/lib/image-hosts";
+import { PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 import { askSignedOut } from "../kit/Ask";
 
 const SVG = "image/svg+xml";
 const PICTURES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
 export const PICTURE_TYPES = PICTURES.join();
 export const ART_TYPES = [".svg", SVG, ...PICTURES].join();
-const MAX_MB = 5;
 
 export const isSvg = (file: File) => file.type === SVG;
+
+const tooLarge = (file: File) => `"${file.name}" is too large. ${PICTURE_TOO_LARGE}`;
 
 /** Why this file can't be used, or null. "Art" also takes an SVG, which the server checks further. */
 export function refusal(file: File, art: boolean): string | null {
@@ -16,8 +18,7 @@ export function refusal(file: File, art: boolean): string | null {
       ? "Choose an SVG for art, or a JPG, PNG, WebP, AVIF or GIF for a cover."
       : `"${file.name}" was left out. Use a JPG, PNG, WebP, AVIF or GIF.`;
   if (!file.size) return `"${file.name}" is empty. Choose another file.`;
-  if (file.size > MAX_MB * 1024 * 1024)
-    return `"${file.name}" has ${(file.size / 1024 / 1024).toFixed(1)} MB. Choose one up to ${MAX_MB} MB.`;
+  if (file.size >= PICTURE_MAX) return tooLarge(file);
   return null;
 }
 
@@ -49,7 +50,7 @@ export function send(
         void askSignedOut();
         return no("You are signed out. Log in, then choose the file again.");
       }
-      if (request.status === 413) return no(`"${file.name}" is too large. Choose a smaller file.`);
+      if (request.status === 413) return no(tooLarge(file));
       // The cleaner of drawings says what is wrong with the file. Other causes stay on the server.
       no(folder === "art" && request.status === 400 && answer.error ? answer.error : failed);
     };

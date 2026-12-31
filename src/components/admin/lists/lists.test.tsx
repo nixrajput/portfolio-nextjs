@@ -188,7 +188,7 @@ describe("a list", () => {
     expect(screen.getByText("Skill added")).toBeInTheDocument();
   });
 
-  it("change: sends the record with its place, and the focus goes back", async () => {
+  it("change: sends only what he changed, and the focus goes back", async () => {
     render(page(things));
     await click("Edit Rails");
     expect(within(dialog()).getByRole("heading", { name: "Edit skill" })).toHaveFocus();
@@ -196,9 +196,6 @@ describe("a list", () => {
     await click("Save changes", dialog());
     expect(actions.update).toHaveBeenCalledExactlyOnceWith(2, {
       name: "Rails 8",
-      group: "Server",
-      icon: "/b.svg",
-      order: 4,
     });
     expect(screen.getByText("Changes saved")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit Rails" })).toHaveFocus();
@@ -285,6 +282,27 @@ describe("a list", () => {
     expect(restore).toHaveBeenCalledExactlyOnceWith("sealed");
   });
 
+  it("two deletes: each has its name and its own Undo", async () => {
+    actions.remove.mockResolvedValueOnce({ ok: true, undo: "sealed 1" });
+    render(page(things));
+    for (const name of ["React", "Rails"]) {
+      await click(`Delete ${name}`);
+      await click("Delete", screen.getByRole("alertdialog"));
+    }
+    const first = screen.getByText('Deleted "React"').parentElement!;
+    expect(screen.getByText('Deleted "Rails"')).toBeInTheDocument();
+    await click("Undo", first);
+    expect(restore).toHaveBeenCalledExactlyOnceWith("sealed 1");
+  });
+
+  it("an optional field that he empties is sent as empty", async () => {
+    render(page(things));
+    await click("Edit React");
+    await userEvent.clear(within(dialog()).getByLabelText("Group"));
+    await click("Save changes", dialog());
+    expect(actions.update).toHaveBeenCalledExactlyOnceWith(1, { group: null });
+  });
+
   it("delete in the dialog: Keep it keeps the typed text", async () => {
     render(page(things));
     await click("Edit React");
@@ -350,7 +368,7 @@ describe("an icon", () => {
     [0, null, "You are offline."],
     [400, { error: "Choose an SVG up to 50 KB." }, "Choose an SVG up to 50 KB."],
     [401, { error: "Unauthorized" }, "You are signed out."],
-    [413, null, "This file is too large."],
+    [413, null, "Choose a picture under 4 MB."],
     [500, null, "We couldn't upload this file."],
   ])("that did not arrive (%s): says why, and the old one stays", async (status, answer, words) => {
     render(page(things));
@@ -366,8 +384,8 @@ describe("an icon", () => {
     await click("Edit React");
     await choose("application/pdf");
     expect(screen.getByRole("alert")).toHaveTextContent("Choose an SVG, PNG, JPG");
-    await choose("image/png", 6 * 1024 * 1024);
-    expect(screen.getByRole("alert")).toHaveTextContent("This file has 6.0 MB.");
+    await choose("image/png", 4 * 1024 * 1024);
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a picture under 4 MB.");
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 });
