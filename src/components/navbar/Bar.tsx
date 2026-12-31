@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import { Logo } from "@/components/brand/Logo";
+import { watchUp } from "@/components/layout/up";
 import type { SocialRow } from "@/components/home/Contact";
 import { isLive } from "@/lib/look";
 import { spreadFrom } from "@/lib/liquid/spread";
@@ -82,41 +83,20 @@ export function Bar({
   }, [open]);
 
   useEffect(() => {
-    const coarse = matchMedia("(pointer: coarse)");
-    let from = Infinity;
-    let lastY = window.scrollY;
-    let upward = false;
-    // On mount too: a reload can restore a place in mid page without a scroll event.
     // Not "current!": a scroll can come after React took the ref, before this effect ends.
-    const scrolled = () => {
-      const y = window.scrollY;
-      bar.current?.classList.toggle("on", y > 10);
-      if (Math.abs(y - lastY) > 4) {
-        upward = y < lastY;
-        lastY = y;
-      }
-      // On touch the way to the top shows only on the way up, so that it does not lie over text.
-      document
-        .querySelector(".up")
-        ?.classList.toggle("on", y > from && (upward || !coarse.matches));
-    };
-    // It shows when section 2, or without it the first screen, has all but left the screen.
-    const measure = () => {
-      const end = document.getElementById("drop") ?? document.getElementById("hero");
-      if (end) from = end.getBoundingClientRect().bottom + window.scrollY - innerHeight * 0.3;
-      scrolled();
-    };
-    const eye = new ResizeObserver(measure);
+    const scrolled = () => bar.current?.classList.toggle("on", window.scrollY > 10);
+    // On a change of size too: a reload can restore a place in mid page without a scroll event.
+    const eye = new ResizeObserver(scrolled);
     eye.observe(document.body);
-    measure();
+    scrolled();
     addEventListener("scroll", scrolled, { passive: true });
-    addEventListener("resize", measure);
     return () => {
       eye.disconnect();
       removeEventListener("scroll", scrolled);
-      removeEventListener("resize", measure);
     };
   }, []);
+
+  useEffect(() => watchUp(), []);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {

@@ -1,5 +1,5 @@
 /* The motion of the section "Projects": the list that glides, and the card that
- * opens into quick view. The pictures live by ArtMotion. */
+ * opens into quick view. The pictures live by ArtMotion. The portrait flies with fly too. */
 import { apart } from "@/lib/art/kind";
 import { run, stop } from "@/lib/liquid/clock";
 import { settle, spring } from "@/lib/liquid/spring";
@@ -112,14 +112,64 @@ export function glide(grid: HTMLElement, after: HTMLElement[], change: () => voi
   });
 }
 
-/**
- * The card opens into quick view from its own place, and closes back into it. box holds .scrim,
- * .sheet, .twin and .panel. closed() runs when the dialog can go. Call off() when it is gone.
- */
-export function fly(box: HTMLElement, card: HTMLElement, closed: () => void) {
+/** What a flight paints between the card (q = 0) and the panel (q = 1). */
+export type Look = {
+  paint(q: number, l: number, t: number, r: number, b: number): void;
+  rest(): void;
+  /** Takes back what was done outside the dialog. */
+  off?(): void;
+};
+
+/** A copy of the card flies with the sheet, and the panel comes through it. */
+function cardLook(box: HTMLElement, card: HTMLElement): Look {
   const find = (name: string) => box.querySelector<HTMLElement>(name)!;
-  const [scrim, sheet, twin, panel] = [".scrim", ".sheet", ".twin", ".panel"].map(find) as [
+  const [sheet, twin, panel] = [".sheet", ".twin", ".panel"].map(find) as [
     HTMLElement,
+    HTMLElement,
+    HTMLElement,
+  ];
+  const radius = min(
+    parseFloat(getComputedStyle(card).borderTopLeftRadius) || 20,
+    card.offsetHeight / 2,
+  );
+  const size = card.getBoundingClientRect();
+  // Its drawing needs ids of its own.
+  twin.innerHTML = apart(card.outerHTML, "twin-");
+  twin.querySelectorAll(".lit-light").forEach((light) => light.remove());
+  // inert stops the focus, but the dialog would still take the copy's button as its first Tab stop.
+  twin.querySelectorAll("a, button").forEach((el) => el.setAttribute("tabindex", "-1"));
+  twin
+    .querySelectorAll("*")
+    .forEach((el) => el.classList.remove("rise", "wait", "lit", "play", "wet"));
+  Object.assign(twin.style, { width: `${size.width}px`, height: `${size.height}px` });
+  return {
+    paint(q, l, t, r, b) {
+      const right = document.documentElement.clientWidth - r;
+      panel.style.opacity = String(part(q, 0.3, 0.8));
+      twin.style.opacity = String(1 - part(q, 0, 0.35));
+      twin.style.transform = `translate(${l}px,${t}px)`;
+      sheet.style.clipPath = `inset(${t}px ${right}px ${window.innerHeight - b}px ${l}px round ${mix(radius, 24, q)}px)`;
+    },
+    rest() {
+      sheet.style.background = "none";
+      twin.style.opacity = "0";
+      panel.style.opacity = "1";
+    },
+  };
+}
+
+/**
+ * The card opens into a dialog from its own place, and closes back into it. box holds .scrim,
+ * .sheet and .panel. closed() runs when the dialog can go. Call off() when it is gone.
+ */
+export function fly(
+  box: HTMLElement,
+  card: HTMLElement,
+  closed: () => void,
+  look: Look = cardLook(box, card),
+) {
+  const find = (name: string) => box.querySelector<HTMLElement>(name)!;
+  const [scrim, sheet, panel] = [".scrim", ".sheet", ".panel"].map(find) as [
     HTMLElement,
     HTMLElement,
     HTMLElement,
@@ -127,22 +177,22 @@ export function fly(box: HTMLElement, card: HTMLElement, closed: () => void) {
   const root = document.documentElement;
   const edges = [0, 0, 0, 0].map(() => spring());
   const shown = spring();
-  const radius = min(
-    parseFloat(getComputedStyle(card).borderTopLeftRadius) || 20,
-    card.offsetHeight / 2,
-  );
+  // The portrait has an edge of its own, which must be there again when the flight ends.
+  const clip = card.style.clipPath;
   let pull = [14, 14, 14, 14];
   let open = true;
+  let resting = false;
 
   const shut = () => {
     // The card has to be visible again, or it cannot take the focus back.
-    card.style.clipPath = "";
+    card.style.clipPath = clip;
     closed();
   };
   const rest = () => {
-    sheet.style.background = sheet.style.clipPath = "none";
-    twin.style.opacity = "0";
-    panel.style.opacity = scrim.style.opacity = "1";
+    resting = true;
+    sheet.style.clipPath = "none";
+    scrim.style.opacity = "1";
+    look.rest();
   };
   const task = (dt: number) => {
     const still = [
@@ -152,40 +202,31 @@ export function fly(box: HTMLElement, card: HTMLElement, closed: () => void) {
     const q = shown.at;
     const [l, t, r, b] = edges.map((s) => s.at) as [number, number, number, number];
     scrim.style.opacity = String(q);
-    panel.style.opacity = String(part(q, 0.3, 0.8));
-    twin.style.opacity = String(1 - part(q, 0, 0.35));
-    twin.style.transform = `translate(${l}px,${t}px)`;
-    sheet.style.clipPath = `inset(${t}px ${root.clientWidth - r}px ${window.innerHeight - b}px ${l}px round ${mix(radius, 24, q)}px)`;
+    look.paint(q, l, t, r, b);
     if (still) {
       if (open) rest();
       else shut();
     }
     return !still;
   };
+  const place = (at: DOMRect) =>
+    [at.left, at.top, at.right, at.bottom].forEach((v, i) =>
+      Object.assign(edges[i]!, { at: v, v: 0 }),
+    );
   const move = (from: DOMRect, to: DOMRect) => {
     const x = to.left + to.right - from.left - from.right;
     const y = to.top + to.bottom - from.top - from.bottom;
     // The edges in front run ahead of the edges behind.
     pull = [x < 0, y < 0, x > 0, y > 0].map((front) => (front ? 17 : 12) * (open ? 1 : 1.35));
     [to.left, to.top, to.right, to.bottom].forEach((goal, i) => (edges[i]!.goal = goal));
+    resting = false;
     sheet.style.background = "";
     run(task);
   };
 
   root.classList.add("locked");
   const from = card.getBoundingClientRect();
-  // A copy of the card flies with the sheet. Its drawing needs ids of its own.
-  twin.innerHTML = apart(card.outerHTML, "twin-");
-  twin.querySelectorAll(".lit-light").forEach((light) => light.remove());
-  // inert stops the focus, but the dialog would still take the copy's button as its first Tab stop.
-  twin.querySelectorAll("a, button").forEach((el) => el.setAttribute("tabindex", "-1"));
-  twin
-    .querySelectorAll("*")
-    .forEach((el) => el.classList.remove("rise", "wait", "lit", "play", "wet"));
-  Object.assign(twin.style, { width: `${from.width}px`, height: `${from.height}px` });
-  [from.left, from.top, from.right, from.bottom].forEach((at, i) =>
-    Object.assign(edges[i]!, { at, v: 0 }),
-  );
+  place(from);
   shown.goal = 1;
   if (isLive()) {
     card.style.clipPath = "inset(50%)";
@@ -194,17 +235,22 @@ export function fly(box: HTMLElement, card: HTMLElement, closed: () => void) {
   } else rest();
 
   return {
-    close() {
+    /** at: where the picture is now, if a finger has moved it. */
+    close(at?: DOMRect) {
       if (!open) return;
       open = false;
       // A row that folded away behind the dialog has no place to fly to.
       if (!isLive() || card.hidden) return shut();
+      // A panel at rest may have moved with the window.
+      const now = at ?? (resting ? panel.getBoundingClientRect() : undefined);
+      if (now) place(now);
       shown.goal = 0;
       move(panel.getBoundingClientRect(), card.getBoundingClientRect());
     },
     off() {
       stop(task);
-      card.style.clipPath = "";
+      look.off?.();
+      card.style.clipPath = clip;
       root.classList.remove("locked");
     },
   };

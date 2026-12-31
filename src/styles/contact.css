@@ -122,24 +122,28 @@
     font-size: 13px;
   }
 
-  /* The way to the top. Twice the class: ".wet" says "position: relative". */
-  .up.wet {
+  /* The way to the top: a drop that fills as the page goes down (components/layout/up.ts). It
+   * stands in the free margin beside the content. */
+  .up {
+    --size: 48px;
     position: fixed;
-    right: max(16px, calc(var(--gut) / 2 - 24px));
+    right: max(2px, var(--gut) / 2 - var(--size) / 2);
     bottom: max(16px, env(safe-area-inset-bottom));
     z-index: 40;
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
-    border: 1px solid var(--border-color);
-    border-radius: 50%;
+    width: var(--size);
+    height: var(--size);
+    overflow: hidden;
+    border: 1.5px solid color-mix(in srgb, var(--accent-on-chip) 55%, transparent);
+    border-radius: 50% 14% 50% 50%;
     background: var(--sheet);
+    color: var(--period);
     font-size: 20px;
     visibility: hidden;
     opacity: 0;
   }
-  .up.wet.on {
+  .up.on {
     visibility: visible;
     opacity: 1;
   }
@@ -147,7 +151,39 @@
     width: 1em;
     height: 1em;
   }
-  .live .up.wet {
+  .up .liquid {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--fill);
+    color: #fff;
+    clip-path: inset(100% 0 0);
+  }
+  /* Over the contact section and the footer: white on nothing, like the round social links. The
+   * liquid is thin, so that a full drop is no white spot. Under the mouse it is white, as they are. */
+  .up.deep {
+    border-color: rgb(255 255 255 / 0.6);
+    background: transparent;
+    color: #fff;
+  }
+  .up.deep .liquid {
+    background: rgb(255 255 255 / 0.22);
+  }
+  .up.deep:focus-visible {
+    outline-color: #fff;
+  }
+  .up.deep:focus-visible .liquid {
+    background: #fff;
+    color: var(--brand-deep);
+  }
+  @media (hover: hover) {
+    .up.deep:hover .liquid {
+      background: #fff;
+      color: var(--brand-deep);
+    }
+  }
+  .live .up {
     scale: 0.7;
     transition:
       opacity 0.2s,
@@ -155,9 +191,67 @@
       visibility 0s 0.2s,
       transform 0.38s var(--out);
   }
-  .live .up.wet.on {
+  .live .up.on {
     scale: 1;
     transition-delay: 0s;
+  }
+  .live .up .liquid {
+    transition: clip-path 0.45s var(--out);
+  }
+  .live .up svg {
+    transition: translate 0.3s var(--spring);
+  }
+  .live .up:focus-visible svg {
+    translate: 0 -3px;
+  }
+  @media (hover: hover) {
+    .live .up:hover svg {
+      translate: 0 -3px;
+    }
+  }
+  /* The click: the drop leaves upwards while the page goes to the top. A long jump spreads as a
+   * view transition, where only the named picture of the drop can still move. */
+  .live .up.go {
+    view-transition-name: up;
+    opacity: 0;
+    transform: translateY(-72px);
+    transition:
+      opacity 0.35s,
+      transform 0.45s var(--out);
+  }
+  ::view-transition-group(up),
+  ::view-transition-new(up) {
+    animation: none;
+  }
+  ::view-transition-new(up) {
+    display: none;
+  }
+  ::view-transition-old(up) {
+    mix-blend-mode: normal;
+    animation: up-leave 0.45s var(--out) forwards;
+  }
+  @keyframes up-leave {
+    to {
+      opacity: 0;
+      transform: translateY(-72px);
+    }
+  }
+  /* No free margin: on touch, and in a narrow window. It is small, shows on the way up only, goes
+   * away when the page rests, and rides above the footer. */
+  @media (pointer: coarse), (max-width: 939px) {
+    .up {
+      --size: 44px;
+      --float: 1;
+    }
+    /* Here it lies over content, so white on nothing would be lost on a white button. */
+    .up.deep {
+      background: var(--brand-deep);
+    }
+  }
+  @media (max-width: 767px) {
+    .up {
+      right: 12px;
+    }
   }
 
   /* Paper has no fills, so what stands on the brand colour takes the text colour. */
