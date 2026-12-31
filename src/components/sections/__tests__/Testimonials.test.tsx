@@ -330,14 +330,15 @@ describe("Testimonials", () => {
     ).toBeInTheDocument();
     expect(container.querySelector(".voices")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Share your experience" }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    // The form loads at the click.
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   test("keeps the heading, the id and the button that opens the form", async () => {
     const { container } = render(<Testimonials items={two} />);
     expect(container.querySelector("section#testimonials h2")).toHaveTextContent("What people say");
     await userEvent.click(screen.getByRole("button", { name: "Share your experience" }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 });
 

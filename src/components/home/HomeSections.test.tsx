@@ -79,9 +79,7 @@ async function page(of: HomeData) {
 
 /** The menu and the headings of these sections: from 02, without a gap. Support has no number. */
 const numbered = (ids: string[]) =>
-  ids
-    .filter((id) => id !== "support")
-    .map((id, i) => `#${id} ${String(i + 2).padStart(2, "0")}`);
+  ids.filter((id) => id !== "support").map((id, i) => `#${id} ${String(i + 2).padStart(2, "0")}`);
 
 describe("HomeSections", () => {
   it("leaves out a hidden section, with its menu link and its number", async () => {

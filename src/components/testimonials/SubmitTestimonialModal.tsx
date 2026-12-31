@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useRef,
-  useState,
-  isValidElement,
-  cloneElement,
-  type ReactElement,
-  type MouseEvent,
-} from "react";
+import { useState, isValidElement, cloneElement, type ReactElement, type MouseEvent } from "react";
 import {
   Dialog,
   DialogContent,
@@ -53,7 +46,7 @@ export function SubmitTestimonialModal({
   const [form, setForm] = useState<Awaited<ReturnType<typeof load>> | null>(null);
   const [busy, setBusy] = useState(false);
   // Without a DialogTrigger, Radix does not know where the focus goes back to.
-  const opener = useRef<HTMLElement>(null);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
 
   async function openForm() {
     setBusy(true);
@@ -61,7 +54,8 @@ export function SubmitTestimonialModal({
       setForm(await load());
       setOpen(true);
     } catch {
-      // This page has the same form, and a new document asks for its files again.
+      // That page has the same form. A whole load, because the router would need files too.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/testimonials/new");
     } finally {
       setBusy(false);
@@ -89,7 +83,7 @@ export function SubmitTestimonialModal({
         "aria-busy": busy || undefined,
         onClick: (e: MouseEvent) => {
           if (busy) return;
-          opener.current = e.currentTarget as HTMLElement;
+          setOpener(e.currentTarget as HTMLElement);
           children.props.onClick?.(e);
           void openForm();
         },
@@ -105,7 +99,7 @@ export function SubmitTestimonialModal({
             className="max-w-2xl"
             onCloseAutoFocus={(e) => {
               e.preventDefault();
-              opener.current?.focus();
+              opener?.focus();
             }}
           >
             {submitted ? (
