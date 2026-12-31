@@ -4,21 +4,27 @@ import { useEffect, useRef } from "react";
 import { CircleCheck, X } from "lucide-react";
 import { store } from "./store";
 
-type Toast = { id: number; text: string; undo?: () => unknown };
+type Toast = { id: number; text: string; undo?: () => unknown; about?: string };
 
-const shown = store<Toast | null>(null);
+const shown = store<Toast[]>([]);
 const heard = store("");
 let count = 0;
 
-/** A short word that a change worked. With "undo" it stands 10 s, else 4 s. */
-export const toast = (text: string, undo?: () => unknown) => shown.set({ id: ++count, text, undo });
+/**
+ * A short word that a change worked. With "undo" it stands 10 s, else 4 s. With "about" it stays
+ * beside later messages, until one about the same thing comes. Without it, the next one replaces it.
+ */
+export const toast = (text: string, undo?: () => unknown, about?: string) =>
+  shown.set([
+    ...shown.get().filter((old) => old.about && old.about !== about),
+    { id: ++count, text, undo, about },
+  ]);
 
 /** Tells a screen reader what happens on the screen. */
 export const say = (text: string) => heard.set(text);
 
-const close = () => shown.set(null);
-
-function Message({ text, undo }: Toast) {
+function Message({ id, text, undo }: Toast) {
+  const close = () => shown.set(shown.get().filter((other) => other.id !== id));
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const held = useRef({ mouse: false, focus: false });
   const ms = undo ? 10_000 : 4_000;
@@ -46,11 +52,12 @@ function Message({ text, undo }: Toast) {
       onBlur={() => hold("focus", false)}
     >
       <CircleCheck className="i" aria-hidden />
-      <span>{text}</span>
+      <span id={`toast-${id}`}>{text}</span>
       {undo ? (
         <button
           type="button"
           className="undo"
+          aria-describedby={`toast-${id}`}
           onClick={() => {
             close();
             undo();
@@ -72,8 +79,10 @@ export function Toasts() {
   const words = heard.use();
   return (
     <>
-      <div id="toasts" role="status">
-        {now ? <Message key={now.id} {...now} /> : null}
+      <div id="toasts" role="status" aria-atomic="false">
+        {now.map((message) => (
+          <Message key={message.id} {...message} />
+        ))}
       </div>
       <p className="vh" id="say" role="status">
         {words}

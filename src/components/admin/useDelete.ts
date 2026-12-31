@@ -5,14 +5,17 @@ import { restoreDeleted } from "@/app/admin/actions";
 import type { ActionResult } from "@/lib/admin-error";
 import { useQuick } from "./useQuick";
 
+let count = 0;
+
 /**
- * A delete with "Undo". The server answers with the sealed row, and Undo puts it back with its id,
- * its place and every column.
+ * A delete with "Undo", which stays until its time ends. "name" says in the message what is gone.
+ * The server answers with the sealed row, and Undo puts it back with its id, its place and every
+ * column.
  */
-export function useDelete(): (remove: () => Promise<ActionResult>) => Promise<void> {
+export function useDelete(): (name: string, remove: () => Promise<ActionResult>) => Promise<void> {
   const quick = useQuick();
   return useCallback(
-    (remove) => {
+    (name, remove) => {
       let token = "";
       return quick({
         apply() {},
@@ -23,7 +26,8 @@ export function useDelete(): (remove: () => Promise<ActionResult>) => Promise<vo
           return result;
         },
         undo: () => restoreDeleted(token),
-        done: "Deleted",
+        done: `Deleted "${name}"`,
+        about: `delete ${++count}`,
         sorry: "We couldn't delete it",
       });
     },

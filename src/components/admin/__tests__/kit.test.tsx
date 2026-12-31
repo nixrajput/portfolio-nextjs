@@ -52,6 +52,27 @@ describe("toasts", () => {
     expect(undo).toHaveBeenCalledOnce();
     expect(screen.queryByText("Deleted")).toBeNull();
   });
+
+  it("a message about its own thing stays beside later ones, any other gives way", () => {
+    render(<Toasts />);
+    const shown = () => [...document.querySelectorAll(".toast > span")].map((el) => el.textContent);
+    const first = vi.fn();
+    act(() => toast("Order saved", vi.fn()));
+    act(() => toast("First deleted", first, "row 1"));
+    expect(shown()).toEqual(["First deleted"]);
+    wait(5000);
+    act(() => toast("Second deleted", vi.fn(), "row 2"));
+    act(() => toast("Changes saved"));
+    act(() => toast("Section hidden", vi.fn()));
+    expect(shown()).toEqual(["First deleted", "Second deleted", "Section hidden"]);
+    expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(3);
+    // Each has its own ten seconds.
+    wait(5100);
+    expect(shown()).toEqual(["Second deleted", "Section hidden"]);
+    act(() => toast("Second is back", undefined, "row 2"));
+    expect(shown()).toEqual(["Second is back"]);
+    expect(first).not.toHaveBeenCalled();
+  });
 });
 
 function Dirty({ save }: { save: () => Promise<ActionResult> }) {

@@ -164,7 +164,7 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
     changed.current = row.id;
     setOpen(null);
     setGoing(row.id);
-    await remove(() => actions.remove(row.id));
+    await remove(String(row[page.name]), () => actions.remove(row.id));
     setGoing(null);
   }
 

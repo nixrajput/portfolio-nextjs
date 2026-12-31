@@ -86,7 +86,7 @@ export function PortraitField({
         onSaved(next);
         setDone(true);
         // It also takes the place of "Portrait removed", whose Undo would bring the older one back.
-        toast("Portrait saved");
+        toast("Portrait saved", undefined, "portrait");
       } else kind = result.kind;
     } catch (cause) {
       kind = errorKind(cause);
@@ -112,6 +112,7 @@ export function PortraitField({
       save: () => setProfileAvatar(null),
       undo: () => setProfileAvatar(old),
       done: "Portrait removed",
+      about: "portrait",
       sorry: "We couldn't remove your portrait",
     });
   }

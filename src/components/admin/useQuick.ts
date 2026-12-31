@@ -16,6 +16,8 @@ export type Change = {
   undo?(): Promise<ActionResult | void>;
   /** The toast after it worked. Empty: no toast. */
   done: string;
+  /** What the toast is about, if it has to stay beside later ones (see toast). */
+  about?: string;
   /** The title of the note after it failed, like "We couldn't save the order". */
   sorry: string;
 };
@@ -35,11 +37,12 @@ export function useQuick(): (change: Change) => Promise<void> {
       change.apply();
       const result = await answerOf(change.save);
       if (result.ok) {
-        const { apply, back, undo, sorry } = change;
+        const { apply, back, undo, sorry, about } = change;
         if (change.done)
           toast(
             change.done,
             undo && (() => quick({ apply: back, back: apply, save: undo, done: "", sorry })),
+            about,
           );
         return;
       }
