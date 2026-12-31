@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Trash2, X } from "lucide-react";
 import { answerOf, type ActionResult, type Failure } from "@/lib/admin-error";
@@ -101,9 +108,14 @@ export function RecordDialog({
   useEffect(() => {
     if (!before) return;
     return waitFor(before, (result) => {
+      // The list behind can still show the old row. The dialog closes together with the new ones.
+      if (result.ok)
+        return startTransition(() => {
+          router.refresh();
+          onClose();
+        });
       setSaving(false);
-      if (result.ok) onClose();
-      else fail(result);
+      fail(result);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the save of the dialog before
   }, [before]);
