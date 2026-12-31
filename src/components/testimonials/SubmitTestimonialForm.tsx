@@ -10,6 +10,7 @@ import {
   type ChangeEvent,
   type FocusEvent,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import { flushSync } from "react-dom";
 import { RealSize } from "@/components/real/RealSize";
@@ -222,7 +223,16 @@ function Answers({
     if (touched.current.has(name) && value?.trim()) judge(name as FieldName, value);
   };
 
-  const focus = (name: string) => document.getElementById(idOf(name))?.focus();
+  const focus = (name: string) => {
+    const el = document.getElementById(idOf(name));
+    el?.focus();
+    el?.scrollIntoView({ block: "nearest" });
+  };
+
+  // On Tab a browser brings only the caret of a text field into sight, not the whole field.
+  const onKeyUp = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key === "Tab") (e.target as Element).scrollIntoView({ block: "nearest" });
+  };
 
   function quick(word: string) {
     (form.current!.elements.namedItem("relationship") as HTMLInputElement).value = word;
@@ -355,6 +365,7 @@ function Answers({
         onSubmit={submit}
         onChange={onChange}
         onBlur={onBlur}
+        onKeyUp={onKeyUp}
         aria-busy={sending}
       >
         {tried && wrong.length > 1 && (

@@ -506,27 +506,31 @@ test("closed while it sends, and it fails: the next opening tells of it", async 
   await expect(dialog.getByLabel("Your testimonial")).toHaveValue(WORDS);
 });
 
-/** Goes once around the dialog, and tells which controls the row with the button covers. */
+/** The control with the focus, and the share of it that the dialog and its last row leave in sight. */
+const focusIn = (page: Page) =>
+  page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    await frame();
+    await frame();
+    const el = document.activeElement as HTMLElement;
+    const area = document.querySelector(".share-scroll")!;
+    const row = area.querySelector(".send")!;
+    const name = `${el.id} ${el.getAttribute("aria-label") ?? ""} ${el.textContent}`.trim();
+    if (!area.contains(el) || row.contains(el)) return { name, shown: 1 };
+    const box = el.getBoundingClientRect();
+    const view = area.getBoundingClientRect();
+    const end = Math.min(view.bottom, row.getBoundingClientRect().top);
+    const height = Math.min(box.bottom, end) - Math.max(box.top, view.top);
+    return { name, shown: height / Math.min(box.height, view.height) };
+  });
+
+/** Goes once around the dialog, and tells which controls are not in sight while they have the focus. */
 async function coveredOnTheWay(page: Page, key: string) {
   const covered: string[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < 70; i++) {
     await page.keyboard.press(key);
-    const now = await page.evaluate(async () => {
-      const frame = () => new Promise((done) => requestAnimationFrame(done));
-      await frame();
-      await frame();
-      const el = document.activeElement as HTMLElement;
-      const area = document.querySelector(".share-scroll")!;
-      const row = area.querySelector(".send")!;
-      const name = `${el.id} ${el.getAttribute("aria-label") ?? ""} ${el.textContent}`.trim();
-      if (!area.contains(el) || row.contains(el)) return { name, shown: 1 };
-      const box = el.getBoundingClientRect();
-      const view = area.getBoundingClientRect();
-      const end = Math.min(view.bottom, row.getBoundingClientRect().top);
-      const height = Math.min(box.bottom, end) - Math.max(box.top, view.top);
-      return { name, shown: height / Math.min(box.height, view.height) };
-    });
+    const now = await focusIn(page);
     if (seen.has(now.name)) break;
     seen.add(now.name);
     if (now.shown < 0.98) covered.push(`${now.name}: ${now.shown.toFixed(2)}`);
@@ -560,6 +564,13 @@ for (const [width, height] of [
     await expect(problem(page)).toBeFocused();
     await expect(problem(page)).toBeInViewport({ ratio: 0.98 });
     expect(await coveredOnTheWay(page, `Shift+${tab}`)).toEqual([]);
+
+    // A send with an answer that is not right goes to its field.
+    await dialog.getByLabel("Your testimonial").fill("Too short.");
+    await dialog.locator("button[type=submit]").scrollIntoViewIfNeeded();
+    await submitOf(dialog).click();
+    await expect(dialog.getByLabel("Your testimonial")).toBeFocused();
+    await expect.poll(async () => (await focusIn(page)).shown).toBeGreaterThan(0.98);
   });
 }
 
@@ -639,7 +650,7 @@ test("the page has a way back to the site", async ({ page }) => {
     "/#testimonials",
   );
   await expect(page.getByRole("button", { name: "Appearance settings" })).toBeVisible();
-  await expect(page.getByText("This form needs JavaScript.")).toHaveCount(0);
+  await expect(page.locator(".no-script")).toHaveCount(0);
   await expect(submitOf(page)).toHaveCSS("background-image", /gradient/);
 });
 
@@ -647,11 +658,13 @@ test.describe("without scripts", () => {
   test.use({ javaScriptEnabled: false });
   test("the page says so, and gives another way", async ({ page }) => {
     await page.goto("/testimonials/new");
-    const line = page.getByText("This form needs JavaScript.");
+    // Not by its text: Playwright finds no text in a noscript element.
+    const line = page.locator(".no-script");
     await expect(line).toBeVisible();
+    await expect(line).toHaveText(/^This form needs JavaScript\. Turn it on, then reload/);
     await expect(line.getByRole("link")).toHaveAttribute("href", "/#contact");
     await expect(page.getByRole("link", { name: "Back to the site" })).toBeVisible();
-    await expect(page.locator("nav[aria-label=Primary] .tools button")).toBeHidden();
+    await expect(page.locator("#look")).toBeHidden();
     const button = page.getByRole("button", { name: "Submit testimonial" });
     await expect(button).toBeDisabled();
     await expect(button).toHaveCSS("background-image", "none");
