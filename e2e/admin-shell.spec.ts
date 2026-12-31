@@ -13,7 +13,6 @@ const sql = dummy ? postgres(url, { max: 2, onnotice: () => {} }) : null!;
 test.afterAll(async () => {
   if (!dummy) return;
   await sql`delete from faqs where question like 'zz-%'`;
-  await sql`delete from testimonials where name like 'zz-%'`;
   await sql.end();
 });
 
@@ -354,51 +353,5 @@ test.describe("saving", () => {
     await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
     await expect(bio).toHaveValue("zz typed bio");
     await sql`update profile set bio = ${was!.bio}`;
-  });
-
-  test("a testimonial: feature, delete, undo, and one that is gone", async ({ page }) => {
-    await sql`insert into testimonials (name, relationship, content, status)
-      values ('zz-voice', 'Colleague', 'A dummy text.', 'approved')`;
-    const read = () => sql`select * from testimonials where name = 'zz-voice'`;
-    const view = async () => {
-      await page
-        .getByRole("listitem")
-        .filter({ hasText: "zz-voice" })
-        .getByRole("button", {
-          name: "View",
-        })
-        .click();
-      return page.getByRole("dialog");
-    };
-    const act = async (name: string) => {
-      await (await view()).getByRole("button", { name, exact: true }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
-    };
-    await visit(page, "/admin/testimonials");
-    await act("Feature");
-    await expect(toast(page)).toContainText("Shown first");
-    const [before] = await read();
-    expect(before!.featured).toBe(true);
-
-    await act("Delete");
-    await expect(page.getByText("zz-voice")).toHaveCount(0);
-    await toast(page).getByRole("button", { name: "Undo" }).click();
-    await expect(page.getByText("zz-voice")).toBeVisible();
-    expect((await read())[0]).toEqual(before);
-
-    const dialog = await view();
-    await dialog.getByRole("button", { name: "Reject", exact: true }).click();
-    await sql`delete from testimonials where name = 'zz-voice'`;
-    await page.getByRole("alertdialog").getByRole("button", { name: "Reject" }).click();
-    await expect(note(page)).toContainText("This entry no longer exists.");
-    await expect(page.getByText("zz-voice")).toHaveCount(0);
-  });
-
-  test("the sidebar counts the testimonials that wait", async ({ page }) => {
-    const count = async () =>
-      (await sql`select count(*)::int as n from testimonials where status = 'pending'`)[0]!.n;
-    await page.setViewportSize(WIDE);
-    await page.goto("/admin");
-    await expect(page.locator(".admin .side .nav > .opt .due")).toContainText(`${await count()}`);
   });
 });

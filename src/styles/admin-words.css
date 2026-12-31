@@ -1,0 +1,90 @@
+@layer theme, base, components, utilities;
+
+/* A testimonial that the admin reads: on the page "Testimonials" and first on the dashboard. */
+@layer components {
+  .admin .lists {
+    flex-wrap: wrap;
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 18px;
+  }
+  .admin .lists .opt {
+    padding: 0 15px;
+  }
+  .admin .lists .opt small {
+    margin-left: 7px;
+    font: inherit;
+    opacity: 0.8;
+  }
+  .admin .reads {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px 28px;
+    align-items: start;
+  }
+  @media (min-width: 1800px) {
+    .admin .reads {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .admin .two-col .reads {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .admin .read[aria-busy="true"] {
+    opacity: 0.45;
+  }
+  .admin .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    align-items: center;
+    margin-top: 12px;
+    padding: 0 6px;
+    font: var(--t-help);
+    color: var(--soft);
+  }
+  .admin .facts > span:not(.tag) {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .admin .facts .i {
+    flex: none;
+  }
+  .admin .does {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+  }
+  .admin .does .end {
+    display: flex;
+    gap: 2px;
+    margin-left: 8px;
+  }
+  .admin .does .btn .i {
+    font-size: 18px;
+  }
+  .admin .does .secondary {
+    background: var(--sheet);
+  }
+  @media (max-width: 759px) {
+    .admin .does > .btn {
+      flex: 1;
+    }
+    .admin .does .end {
+      width: 100%;
+      justify-content: space-between;
+      margin-left: -8px;
+    }
+  }
+  .admin .none .drop-ic {
+    width: 64px;
+    height: 76px;
+    margin-bottom: 8px;
+  }
+}

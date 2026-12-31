@@ -9,7 +9,11 @@ import { SignedOutError, type ActionResult } from "@/lib/admin-error";
 import { takeOut } from "@/lib/undo";
 import { mustExist, saveOrder } from "@/lib/orders";
 import { revalidatePortfolio } from "@/lib/revalidate";
-import { moderateTestimonialSchema, reorderTestimonialsSchema } from "@/lib/validation/testimonial";
+import {
+  moderateTestimonialSchema,
+  reorderTestimonialsSchema,
+  type TestimonialStatus,
+} from "@/lib/validation/testimonial";
 import { revalidatePath } from "next/cache";
 
 async function requireAdmin(): Promise<void> {
@@ -22,14 +26,18 @@ function refresh(): void {
   revalidatePortfolio();
 }
 
-export async function approveTestimonial(id: string): Promise<ActionResult> {
+async function decide(
+  id: string,
+  action: "approve" | "reject" | "wait",
+  status: TestimonialStatus,
+): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    const { id: validId } = read(moderateTestimonialSchema, { id, action: "approve" });
+    const { id: validId } = read(moderateTestimonialSchema, { id, action });
     mustExist(
       await db
         .update(testimonials)
-        .set({ status: "approved" })
+        .set({ status })
         .where(eq(testimonials.id, validId))
         .returning({ id: testimonials.id }),
     );
@@ -37,19 +45,17 @@ export async function approveTestimonial(id: string): Promise<ActionResult> {
   });
 }
 
+export async function approveTestimonial(id: string): Promise<ActionResult> {
+  return decide(id, "approve", "approved");
+}
+
 export async function rejectTestimonial(id: string): Promise<ActionResult> {
-  return attempt(async () => {
-    await requireAdmin();
-    const { id: validId } = read(moderateTestimonialSchema, { id, action: "reject" });
-    mustExist(
-      await db
-        .update(testimonials)
-        .set({ status: "rejected" })
-        .where(eq(testimonials.id, validId))
-        .returning({ id: testimonials.id }),
-    );
-    refresh();
-  });
+  return decide(id, "reject", "rejected");
+}
+
+/** Undo of a decision about a testimonial that nobody had read before. */
+export async function waitTestimonial(id: string): Promise<ActionResult> {
+  return decide(id, "wait", "pending");
 }
 
 export async function deleteTestimonial(id: string): Promise<ActionResult> {

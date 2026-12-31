@@ -1,0 +1,199 @@
+@layer theme, base, components, utilities;
+
+/* The dashboard of the admin panel. */
+@layer components {
+  .admin .two-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (min-width: 1200px) {
+    .admin .two-col:has(> :nth-child(2)) {
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    }
+  }
+  .admin .head-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .admin .bare {
+    min-width: 0;
+    padding: 22px 24px 24px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--r3);
+    background: var(--surface);
+  }
+  .admin .bare > p {
+    margin: 4px 0 14px;
+  }
+  .admin .bare li {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 2px 16px;
+    align-items: center;
+    padding: 14px 0;
+    border-top: 1px solid var(--border-color);
+  }
+  .admin .bare li:last-child {
+    padding-bottom: 0;
+  }
+  .admin .bare .art {
+    aspect-ratio: 400 / 260;
+    border-radius: 10px;
+  }
+  .admin .bare .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+  }
+  .admin .bare b {
+    font: var(--t-name);
+    overflow-wrap: anywhere;
+  }
+  .admin .bare .link {
+    margin: 0 0 -8px -8px;
+    color: var(--period);
+  }
+  @media (max-width: 767px) {
+    .admin .bare {
+      padding: 18px 16px;
+      border-radius: var(--r2);
+    }
+  }
+  .admin :is(.bare, .shelf) .art > svg {
+    inset: 0;
+    height: 100%;
+  }
+  .admin :is(.bare, .shelf) .plain {
+    padding: 8px;
+  }
+  .admin :is(.bare, .shelf) .plain strong {
+    font: var(--t-ctl);
+    letter-spacing: 0;
+  }
+  .admin :is(.bare, .shelf) .plain span {
+    display: none;
+  }
+
+  .admin .part {
+    margin-top: 44px;
+  }
+  .admin .part > h2 {
+    margin-bottom: 14px;
+  }
+  .admin .tally {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-bottom: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--r3);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .admin .tally::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 12px;
+    background: linear-gradient(90deg, var(--brand-deep), var(--brand-fill), var(--brand-bright));
+    -webkit-mask: var(--ripple) 0 0 / 60px 12px repeat-x;
+    mask: var(--ripple) 0 0 / 60px 12px repeat-x;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  .admin .tally a {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 20px 22px;
+    border: 0 solid var(--border-color);
+    border-width: 0 1px 1px 0;
+    margin: 0 -1px -1px 0;
+    --wet: color-mix(in srgb, var(--brand-mid) 13%, transparent);
+    --wet-ink: var(--fg);
+  }
+  .dark .admin .tally a {
+    --wet: color-mix(in srgb, var(--brand-mid) 30%, transparent);
+  }
+  .admin .tally b {
+    font: var(--t-page);
+    letter-spacing: -0.03em;
+  }
+  .admin .tally .num > span,
+  .admin .tally .num::after {
+    background: var(--gradient-ink);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .admin .tally .num.run::after {
+    text-align: left;
+  }
+  .admin .tally .l {
+    font: var(--t-name);
+  }
+  .admin .tally small {
+    font: var(--t-help);
+    color: var(--soft);
+  }
+  @media (max-width: 360px) {
+    .admin .tally a {
+      padding: 14px;
+    }
+  }
+
+  .admin .shelf {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .admin .shelf a {
+    display: block;
+    border-radius: var(--r2);
+    font: var(--t-ctl);
+    overflow-wrap: anywhere;
+  }
+  .admin .shelf .art {
+    aspect-ratio: 400 / 260;
+    border-radius: var(--r1);
+    margin-bottom: 7px;
+    box-shadow: inset 0 0 0 1px var(--border-color);
+  }
+  .admin .shelf small {
+    margin-right: 6px;
+    font: var(--t-label);
+    color: var(--period);
+  }
+  @media (hover: hover) {
+    .admin .shelf a:hover {
+      color: var(--period);
+    }
+    .admin .shelf a:hover .art {
+      box-shadow: 0 0 0 2px var(--period);
+    }
+  }
+  @media (min-width: 760px) {
+    .admin .tally {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .admin .shelf {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 2100px) {
+    .admin .tally {
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+    .admin .shelf {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+  }
+}
