@@ -99,6 +99,28 @@ test.describe("on touch", () => {
   });
 });
 
+test("in a narrow window it stays while it has the visible focus", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await open(page);
+  await bottomAt(page, "#drop", -1);
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+  await page.evaluate(() => scrollBy({ top: -100, behavior: "instant" }));
+  await expect(up(page)).toBeVisible();
+  // A key first, so that the focus counts as one from the keyboard.
+  await page.keyboard.press("Shift");
+  await up(page).focus();
+  const from = await page.evaluate(() => scrollY);
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(from + 100);
+  // It would be gone after 0.2 s.
+  await page.waitForTimeout(600);
+  await expect(up(page)).toBeVisible();
+  await expect(up(page)).toBeFocused();
+  // Without the focus it goes away.
+  await up(page).evaluate((el) => el.blur());
+  await expect(up(page)).toBeHidden();
+});
+
 /** How high the liquid stands, from 0 to 1. The first corner of its polygon is its surface. */
 const level = (page: Page) =>
   page.locator("a.up .liquid").evaluate((el) => {
