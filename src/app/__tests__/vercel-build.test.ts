@@ -42,8 +42,16 @@ describe("vercel-build", () => {
     expect(stdout).toBe("drizzle-kit migrate\nnext build\n");
   });
 
-  it.each(["preview", "development", ""])("never migrates for %j", (name) => {
+  it.each(["preview", "development"])("never migrates for %j", (name) => {
     expect(run(build, name, dir, tools(0)).stdout).toBe("next build\n");
+  });
+
+  // Else a production build would leave the migration out and say nothing.
+  it("stops and names the variable when Vercel does not say what it builds", () => {
+    const { status, stdout, stderr } = run(build, "", dir, tools(0));
+    expect(status).not.toBe(0);
+    expect(stdout).toBe("");
+    expect(stderr).toContain("VERCEL_ENV");
   });
 
   it("does not build after a failed migration", () => {
