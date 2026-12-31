@@ -232,6 +232,24 @@ async function slow(page: Page) {
   return release;
 }
 
+/** React runs the section (as in bar.spec.ts), and the observers have had one round since then. */
+async function hydrated(page: Page) {
+  await page.waitForFunction(() =>
+    Object.keys(document.querySelector("#testimonials .voices")!).some((key) =>
+      key.startsWith("__reactProps"),
+    ),
+  );
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        new IntersectionObserver((_, eye) => {
+          eye.disconnect();
+          done();
+        }).observe(document.querySelector("#testimonials .talk")!),
+      ),
+  );
+}
+
 /** The visitor stands at the section before its script is there, so no voice folds. */
 async function arriveEarly(page: Page, early = async () => {}) {
   const release = await slow(page);
@@ -241,10 +259,7 @@ async function arriveEarly(page: Page, early = async () => {}) {
     .evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
   await early();
   release();
-  // The observer has spoken when the button of the bar works.
-  await page.getByRole("button", { name: /open menu/i }).click();
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#site-menu")).not.toHaveAttribute("data-shown");
+  await hydrated(page);
   await expect(section(page).getByRole("heading")).toBeInViewport();
 }
 
