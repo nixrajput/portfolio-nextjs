@@ -171,6 +171,8 @@ test("a card is dragged to another place, and Undo puts the order back", async (
   await visit(page, "/admin/projects");
   const cards = page.locator(".picks > .pick");
   const titles = () => cards.locator("h3").allTextContents();
+  // The list streams in after the shell, hidden until React puts it in its place.
+  await expect(cards.nth(1)).toBeVisible();
   const was = await titles();
   const from = (await cards.nth(0).locator(".grip").boundingBox())!;
   const to = (await cards.nth(1).boundingBox())!;
