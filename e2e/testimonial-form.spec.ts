@@ -579,6 +579,27 @@ for (const [width, height] of [
   });
 }
 
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const)
+  test(`the end of the dialog keeps its distance, and no box stands behind the card at ${width} px`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.setViewportSize({ width, height });
+    await home(page);
+    const dialog = await opened(page);
+    await dialog.locator(".share-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const gap = await dialog.locator(".send").evaluate((send) => {
+      const last = [...document.querySelectorAll(".share-box .steps, .share-box .ahead")];
+      const ends = last.map((el) => el.getBoundingClientRect().bottom);
+      return send.getBoundingClientRect().top - Math.max(...ends);
+    });
+    expect(gap).toBeGreaterThanOrEqual(24);
+    await expect(dialog.locator(".real")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  });
+
 // The preview is the real card.
 
 const stylesOf = (card: Locator) =>

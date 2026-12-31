@@ -564,9 +564,6 @@
   html:not(.live) .share-form .who-row {
     display: none;
   }
-  .share-box .share-form .real {
-    background: var(--bg);
-  }
 
   /* Send, and everything that can go wrong with it */
   .share-form .send {
@@ -890,7 +887,7 @@
     position: sticky;
     bottom: 0;
     z-index: 3;
-    margin: 0 -32px;
+    margin: 28px -32px 0;
     padding: 14px 32px 16px;
     border-top: 1px solid var(--border-color);
     background: var(--sheet);
@@ -943,7 +940,7 @@
       scrollbar-gutter: auto;
     }
     .share-box .share-form .send {
-      margin: 0 -20px;
+      margin: 28px -20px 0;
       padding: 12px 20px;
     }
   }
