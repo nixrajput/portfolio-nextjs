@@ -12,7 +12,7 @@ const clamp = (v: number, low = 0, high = 1) => min(high, max(low, v));
 const f = (value: number) => value.toFixed(1);
 
 /** A rounded square as a drop: three soft corners, one tip at the top right. */
-function skin(size: number, wave: number, phase: number) {
+export function skin(size: number, wave: number, phase: number) {
   const points: Point[] = [];
   const c = size / 2;
   const r = size / 2 - wave * 0.8 - 1;

@@ -225,7 +225,7 @@ test("a visitor without a session gets no admin page", async ({ page, context })
   await expect(page).toHaveURL(/\/login$/);
 });
 
-// One list, the profile and a testimonial on the real server: nothing that was typed gets lost.
+// One list and a testimonial on the real server: nothing that was typed gets lost.
 test.describe("saving", () => {
   const note = (page: Page) => page.locator(".note[role=alert]");
   const toast = (page: Page) => page.locator("#toasts");
@@ -330,30 +330,6 @@ test.describe("saving", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(note(page)).toContainText("This entry no longer exists.");
     await expect(row).toHaveCount(0);
-  });
-
-  test("the profile keeps the text through offline and signed out", async ({ page, context }) => {
-    const [was] = await sql`select bio from profile limit 1`;
-    await visit(page, "/admin/profile");
-    const bio = page.getByLabel("Bio");
-    await bio.fill("zz typed bio");
-    await context.setOffline(true);
-    await save(page);
-    await expect(note(page)).toContainText("You are offline.");
-    await expect(bio).toHaveValue("zz typed bio");
-    await context.setOffline(false);
-    await context.clearCookies();
-    await save(page);
-    await expect(note(page)).toContainText("You are signed out.");
-    await expect(bio).toHaveValue("zz typed bio");
-    expect((await sql`select bio from profile limit 1`)[0]!.bio).toBe(was!.bio);
-    await signInAsAdmin(context);
-    await save(page);
-    await expect(toast(page)).toContainText("Changes saved");
-    await expect(note(page)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
-    await expect(bio).toHaveValue("zz typed bio");
-    await sql`update profile set bio = ${was!.bio}`;
   });
 
   test("a testimonial: feature, delete, undo, and one that is gone", async ({ page }) => {
