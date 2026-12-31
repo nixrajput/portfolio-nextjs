@@ -1,11 +1,9 @@
 // Server only: it reads the drawings in public/art. next.config.js ships them with the functions.
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { apart, fillIn, kindOf, type ArtKind, type ArtSource } from "./kind";
+import { ART_KINDS, apart, fillIn, kindOf, nameIn, type ArtKind, type ArtSource } from "./kind";
 
 const ART = join(process.cwd(), "public", "art");
-/** These drawings say the name of the repo. The others say the title. */
-const NAMED_BY_REPO: ArtKind[] = ["cli", "package", "api", "database"];
 
 /** The names of the drawings that projects.art can hold. */
 export async function artList(): Promise<string[]> {
@@ -24,8 +22,19 @@ async function drawing(p: ArtSource): Promise<string | null> {
   if (p.art && (await artList()).includes(p.art)) return read(`${p.art}.svg`);
   const kind = kindOf(p);
   if (!kind) return null;
-  const name = NAMED_BY_REPO.includes(kind) ? p.repo : p.title;
-  return fillIn(await read(`kinds/${kind}.svg`), name, p.language);
+  return fillIn(await read(`kinds/${kind}.svg`), nameIn(kind, p), p.language);
+}
+
+export type Drawings = { arts: Record<string, string>; kinds: Record<ArtKind, string> };
+
+/** Every drawing, for the picker of the admin panel. Those by kind still wait for fillIn. */
+export async function allDrawings(): Promise<Drawings> {
+  const load = (names: readonly string[], folder = "") =>
+    Promise.all(names.map(async (name) => [name, await read(`${folder}${name}.svg`)] as const));
+  return {
+    arts: Object.fromEntries(await load(await artList())),
+    kinds: Object.fromEntries(await load(ART_KINDS, "kinds/")) as Drawings["kinds"],
+  };
 }
 
 /**

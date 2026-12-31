@@ -22,7 +22,6 @@ import {
   SubmitButton,
 } from "@/components/admin/ui";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
-import { MultiImageUploadField } from "@/components/admin/MultiImageUploadField";
 import { cn } from "@/utils/cn";
 
 export type AdminField =
@@ -54,14 +53,6 @@ export type AdminField =
       folder: "avatar" | "skills" | "projects";
       placeholder?: string;
       hint?: string;
-    }
-  | {
-      name: string;
-      label: string;
-      /** Ordered list of images, submitted as a JSON array. */
-      type: "images";
-      hint?: string;
-      max?: number;
     };
 
 /** Render one field, pre-filled from `record` when editing. */
@@ -92,17 +83,6 @@ function FieldControl({ field, record }: { field: AdminField; record?: Record<st
           folder={field.folder}
           defaultValue={raw == null ? "" : String(raw)}
           placeholder={field.placeholder}
-        />
-      </Field>
-    );
-  }
-  if (field.type === "images") {
-    return (
-      <Field label={field.label} hint={field.hint}>
-        <MultiImageUploadField
-          name={field.name}
-          defaultValue={Array.isArray(raw) ? (raw as string[]) : []}
-          max={field.max}
         />
       </Field>
     );

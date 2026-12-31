@@ -337,6 +337,25 @@ describe("a deleted record", () => {
   });
 });
 
+describe("an update of a project", () => {
+  it("writes only the fields that it got, without the defaults of the others", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    await expect(updateProject(1, { featured: true })).resolves.toEqual({ ok: true });
+    await updateProject(1, { title: "New", tags: undefined });
+    expect(mockSet.mock.calls).toEqual([[{ featured: true }], [{ title: "New" }]]);
+  });
+
+  it("still checks what it got", async () => {
+    mockAuth.mockResolvedValue(authedSession());
+    for (const wrong of [{ repo: "a/b" }, { coverImage: "javascript:alert(1)" }, { title: "" }])
+      await expect(updateProject(1, wrong)).resolves.toMatchObject({ kind: "invalid" });
+    await expect(updateProject(1, { artSvg: "<p>hello</p>" })).resolves.toMatchObject({
+      kind: "invalid",
+    });
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+});
+
 describe("artSvg", () => {
   const dirty = `<svg viewBox="0 0 9 9" onload="alert(1)"><script>alert(1)</script><rect id="a"/></svg>`;
 

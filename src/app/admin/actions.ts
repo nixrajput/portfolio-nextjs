@@ -117,8 +117,7 @@ export async function setSectionVisibility(map: Record<string, boolean>): Promis
 
 // ---------- Projects ----------
 /** The browser sends the cleaned drawing back, so it is cleaned again and never trusted. */
-async function projectRow(input: ProjectInput): Promise<ProjectInput> {
-  const data = read(projectInsertSchema, input);
+async function withCleanArt<T extends Partial<ProjectInput>>(data: T): Promise<T> {
   if (!data.artSvg) return data;
   const { cleanSvg, SvgError } = await import("@/lib/art/clean");
   try {
@@ -132,16 +131,23 @@ async function projectRow(input: ProjectInput): Promise<ProjectInput> {
 export async function createProject(input: ProjectInput): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    const data = await projectRow(input);
+    const data = await withCleanArt(read(projectInsertSchema, input));
     await db.insert(projects).values(data);
     revalidatePortfolio();
   });
 }
 
-export async function updateProject(id: number, input: ProjectInput): Promise<ActionResult> {
+/** Writes only the fields that the input has, so a change made elsewhere since then stays. */
+export async function updateProject(
+  id: number,
+  input: Partial<ProjectInput>,
+): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    const data = await projectRow(input);
+    const all = Object.entries(read(projectInsertSchema.partial(), input));
+    // The schema also fills in defaults for the fields that are missing.
+    const given = all.filter(([key]) => input[key as keyof ProjectInput] !== undefined);
+    const data = await withCleanArt(Object.fromEntries(given) as Partial<ProjectInput>);
     mustExist(
       await db.update(projects).set(data).where(eq(projects.id, id)).returning({ id: projects.id }),
     );

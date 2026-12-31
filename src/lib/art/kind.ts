@@ -33,6 +33,13 @@ export type Picture =
   | { type: "later" }
   | { type: "plain" };
 
+/** These drawings say the name of the repo. The others say the title. */
+const NAMED_BY_REPO: ArtKind[] = ["cli", "package", "api", "database"];
+
+/** The words that a drawing by kind shows as the name of the project. */
+export const nameIn = (kind: ArtKind, p: { repo: string; title: string }) =>
+  NAMED_BY_REPO.includes(kind) ? p.repo : p.title;
+
 /** The picked kind, or else a guess from the project's own words. Null gives the plain tile. */
 export function kindOf(p: ArtSource): ArtKind | null {
   if (p.kind !== null) return ART_KINDS.find((kind) => kind === p.kind) ?? null;
