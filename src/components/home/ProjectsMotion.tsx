@@ -179,13 +179,15 @@ export function fly(
   const shown = spring();
   // The portrait has an edge of its own, which must be there again when the flight ends.
   const clip = card.style.clipPath;
+  // Without motion it has none, also when the motion ended during the flight.
+  const uncover = () => (card.style.clipPath = isLive() ? clip : "");
   let pull = [14, 14, 14, 14];
   let open = true;
   let resting = false;
 
   const shut = () => {
     // The card has to be visible again, or it cannot take the focus back.
-    card.style.clipPath = clip;
+    uncover();
     closed();
   };
   const rest = () => {
@@ -250,7 +252,7 @@ export function fly(
     off() {
       stop(task);
       look.off?.();
-      card.style.clipPath = clip;
+      uncover();
       root.classList.remove("locked");
     },
   };

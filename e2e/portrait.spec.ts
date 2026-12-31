@@ -223,9 +223,34 @@ test("Tab never leaves the dialog, in either direction", async ({ page, browserN
 
 test("a double click leaves it open", async ({ page }) => {
   await open(page);
-  await portrait(page).dblclick();
+  // A place of the portrait that the open photo does not cover, or the second click proves nothing.
+  const box = (await portrait(page).boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  const side = Math.min(800, width - 24, height * 0.88);
+  const left = (width - side) / 2;
+  const x = box.x < left - 30 ? box.x + 25 : box.x + box.width - 25;
+  expect(x < left || x > left + side).toBe(true);
+  await page.mouse.click(x, box.y + box.height / 2);
+  // A slow second click: the photo has flown away from under the mouse.
+  await rested(page);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  // A flight back would have started by now.
+  await page.waitForTimeout(300);
   await rested(page);
   await expect(dialog(page)).toBeVisible();
+});
+
+test("motion that ends while it is open leaves no old edge", async ({ page }) => {
+  await open(page);
+  await expect(pic(page)).toHaveCSS("clip-path", /^path/);
+  await portrait(page).click();
+  await rested(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("html")).not.toHaveClass(/live/);
+  await page.keyboard.press("Escape");
+  await shutAndCheck(page);
+  expect(await pic(page).evaluate((el) => el.style.clipPath)).toBe("");
 });
 
 test("with animations off it opens and closes at once", async ({ page }) => {
