@@ -110,6 +110,8 @@ test("it is the home page, word for word", async ({ page }) => {
       document.querySelectorAll("#drop, .motto, .skip, .up").forEach((el) => el.remove());
       // The liquid mark adds a copy of the choices, some time after the page is there.
       document.querySelectorAll("main .pill").forEach((el) => el.remove());
+      // "Show all" or "Show fewer": the script folds the list, also some time later.
+      document.querySelector("#projects .more button")?.remove();
       return document.querySelector("main")!.textContent;
     });
   };
