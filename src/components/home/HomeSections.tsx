@@ -26,6 +26,7 @@ const NUMBERED = [
   "projects",
   "services",
   "testimonials",
+  "faq",
   "contact",
 ];
 
@@ -65,7 +66,7 @@ export function HomeSections({ data }: { data: HomeData }) {
       {show("services") && <Services n={n("services")} services={data.services} />}
       {show("testimonials") && <Testimonials n={n("testimonials")} items={data.testimonials} />}
       {show("support") && <Support funding={funding} />}
-      {show("faq") && <Faq faqs={data.faqs} />}
+      {show("faq") && <Faq n={n("faq")} faqs={data.faqs} />}
       {show("contact") && <Contact n={n("contact")} socials={socials} email={data.email} />}
 
       <Footer socials={socials} />
