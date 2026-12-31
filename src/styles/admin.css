@@ -207,6 +207,10 @@
   .admin .nav > .pill {
     background: linear-gradient(100deg, var(--brand-deep), var(--brand-fill) 340px);
   }
+  /* The icons follow: base.css lets everything inside the pill inherit. */
+  .admin .nav > .pill .opt {
+    color: #fff;
+  }
   .admin .nav .opt.gap {
     margin-bottom: 12px;
   }

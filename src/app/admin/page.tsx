@@ -81,10 +81,13 @@ export default async function AdminDashboardPage() {
   );
 }
 
-const since = (from: number) => performance.now() - from;
+const stopwatch = () => {
+  const from = performance.now();
+  return () => performance.now() - from;
+};
 
 async function AdminDashboard({ welcome }: { welcome: boolean }) {
-  const from = performance.now();
+  const passed = stopwatch();
   // One round-trip: a count per table, plus the testimonial status breakdown
   // resolved in a single scan via FILTER.
   const [
@@ -135,7 +138,7 @@ async function AdminDashboard({ welcome }: { welcome: boolean }) {
   const rejectedCount = Number(testimonialStats.rejected);
 
   // The liquid stood over the shapes, so it has to run off the page.
-  const slow = since(from) > 400;
+  const slow = passed() > 400;
 
   return (
     <div className="flex flex-col gap-8">
