@@ -18,3 +18,18 @@ describe("Logo", () => {
     expect(screen.queryByText("nixrajput")).not.toBeInTheDocument();
   });
 });
+
+describe("two logos on one page", () => {
+  // The bar has a second, hidden copy. A shared gradient id would point into the hidden one.
+  it("each has gradient ids of its own", () => {
+    const { container } = render(
+      <>
+        <Logo />
+        <Logo />
+      </>,
+    );
+    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+  });
+});

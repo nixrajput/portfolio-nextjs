@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/utils/cn";
+import { initialsFromName } from "@/utils/initials";
 
 // Native, no Radix dependency. API matches the shadcn/radix shape so callers compile unchanged.
 
@@ -86,17 +87,6 @@ const AvatarFallback = React.forwardRef<HTMLSpanElement, AvatarFallbackProps>(
 );
 AvatarFallback.displayName = "AvatarFallback";
 
-// ---------------------------------------------------------------------------
-// initialsFromName — derive up to 2 uppercase initials from a display name.
-// ---------------------------------------------------------------------------
-
-export function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "";
-  if (parts.length === 1) return (parts[0]![0] ?? "").toUpperCase();
-  return (parts[0]![0] ?? "").toUpperCase() + (parts[1]![0] ?? "").toUpperCase();
-}
-
 // Falls back to gradient initials when `src` is absent.
 
 export function BrandInitialsAvatar({
@@ -119,4 +109,4 @@ export function BrandInitialsAvatar({
   );
 }
 
-export { Avatar, AvatarImage, AvatarFallback };
+export { Avatar, AvatarImage, AvatarFallback, initialsFromName };

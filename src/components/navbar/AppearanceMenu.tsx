@@ -1,11 +1,14 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import * as Popover from "@radix-ui/react-popover";
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { Sun, Moon, Monitor, Check } from "lucide-react";
-import { cn } from "@/utils/cn";
+import { useMounted } from "@/hooks/useMounted";
 import { usePalette } from "@/hooks/usePalette";
+import { isLive, onMotion, setMotion } from "@/lib/look";
+import { pill } from "@/lib/liquid/pill";
+import { spreadFrom } from "@/lib/liquid/spread";
 import { PALETTES } from "@/lib/palettes";
 
 const MODES = [
@@ -14,117 +17,177 @@ const MODES = [
   { id: "system", label: "System", Icon: Monitor },
 ] as const;
 
-type Mode = (typeof MODES)[number]["id"];
+/** The icon of the chosen theme. The bar shows it twice. */
+export function LookIcon() {
+  const { theme } = useTheme();
+  const mounted = useMounted();
+  const { Icon } = MODES.find((m) => mounted && m.id === theme) ?? MODES[2];
+  return <Icon className="i" aria-hidden />;
+}
 
-// useSyncExternalStore with a no-op subscribe gives false on the server and true on the
-// client, so the trigger icon can stay neutral until the resolved theme is known.
-const subscribe = () => () => {};
-const getClientSnapshot = () => true;
-const getServerSnapshot = () => false;
-const useMounted = () => useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
+/** Where a click happened. A click from the keyboard has no place, then the middle of the element. */
+export function placeOf(e: { clientX: number; clientY: number }, el: Element): [number, number] {
+  if (e.clientX || e.clientY) return [e.clientX, e.clientY];
+  const box = el.getBoundingClientRect();
+  return [box.left + box.width / 2, box.top + box.height / 2];
+}
 
-/**
- * Light/dark/system plus the brand palette in one popover. Replaces a cycling button, which hid
- * the options and forced up to two wrong themes to reach the third.
- */
-export function AppearanceMenu({ className }: { className?: string }) {
+const pressed = (box: Element) => box.querySelector(":scope > .opt[aria-pressed=true]");
+
+function under(el: Element, { clientX: x, clientY: y }: globalThis.MouseEvent) {
+  const box = el.getBoundingClientRect();
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+}
+
+/** The button of the bar and its panel: theme, brand palette and the switch for motion. */
+export function AppearanceMenu() {
   const { theme, setTheme } = useTheme();
   const { palette, setPalette } = usePalette();
   const mounted = useMounted();
+  const live = useSyncExternalStore(onMotion, isLive, () => true);
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const modes = useRef<HTMLDivElement>(null);
+  const pals = useRef<HTMLDivElement>(null);
+  const pills = useRef<ReturnType<typeof pill>[]>([]);
 
-  const current = (mounted ? (theme as Mode) : "system") ?? "system";
-  const TriggerIcon = (MODES.find((m) => m.id === current) ?? MODES[2]).Icon;
+  useEffect(() => {
+    pills.current = [modes, pals].map((ref) => pill(ref.current!, () => pressed(ref.current!)));
+    return () => pills.current.forEach((p) => p.off());
+  }, []);
+
+  // The pill follows the choice. It jumps there when the panel opens or motion goes off.
+  useEffect(() => pills.current.forEach((p) => p.go(true)), [open, mounted, live]);
+  useEffect(() => pills.current.forEach((p) => p.go()), [theme, palette]);
+
+  useEffect(() => {
+    if (!open) return;
+    const from = window.scrollY;
+    const outside = (e: globalThis.MouseEvent) => {
+      const at = e.target as Node;
+      if (panel.current!.contains(at) || button.current!.contains(at)) return;
+      // While colours spread, every engine gives the pointer to <html>. So the place decides.
+      const own = [panel.current!, button.current!];
+      if (at !== document.documentElement || !own.some((el) => under(el, e))) return setOpen(false);
+      if (e.type !== "click") return;
+      const { clientX, clientY } = e;
+      // A scrolled panel clips its options, their boxes do not.
+      const shown = under(panel.current!, e)
+        ? [...panel.current!.querySelectorAll("button")]
+        : [button.current!];
+      shown
+        .find((el) => under(el, e))
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX, clientY }));
+    };
+    const scrolled = () => Math.abs(window.scrollY - from) > 8 && setOpen(false);
+    // Taken in the capture phase, so that the menu below does not close with the same key.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setOpen(false);
+      button.current!.focus();
+    };
+    // "click" too: a button pressed from the keyboard sends no pointerdown.
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("click", outside);
+    document.addEventListener("keydown", key, true);
+    addEventListener("scroll", scrolled, { passive: true });
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("click", outside);
+      document.removeEventListener("keydown", key, true);
+      removeEventListener("scroll", scrolled);
+    };
+  }, [open]);
+
+  const chooseTheme = (id: string) => (e: MouseEvent<HTMLButtonElement>) => {
+    const root = document.documentElement;
+    const dark =
+      id === "dark" || (id === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    // next-themes puts the class on <html> in an effect. flushSync runs it before it returns.
+    const change = () => flushSync(() => setTheme(id));
+    if (dark === root.classList.contains("dark")) change();
+    else spreadFrom(...placeOf(e, e.currentTarget), change);
+  };
 
   return (
-    <Popover.Root>
-      <Popover.Trigger
+    <>
+      <button
+        ref={button}
+        type="button"
+        id="look"
+        className="round wet"
         aria-label="Appearance settings"
-        className={cn(
-          "text-foreground/80 hover:bg-foreground/10 hover:text-foreground grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--brand-deep)",
-          className,
-        )}
+        aria-expanded={open}
+        aria-controls="looks"
+        onClick={() => setOpen((o) => !o)}
       >
-        <TriggerIcon className="size-[18px]" aria-hidden suppressHydrationWarning />
-      </Popover.Trigger>
-
-      <Popover.Portal>
-        <Popover.Content
-          sideOffset={10}
-          align="end"
-          collisionPadding={12}
-          // Same glass ground as the dialog and the nav overlay, so the site has one
-          // surface language rather than a third one just for this menu.
-          className="border-border dialog-pop z-50 w-60 rounded-2xl border bg-(--overlay-bg) p-3 shadow-2xl backdrop-blur-xl"
+        <LookIcon />
+      </button>
+      <div
+        ref={panel}
+        id="looks"
+        className={open ? "looks open" : "looks"}
+        role="group"
+        aria-label="Appearance settings"
+      >
+        <p className="cap" id="cap-theme">
+          Theme
+        </p>
+        <div ref={modes} className="choices modes" role="group" aria-labelledby="cap-theme">
+          {MODES.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className="opt"
+              aria-pressed={mounted && theme === id}
+              onClick={chooseTheme(id)}
+            >
+              <Icon className="i" aria-hidden />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <p className="cap" id="cap-pal">
+          Brand palette
+        </p>
+        <div ref={pals} className="choices pals" role="group" aria-labelledby="cap-pal">
+          {PALETTES.map(({ id, label, ramp: [a, b, c] }) => (
+            <button
+              key={id}
+              type="button"
+              className="opt"
+              aria-pressed={palette === id}
+              onClick={(e) => {
+                if (palette !== id)
+                  spreadFrom(...placeOf(e, e.currentTarget), () => flushSync(() => setPalette(id)));
+              }}
+            >
+              <i
+                aria-hidden
+                className="swatch"
+                style={{
+                  background: `linear-gradient(90deg,${a} 33%,${b} 33% 66%,${c} 66%)`,
+                }}
+              />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="switch"
+          role="switch"
+          aria-checked={live}
+          onClick={() => setMotion(!isLive())}
         >
-          <fieldset>
-            <legend className="text-muted mb-2 text-[0.65rem] font-semibold tracking-wider uppercase">
-              Theme
-            </legend>
-            {/* Segmented control: all three states visible, so "back to system" is
-                reachable in one click rather than by cycling past it. */}
-            <div className="border-border grid grid-cols-3 gap-1 rounded-xl border p-1">
-              {MODES.map(({ id, label, Icon }) => {
-                const active = mounted && current === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setTheme(id)}
-                    aria-pressed={active}
-                    className={cn(
-                      "flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-[0.7rem] font-medium transition-colors",
-                      active
-                        ? "bg-(--chip-surface) text-(--accent-on-chip)"
-                        : "text-muted hover:bg-foreground/5 hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          <fieldset className="mt-4">
-            <legend className="text-muted mb-2 text-[0.65rem] font-semibold tracking-wider uppercase">
-              Brand palette
-            </legend>
-            <div className="flex flex-col gap-0.5">
-              {PALETTES.map(({ id, label, ramp }) => {
-                const active = palette === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setPalette(id)}
-                    aria-pressed={active}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium transition-colors",
-                      active
-                        ? "bg-(--chip-surface) text-(--accent-on-chip)"
-                        : "text-muted hover:bg-foreground/5 hover:text-foreground",
-                    )}
-                  >
-                    {/* The swatch shows the actual ramp, so the choice is legible before
-                        it is applied rather than being a name with no preview. */}
-                    <span
-                      aria-hidden
-                      className="border-border flex size-5 shrink-0 overflow-hidden rounded-full border"
-                    >
-                      {ramp.map((hex) => (
-                        <span key={hex} className="h-full flex-1" style={{ background: hex }} />
-                      ))}
-                    </span>
-                    <span className="flex-1">{label}</span>
-                    {active && <Check className="size-3.5 shrink-0" aria-hidden />}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          <span>Animations</span>
+          <i className="knob" aria-hidden>
+            <i />
+          </i>
+        </button>
+      </div>
+    </>
   );
 }

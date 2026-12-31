@@ -3,6 +3,7 @@
 // server code (the testimonials API route), so it never reaches the client.
 import { put } from "@vercel/blob";
 import sharp from "sharp";
+import { PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 
 // Vercel Blob is a flat key/value store; a "folder" is just a key prefix
 // containing "/". Define every folder once here so uploads stay organized as
@@ -17,12 +18,14 @@ export const BLOB_FOLDERS = {
 
 export type BlobFolder = (typeof BLOB_FOLDERS)[keyof typeof BLOB_FOLDERS];
 
-const MAX_BYTES = 5 * 1024 * 1024; // 5MB raw upload cap
-const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
-// SVG is allowed for icon-style uploads but stored raw (vectors don't go
-// through the sharp raster pipeline). Kept separate so the resize helper
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
+// SVG is allowed for icon-style uploads, cleaned and stored as SVG (vectors don't
+// go through the sharp raster pipeline). Kept separate so the resize helper
 // above stays raster-only.
 const SVG_TYPE = "image/svg+xml";
+
+/** sharp cannot read the file, or it has more pixels than allowed. */
+export class UnreadableImage extends Error {}
 
 type ResizeOptions = {
   width: number;
@@ -30,6 +33,8 @@ type ResizeOptions = {
   /** "cover" center-crops to the box; "inside" preserves aspect within it. */
   fit?: "cover" | "inside";
   quality?: number;
+  /** More pixels are refused before they are decoded. Without it the limit of sharp counts. */
+  maxPixels?: number;
 };
 
 /**
@@ -41,21 +46,24 @@ export async function optimizeAndUploadImage(
   folder: BlobFolder,
   resize: ResizeOptions,
 ): Promise<string> {
-  if (!ALLOWED.includes(file.type)) {
+  if (!PHOTO_TYPES.includes(file.type)) {
     throw new Error(`Unsupported image type: ${file.type}`);
   }
-  if (file.size > MAX_BYTES) {
-    throw new Error("Image too large (max 5MB)");
+  if (file.size >= PICTURE_MAX) {
+    throw new Error(PICTURE_TOO_LARGE);
   }
 
   const input = Buffer.from(await file.arrayBuffer());
-  const optimized = await sharp(input)
+  const optimized = await sharp(input, { limitInputPixels: resize.maxPixels })
     .resize(resize.width, resize.height, {
       fit: resize.fit ?? "cover",
       position: "center",
     })
     .webp({ quality: resize.quality ?? 80 })
-    .toBuffer();
+    .toBuffer()
+    .catch((cause: Error) => {
+      throw new UnreadableImage(cause.message, { cause });
+    });
 
   const key = `${folder}/${crypto.randomUUID()}.webp`;
   const blob = await put(key, optimized, {
@@ -68,8 +76,11 @@ export async function optimizeAndUploadImage(
 }
 
 async function putRawSvg(file: File, folder: BlobFolder): Promise<string> {
+  // Loaded here, because the public testimonial route imports this file and needs no jsdom.
+  const { cleanSvg } = await import("@/lib/art/clean");
+  const svg = cleanSvg(await file.text());
   const key = `${folder}/${crypto.randomUUID()}.svg`;
-  const blob = await put(key, Buffer.from(await file.arrayBuffer()), {
+  const blob = await put(key, Buffer.from(svg), {
     access: "public",
     contentType: SVG_TYPE,
     token: process.env.BLOB_READ_WRITE_TOKEN,
@@ -78,13 +89,13 @@ async function putRawSvg(file: File, folder: BlobFolder): Promise<string> {
 }
 
 /**
- * Upload an icon-style image (skill icons, etc.). SVGs are stored raw so they
- * stay crisp at any size; raster formats are resized + re-encoded to WebP via
+ * Upload an icon-style image (skill icons, etc.). SVGs are cleaned and stay SVG so
+ * they are crisp at any size; raster formats are resized + re-encoded to WebP via
  * optimizeAndUploadImage. Returns the public CDN URL.
  */
 export async function uploadIcon(file: File, folder: BlobFolder): Promise<string> {
-  if (file.size > MAX_BYTES) {
-    throw new Error("Image too large (max 5MB)");
+  if (file.size >= PICTURE_MAX) {
+    throw new Error(PICTURE_TOO_LARGE);
   }
   if (file.type === SVG_TYPE) return putRawSvg(file, folder);
   // Raster icons: fit inside a 128px box (preserve aspect), WebP.
@@ -97,8 +108,8 @@ export async function uploadIcon(file: File, folder: BlobFolder): Promise<string
  * pixels on a 2x screen. `inside` keeps the uploaded aspect; the card crops via CSS object-cover.
  */
 export async function uploadAvatar(file: File): Promise<string> {
-  if (file.size > MAX_BYTES) {
-    throw new Error("Image too large (max 5MB)");
+  if (file.size >= PICTURE_MAX) {
+    throw new Error(PICTURE_TOO_LARGE);
   }
   if (file.type === SVG_TYPE) return putRawSvg(file, BLOB_FOLDERS.avatar);
   return optimizeAndUploadImage(file, BLOB_FOLDERS.avatar, {

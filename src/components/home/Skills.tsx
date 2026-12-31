@@ -1,7 +1,7 @@
-import { Reveal } from "@/components/motion/Reveal";
-import { Section, SectionHeading } from "@/components/ui/Section";
-import { Card } from "@/components/ui/Card";
+import type { CSSProperties } from "react";
+import { TextEffect } from "@/components/motion/TextEffect";
 import { SkillCard } from "./SkillCard";
+import "@/styles/skills.css";
 
 export type SkillRow = {
   name: string;
@@ -20,32 +20,46 @@ function groupByCategory(skills: SkillRow[]) {
   return [...map.entries()];
 }
 
-export function Skills({ skills }: { skills: SkillRow[] }) {
+export function Skills({ skills, n }: { skills: SkillRow[]; n?: string }) {
   const groups = groupByCategory(skills);
 
   return (
-    <Section id="skills" className="scroll-mt-24">
-      <Reveal>
-        <SectionHeading number="03" eyebrow="Skills" title="Tools I work with" />
-      </Reveal>
+    <section id="skills">
+      <div className="wrap">
+        <header className="head rise">
+          <p className="label">
+            <span>
+              <b>{n}</b>Skills
+            </span>
+            <i />
+          </p>
+          <h2>
+            <TextEffect kind="wipe">Tools I work with</TextEffect>
+          </h2>
+        </header>
 
-      <div className="grid gap-6 md:grid-cols-2 md:items-stretch">
-        {groups.map(([category, items], i) => (
-          <Reveal key={category} delay={i * 0.06} className="h-full">
-            <Card className="flex h-full flex-col p-6">
-              <h3 className="text-foreground/70 mb-4 text-sm font-semibold tracking-wide uppercase">
-                {category}
-              </h3>
-              <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-                {items.map((s) => (
-                  <SkillCard key={s.name} name={s.name} iconPath={s.iconPath} />
-                ))}
-              </ul>
-            </Card>
-          </Reveal>
-        ))}
+        {groups.length > 0 && (
+          <div className="bento">
+            {groups.map(([category, items]) => (
+              <div
+                key={category}
+                className={items.length > 4 ? "tray rise many" : "tray rise"}
+                style={{ "--n": items.length } as CSSProperties}
+              >
+                <h3>{category}</h3>
+                <ul>
+                  {items.map((s, i) => (
+                    <li key={`${s.name}-${i}`} style={{ "--i": i } as CSSProperties}>
+                      <SkillCard skill={s} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-    </Section>
+    </section>
   );
 }
 

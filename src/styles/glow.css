@@ -1,0 +1,63 @@
+@layer theme, base, components, utilities;
+
+/* Four soft discs behind the page. The fourth is the light that follows the mouse. */
+@layer components {
+  .glow {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+    transition: opacity 0.5s;
+  }
+  .glow.low {
+    opacity: 0.7;
+  }
+  .glow i {
+    position: absolute;
+    left: -320px;
+    top: -320px;
+    width: 640px;
+    height: 640px;
+    border-radius: 50%;
+    --core: 0.14;
+    --half: 0.055;
+    background: radial-gradient(
+      closest-side,
+      rgb(var(--c) / var(--core)),
+      rgb(var(--c) / var(--half)) 50%,
+      transparent
+    );
+  }
+  .dark .glow i {
+    --core: 0.2;
+    --half: 0.085;
+  }
+  .glow i:nth-child(4) {
+    --core: 0.34;
+    --half: 0.15;
+  }
+  .dark .glow i:nth-child(4) {
+    --core: 0.11;
+    --half: 0.05;
+  }
+  .glow i:nth-child(1) {
+    --c: var(--brand-deep-rgb);
+    transform: translate(24vw, 20vh) scale(1.6);
+  }
+  .glow i:nth-child(2) {
+    --c: var(--brand-mid-rgb);
+    transform: translate(86vw, 62vh) scale(1.5);
+  }
+  .glow i:nth-child(3) {
+    --c: var(--brand-bright-rgb);
+    transform: translate(58vw, 92vh) scale(1.4);
+  }
+  .glow i:nth-child(4) {
+    --c: var(--brand-mid-rgb);
+    transform: translate(72vw, 44vh) scale(0.8);
+  }
+  .live .glow i {
+    will-change: transform;
+  }
+}

@@ -1,126 +1,102 @@
 "use client";
 
-import { useState, isValidElement, cloneElement, type ReactElement, type MouseEvent } from "react";
-import { motion } from "framer-motion";
-import { Check } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogBody,
-  DialogFooter,
-  DialogClose,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/Button";
-import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { SubmitTestimonialForm, TESTIMONIAL_FORM_ID } from "./SubmitTestimonialForm";
+import * as Dialog from "@radix-ui/react-dialog";
+import { useRef, useState, type MouseEvent } from "react";
+
+// The form and what comes with it load when a visitor reaches for the button, and not with the home
+// page. Not next/dynamic: a missing file would take the page away.
+const load = () => import("./SubmitTestimonialForm");
+// A load that fails here is tried again at the click.
+const reach = () => void load().catch(() => {});
 
 /**
- * Controlled rather than `DialogTrigger asChild`: Radix's Slot dropped the trigger Button's
- * gradient className and rendered an invisible button, so the child is cloned instead. Success
- * state lives here, not in the form, so the whole header/body/footer can swap.
+ * The button and its dialog. The trigger is made here: an element handed in by a server component can
+ * arrive as a lazy reference, which takes no props.
  */
-export function SubmitTestimonialModal({
-  children,
-}: {
-  children: ReactElement<{ onClick?: (e: MouseEvent) => void }>;
-}) {
+export function SubmitTestimonialModal() {
   const [open, setOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const reduce = useReducedMotion();
+  const [form, setForm] = useState<Awaited<ReturnType<typeof load>> | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Without a DialogTrigger, Radix does not know where the focus goes back to.
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  // The form is new at each opening. This says that one was sent already.
+  const sent = useRef(false);
+  const [already, setAlready] = useState(false);
 
-  function handleOpenChange(next: boolean) {
-    setOpen(next);
-    // Reset to a fresh form once the dialog has closed, so re-opening never
-    // shows the previous success panel.
-    if (!next) {
-      setTimeout(() => {
-        setSubmitted(false);
-        setSubmitting(false);
-      }, 200);
+  async function openForm() {
+    setBusy(true);
+    try {
+      setForm(await load());
+      setAlready(sent.current);
+      setOpen(true);
+    } catch {
+      // That page has the same form. A whole load, because the router would need files too.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/testimonials/new");
+    } finally {
+      setBusy(false);
     }
   }
 
-  const trigger = isValidElement(children)
-    ? cloneElement(children, {
-        onClick: (e: MouseEvent) => {
-          children.props.onClick?.(e);
-          setOpen(true);
-        },
-      })
-    : children;
+  function handleClick(e: MouseEvent<HTMLAnchorElement>) {
+    // With a modifier the visitor asks for a new tab or window.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (busy) return;
+    setOpener(e.currentTarget);
+    void openForm();
+  }
 
   return (
     <>
-      {trigger}
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-w-2xl">
-          {submitted ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>Thank you - truly</DialogTitle>
-              </DialogHeader>
-              <DialogBody>
-                <div className="flex flex-col items-center gap-5 py-4 text-center">
-                  <motion.span
-                    initial={reduce ? false : { scale: 0.6, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 320, damping: 18 }}
-                    className="relative grid size-16 place-items-center rounded-full"
-                  >
-                    <span className="absolute inset-0 rounded-full bg-(image:--gradient-brand) opacity-90" />
-                    <Check className="relative h-8 w-8 text-white" strokeWidth={2.5} aria-hidden />
-                  </motion.span>
-
-                  <div className="space-y-2">
-                    <p className="text-foreground text-lg leading-snug font-semibold">
-                      Your words mean a lot.
-                    </p>
-                    <p className="text-muted mx-auto max-w-sm text-sm leading-relaxed">
-                      I read every testimonial myself before it goes live. Once I&apos;ve had a
-                      chance to review yours, it&apos;ll appear right here on the site - usually
-                      within a day or two. Thank you for taking the time to share it.
-                    </p>
-                  </div>
-                </div>
-              </DialogBody>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="primary" size="md" className="w-full rounded-lg">
-                    Close
-                  </Button>
-                </DialogClose>
-              </DialogFooter>
-            </>
-          ) : (
-            <>
-              <DialogHeader>
-                <DialogTitle>Share your experience</DialogTitle>
-              </DialogHeader>
-              <DialogBody>
-                <SubmitTestimonialForm
-                  onSuccess={() => setSubmitted(true)}
-                  onStateChange={(s) => setSubmitting(s === "submitting")}
-                />
-              </DialogBody>
-              <DialogFooter>
-                <Button
-                  type="submit"
-                  form={TESTIMONIAL_FORM_ID}
-                  variant="primary"
-                  size="md"
-                  disabled={submitting}
-                  className="w-full rounded-lg"
-                >
-                  {submitting ? "Submitting…" : "Submit testimonial"}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* A link, so that a click before React runs still reaches the form. */}
+      <a
+        href="/testimonials/new"
+        className="btn lit primary"
+        aria-haspopup="dialog"
+        aria-busy={busy || undefined}
+        // Mouse, keyboard and finger: each arrives here before its click.
+        onPointerEnter={reach}
+        onPointerDown={reach}
+        onFocus={reach}
+        onClick={handleClick}
+      >
+        Share your experience
+        {busy && (
+          <span className="drops" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+      </a>
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        {form && (
+          <Dialog.Portal>
+            <Dialog.Overlay className="share-veil" />
+            <Dialog.Content
+              className="share-box"
+              aria-describedby={undefined}
+              onOpenAutoFocus={(e) => {
+                e.preventDefault();
+                const box = e.target as HTMLElement;
+                box.querySelector<HTMLElement>("[data-title]")?.focus({ preventScroll: true });
+                form.growFrom(box, opener);
+              }}
+              onCloseAutoFocus={(e) => {
+                e.preventDefault();
+                opener?.focus();
+              }}
+            >
+              <form.SubmitTestimonialForm
+                dialog
+                already={already}
+                onSent={() => (sent.current = true)}
+              />
+            </Dialog.Content>
+          </Dialog.Portal>
+        )}
+      </Dialog.Root>
     </>
   );
 }

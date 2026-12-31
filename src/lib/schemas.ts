@@ -1,26 +1,53 @@
 import { z } from "zod";
+import { ART_KINDS } from "@/lib/art/kind";
+import { isAllowedImageHost, isShownImage } from "@/lib/image-hosts";
+import { BIO_MAX, LINE_MAX, REPO_NAME, ROLES_MAX, TAGLINE_MAX } from "@/lib/limits";
+import { PLACES } from "@/lib/preview";
+
+export { ART_KINDS };
+export const SERVICE_DRAWINGS = [
+  "mobile",
+  "web",
+  "backend",
+  "strategy",
+  "devops",
+  "database",
+] as const;
+export const FUNDING_DRAWINGS = ["heart", "cup", "mug"] as const;
 
 // ---------- Table insert/update validators (admin form input) ----------
 
 export const profileInsertSchema = z.object({
-  name: z.string().min(1),
-  bio: z.string().min(1),
-  stats: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
-  roles: z.array(z.string()).default([]),
+  name: z.string().trim().min(1).max(LINE_MAX, `Use up to ${LINE_MAX} characters for your name.`),
+  bio: z.string().trim().min(1).max(BIO_MAX, `Use up to ${BIO_MAX} characters for your bio.`),
+  // No default: a save that leaves it out must not empty it.
+  stats: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  roles: z
+    .array(z.string().max(LINE_MAX, `Use up to ${LINE_MAX} characters for each role.`))
+    .max(ROLES_MAX, `Use up to ${ROLES_MAX} roles.`)
+    .default([]),
   // Full http(s) URLs only — z.httpUrl() rejects javascript:/data: schemes
   // (the resume renders as <a href>, the avatar as <img src>). Store the
   // absolute asset URL, not a relative path.
   resumeUrl: z.httpUrl().nullable().optional(),
   avatarUrl: z.httpUrl().nullable().optional(),
-  heroTagline: z.string().nullable().optional(),
-  sectionVisibility: z.record(z.string(), z.boolean()).default({}),
+  heroTagline: z
+    .string()
+    .max(LINE_MAX, `Use up to ${LINE_MAX} characters for the line above your name.`)
+    .nullable()
+    .optional(),
 });
 
+/** What the switches in the settings send: only sections of the home page, only on or off. */
+export const sectionVisibilitySchema = z.partialRecord(
+  z.enum(PLACES).exclude(["hero", "drop"]),
+  z.boolean(),
+);
+
+const NOT_SHOWN = "Images from this address do not show on your site. Upload the file instead.";
+
 export const projectInsertSchema = z.object({
-  repo: z
-    .string()
-    .min(1)
-    .regex(/^[\w.-]+$/, "repo must be a GitHub slug, not a URL"),
+  repo: z.string().min(1).regex(REPO_NAME, "Enter only the repository name, like siphon."),
   title: z.string().min(1),
   customBlurb: z.string().nullable().optional(),
   tags: z.array(z.string()).default([]),
@@ -31,11 +58,20 @@ export const projectInsertSchema = z.object({
   // accepts javascript: and data:, which these reach an <img src> as. An empty string from a
   // cleared upload field becomes null rather than failing.
   coverImage: z
-    .union([z.httpUrl(), z.literal(""), z.null()])
+    .union([z.httpUrl().refine(isAllowedImageHost, NOT_SHOWN), z.literal(""), z.null()])
     .transform((v) => (v === "" ? null : v))
     .nullable()
     .optional(),
-  screenshots: z.array(z.httpUrl()).max(6).default([]),
+  screenshots: z.array(z.httpUrl().refine(isAllowedImageHost, NOT_SHOWN)).max(6).default([]),
+  kind: z.enum(ART_KINDS).nullable().optional(),
+  // The server reads public/art/<art>.svg, so this can never be a path.
+  art: z
+    .string()
+    .regex(/^\w[\w.-]*$/, "Choose an art from the list.")
+    .nullable()
+    .optional(),
+  // The actions run cleanSvg on it.
+  artSvg: z.string().nullable().optional(),
 });
 
 export const experienceInsertSchema = z.object({
@@ -50,7 +86,7 @@ export const experienceInsertSchema = z.object({
 
 export const skillInsertSchema = z.object({
   name: z.string().min(1),
-  iconPath: z.string().min(1),
+  iconPath: z.string().refine(isShownImage),
   category: z.string().min(1),
   level: z.enum(["Expert", "Intermediate", "Beginner"]).nullable().optional(),
   order: z.number().int().nonnegative().default(0),
@@ -61,12 +97,16 @@ export const serviceInsertSchema = z.object({
   description: z.string().min(1),
   shortDescription: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
+  drawing: z.enum(SERVICE_DRAWINGS).nullable().optional(),
   order: z.number().int().nonnegative().default(0),
 });
 
 export const socialLinkInsertSchema = z.object({
   platform: z.string().min(1),
-  url: z.httpUrl(),
+  url: z.union([
+    z.httpUrl("Enter a link like https://github.com/you or mailto:you@example.com."),
+    z.templateLiteral(["mailto:", z.email()]),
+  ]),
   username: z.string().nullable().optional(),
   order: z.number().int().nonnegative().default(0),
 });
@@ -75,11 +115,12 @@ export const fundingLinkInsertSchema = z.object({
   label: z.string().min(1),
   url: z.httpUrl(),
   primary: z.boolean().default(false),
+  drawing: z.enum(FUNDING_DRAWINGS).nullable().optional(),
   order: z.number().int().nonnegative().default(0),
 });
 
 export const taglineInsertSchema = z.object({
-  text: z.string().min(1),
+  text: z.string().trim().min(1).max(TAGLINE_MAX, `Use up to ${TAGLINE_MAX} characters.`),
   active: z.boolean().default(true),
   order: z.number().int().nonnegative().default(0),
 });
@@ -90,10 +131,20 @@ export const faqInsertSchema = z.object({
   order: z.number().int().nonnegative().default(0),
 });
 
+export const ONE_PLACE = "Each entry can have only one place.";
+export const allDiffer = (ids: unknown[]) => new Set(ids).size === ids.length;
+
 // Reorder payload shared by all sections
 export const reorderSchema = z.object({
-  items: z.array(z.object({ id: z.number().int(), order: z.number().int() })),
+  items: z
+    .array(z.object({ id: z.number().int(), order: z.number().int() }))
+    .refine((items) => allDiffer(items.map((i) => i.id)), ONE_PLACE),
 });
+
+export const reorderTaglinesSchema = z
+  .array(z.uuid().toLowerCase())
+  .min(1)
+  .refine(allDiffer, ONE_PLACE);
 
 // ---------- GitHub REST API response ----------
 // https://docs.github.com/en/rest/repos/repos#get-a-repository

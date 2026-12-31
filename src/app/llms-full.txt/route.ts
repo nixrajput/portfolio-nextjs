@@ -30,6 +30,15 @@ export async function GET() {
   ]);
   const current = experiences.find((e) => e.isCurrent);
   const { years, repos, stars, followers } = profile.stats;
+  const numbers = [
+    ["Years of professional experience", years],
+    ["Public repositories", repos],
+    ["GitHub stars across owned repositories", stars],
+    ["GitHub followers", followers],
+  ]
+    .filter(([, value]) => value !== null)
+    .map(([label, value]) => `- **${label}:** ${value}`)
+    .join("\n");
 
   const projectLines = projects
     .map((p) => {
@@ -66,14 +75,7 @@ ${current ? `- **Currently:** ${current.role} at ${current.org} (${current.perio
 
 ${profile.bio}
 
-## By the numbers
-
-- **Years of professional experience:** ${years}
-- **Public repositories:** ${repos}
-- **GitHub stars across owned repositories:** ${stars}
-- **GitHub followers:** ${followers}
-
-${section("Tech Stack", groupSkills(skills))}${section("Projects", projectLines)}${section("Experience", experienceLines)}## Open-Source
+${section("By the numbers", numbers)}${section("Tech Stack", groupSkills(skills))}${section("Projects", projectLines)}${section("Experience", experienceLines)}## Open-Source
 
 GitHub: https://github.com/nixrajput
 

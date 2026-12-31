@@ -1,4 +1,4 @@
-import { SITE } from "@/lib/seo/site";
+import { PROFILES, SITE } from "@/lib/seo/site";
 import { getFaqs } from "@/lib/queries";
 
 export const dynamic = "force-static";
@@ -18,8 +18,8 @@ export async function GET() {
 
 ## Links
 
-${SITE.sameAs.map((u) => `- ${u}`).join("\n")}
-- ${SITE.url}
+${PROFILES.map((p) => `- [${p.name}](${p.url})`).join("\n")}
+- [Website](${SITE.url})
 
 ## FAQ
 

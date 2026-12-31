@@ -1,0 +1,400 @@
+@layer theme, base, components, utilities;
+
+/* One testimonial (.voice) stands alone: the form and the admin panel show it in ".voices > .talk".
+ * The data attributes of .voices and .say are set by VoicesMotion, only after its script runs. */
+@layer components {
+  #testimonials {
+    padding-block: var(--pad);
+    scroll-margin-top: calc(100px - var(--pad));
+  }
+  #testimonials .more {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 32px;
+  }
+  /* Without a script neither the dialog nor the form page can send a testimonial. */
+  @media (scripting: none) {
+    #testimonials .more {
+      display: none;
+    }
+  }
+  .no-voices {
+    text-align: center;
+    color: var(--soft);
+  }
+  .no-voices p:first-child {
+    font-weight: 700;
+    color: var(--fg);
+  }
+
+  /* The surface: a pool with a slow tide. The outline is the lower shape, 1px wider all round. */
+  .voices {
+    position: relative;
+    isolation: isolate;
+    padding: clamp(26px, 4vw, 60px);
+    border-radius: var(--r3) var(--r3) var(--r1) var(--r3);
+    --pool: linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--brand-mid) 20%, var(--sheet)),
+      color-mix(in srgb, var(--brand-bright) 12%, var(--sheet))
+    );
+    --ebb: inset(
+      0 round clamp(60px, 11vw, 170px) 44px clamp(50px, 8vw, 120px) 60px / clamp(50px, 8vw, 120px)
+        44px clamp(60px, 10vw, 150px) 60px
+    );
+    --flow: inset(
+      0 round clamp(50px, 8vw, 120px) 60px clamp(60px, 11vw, 170px) 44px / clamp(60px, 10vw, 150px)
+        60px clamp(50px, 8vw, 120px) 44px
+    );
+  }
+  .voices::before,
+  .voices::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--pool);
+    clip-path: var(--ebb);
+  }
+  .voices::before {
+    background:
+      linear-gradient(rgb(var(--brand-mid-rgb) / 0.22), rgb(var(--brand-mid-rgb) / 0.22)),
+      var(--pool);
+  }
+  .voices::after {
+    inset: 1px;
+  }
+  .live .voices::before,
+  .live .voices::after {
+    animation-name: voice-tide;
+    animation-duration: 14s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+  }
+  @keyframes voice-tide {
+    to {
+      clip-path: var(--flow);
+    }
+  }
+
+  .talk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+  }
+  .say {
+    display: grid;
+    min-width: 0;
+  }
+  .voices[data-folded] .talk {
+    gap: 0;
+  }
+  .voices[data-folded] .say {
+    grid-area: 1 / 1;
+  }
+  .voices[data-folded] .say:not([data-on]) {
+    visibility: hidden;
+  }
+
+  .voice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    align-items: center;
+    /* A short voice in a tall card keeps its words next to its portrait. */
+    align-content: center;
+  }
+  .voice blockquote {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    font-size: clamp(19px, 1.95vw, 28px);
+    line-height: 1.5;
+    font-weight: 500;
+    letter-spacing: -0.012em;
+    max-width: 46ch;
+  }
+  .voice figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 22px;
+  }
+  .voice figcaption > span:first-child {
+    flex: 1 1 9ch;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .voice strong {
+    display: block;
+    font-weight: 700;
+    font-size: 17px;
+  }
+  .voice small {
+    display: block;
+    font:
+      400 12px/1.5 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .ql {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+  .ql a {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    color: var(--soft);
+    border-radius: 50%;
+  }
+  .ql svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  .who-drop {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(112px, 11vw, 148px);
+    aspect-ratio: 1;
+    color: #fff;
+  }
+  .who-drop > * {
+    grid-area: 1 / 1;
+  }
+  .who-drop i {
+    width: 100%;
+    height: 100%;
+    border-radius: 58% 12% 56% 60% / 58% 12% 56% 60%;
+    background: var(--fill);
+  }
+  .who-drop i:first-child {
+    background: var(--brand-bright);
+    opacity: 0.45;
+    transform: rotate(-9deg) scale(1.06);
+  }
+  .who-drop img,
+  .who-drop b {
+    position: relative;
+    z-index: 1;
+  }
+  .who-drop img {
+    width: 88%;
+    height: 88%;
+    object-fit: cover;
+    border-radius: 56% 12% 54% 58% / 56% 12% 54% 58%;
+  }
+  .who-drop b {
+    font-weight: 800;
+    font-size: clamp(40px, 4vw, 54px);
+    letter-spacing: -0.05em;
+  }
+
+  /* The shown voice: its drop lands and sways, and its words fill as if somebody said them. */
+  .live .voices[data-tock] .say[data-on] .who-drop {
+    animation-name: voice-land;
+    animation-duration: 0.7s;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes voice-land {
+    0% {
+      transform: translateY(-46px) scale(0.7, 0.95);
+      opacity: 0;
+    }
+    45% {
+      opacity: 1;
+    }
+    62% {
+      transform: scale(1.08, 0.92);
+    }
+  }
+  .live .say[data-on] .who-drop i:first-child {
+    animation-name: voice-sway;
+    animation-duration: 7s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+  }
+  @keyframes voice-sway {
+    to {
+      transform: rotate(7deg) scale(1.09);
+    }
+  }
+  .live .voices[data-say="wait"] .w {
+    opacity: 0.14;
+  }
+  .live .voices:is([data-say="said"], [data-tock]) .say[data-on] .w {
+    animation-name: voice-ink;
+    animation-duration: 0.5s;
+    animation-delay: calc(var(--i) * 26ms);
+    animation-fill-mode: backwards;
+  }
+  @keyframes voice-ink {
+    from {
+      opacity: 0.14;
+    }
+  }
+
+  .who-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 30px;
+  }
+  .who {
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+    margin-left: -4px;
+  }
+  /* The name fills while its words are shown. */
+  .who .opt {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-width: 0;
+    padding: 4px 16px;
+    /* Half of 44px: one line looks as before, and a name of several lines is not cut at the ends. */
+    border-radius: 22px;
+    font-size: 14px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .time {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgb(0 0 0 / 0.34);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+  .live .voices:not([data-held]) .pill .time {
+    animation-name: voice-time-a;
+    animation-duration: var(--read);
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+  }
+  /* The other name of the same animation starts it again. */
+  .live .voices[data-tock="1"]:not([data-held]) .pill .time {
+    animation-name: voice-time-b;
+  }
+  .live .voices:not([data-near]) .pill .time,
+  .live .voices:has(.talk:hover, :focus-visible) .pill .time,
+  /* The open menu or a dialog covers the voices. */
+  .live:is(.locked, :has([data-scroll-locked])) .voices .pill .time {
+    animation-play-state: paused;
+  }
+  @keyframes voice-time-a {
+    to {
+      transform: none;
+    }
+  }
+  @keyframes voice-time-b {
+    to {
+      transform: none;
+    }
+  }
+  .turn {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .turn button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 19px;
+    box-shadow: inset 0 0 0 1px rgb(var(--brand-mid-rgb) / 0.34);
+  }
+  @media (max-width: 359px) {
+    .who-row {
+      flex-wrap: wrap;
+    }
+  }
+  @media (min-width: 760px) {
+    .voice {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: clamp(32px, 5vw, 76px);
+    }
+    .who-row {
+      margin-left: calc(clamp(112px, 11vw, 148px) + clamp(32px, 5vw, 76px) - 18px);
+    }
+  }
+
+  /* Work in progress: three drops, on the button that opens the form and on the one that sends. */
+  :is(#testimonials, .share-form) .drops {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 1em;
+  }
+  :is(#testimonials, .share-form) .drops i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .live :is(#testimonials, .share-form) .drops i {
+    animation: share-drops 0.9s var(--press) infinite;
+  }
+  .live :is(#testimonials, .share-form) .drops i:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .live :is(#testimonials, .share-form) .drops i:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+  @keyframes share-drops {
+    30% {
+      transform: translateY(-5px) scale(0.9, 1.12);
+    }
+    0%,
+    60%,
+    to {
+      transform: none;
+    }
+  }
+
+  /* Every voice prints. !important: the states above are more specific. */
+  @media print {
+    /* Block, not grid: Chrome moves a grid of voices whole to the next page, away from the heading. */
+    .voices .talk {
+      display: block;
+    }
+    .voices .say + .say {
+      margin-top: 44px;
+    }
+    .voices .say {
+      visibility: visible !important;
+      break-inside: avoid;
+    }
+    .voices .w {
+      opacity: 1 !important;
+      animation: none !important;
+    }
+    .voices .who-drop {
+      animation: none !important;
+      /* White initials on their drop, also without "background graphics". */
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .voices .who-row,
+    #testimonials .more {
+      display: none;
+    }
+  }
+}

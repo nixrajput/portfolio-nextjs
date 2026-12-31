@@ -1,7 +1,7 @@
-import type { Area } from "react-easy-crop";
+type Area = { x: number; y: number; width: number; height: number };
 
 /**
- * Render the selected crop area of an image (data URL) to a square canvas and
+ * Render the selected crop area of an image (object URL) to a square canvas and
  * return it as a JPEG File. The server re-optimizes to 256px WebP, so we cap
  * the crop output at 512px to keep the upload small while leaving headroom.
  */

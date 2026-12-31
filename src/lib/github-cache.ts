@@ -8,8 +8,9 @@ import { toExcerpt } from "@/lib/readme";
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 export type CachedRepoStats = {
-  stars: number;
-  forks: number;
+  /** Null when nothing is known about the repo: a page shows no number then, not 0. */
+  stars: number | null;
+  forks: number | null;
   language: string | null;
   description: string | null;
   homepage: string | null;
@@ -40,14 +41,23 @@ function rowToStats(row: GithubCache, slug: string): CachedRepoStats {
 
 function nullStats(slug: string): CachedRepoStats {
   return {
-    stars: 0,
-    forks: 0,
+    stars: null,
+    forks: null,
     language: null,
     description: null,
     homepage: null,
     htmlUrl: `https://github.com/${slug}`,
     readmeExcerpt: null,
   };
+}
+
+/** What the cache holds now, however old. It never asks GitHub. */
+export async function readCachedRepo(slug: string): Promise<CachedRepoStats> {
+  const [row] = await db
+    .select()
+    .from(githubCache)
+    .where(eq(githubCache.repo, slugToRepoName(slug)));
+  return row ? rowToStats(row, slug) : nullStats(slug);
 }
 
 /**

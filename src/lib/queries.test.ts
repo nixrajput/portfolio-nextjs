@@ -141,6 +141,7 @@ describe("getFundingLinks", () => {
         label: "GitHub Sponsors",
         url: "https://github.com/sponsors/x",
         primary: true,
+        drawing: "mug",
         order: 0,
         id: 1,
       },
@@ -148,6 +149,7 @@ describe("getFundingLinks", () => {
         label: "Buy Me a Coffee",
         url: "https://buymeacoffee.com/x",
         primary: false,
+        drawing: null,
         order: 1,
         id: 2,
       },
@@ -158,12 +160,14 @@ describe("getFundingLinks", () => {
       label: "GitHub Sponsors",
       url: "https://github.com/sponsors/x",
       primary: true,
+      drawing: "mug",
       order: 0,
     });
     expect(result[1]).toEqual({
       label: "Buy Me a Coffee",
       url: "https://buymeacoffee.com/x",
       primary: false,
+      drawing: null,
       order: 1,
     });
   });
@@ -260,6 +264,25 @@ describe("getProfile", () => {
     expect(result.stats).toEqual({ years: 4, repos: 60, stars: 250, followers: 42 });
   });
 
+  it("gives null, never 0, for a number that nobody has", async () => {
+    getCachedUserStatsMock.mockResolvedValue(null);
+    _setPeriodRows([]);
+    _setRows([
+      {
+        id: 1,
+        name: "Test",
+        bio: "Bio",
+        stats: { stars: 0 },
+        roles: [],
+        resumeUrl: null,
+        avatarUrl: null,
+        updatedAt: new Date(),
+      },
+    ]);
+    const result = await getProfile();
+    expect(result.stats).toEqual({ years: null, repos: null, stars: null, followers: null });
+  });
+
   it("falls back to the seeded years only when no experience row yields a start year", async () => {
     getCachedUserStatsMock.mockResolvedValue(null);
     _setPeriodRows([{ period: "Present" }]);
@@ -348,10 +371,10 @@ describe("getRandomTagline", () => {
     expect(result).toBe("Rise above limits");
   });
 
-  it("returns fallback when no active taglines exist", async () => {
+  it("returns null without an active tagline", async () => {
     _setRows([]);
     const result = await getRandomTagline();
-    expect(result).toBe("Rise above limits");
+    expect(result).toBeNull();
   });
 
   it("returns one of the texts when multiple taglines exist", async () => {

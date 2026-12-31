@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import {
@@ -10,16 +10,15 @@ import {
   fundingLinks,
   taglines,
   faqs,
+  testimonials,
 } from "@/db/schema";
 import type { Experience, Skill, Service, Faq } from "@/db/schema";
 import { getProjects } from "@/lib/projects";
 import type { MergedProject } from "@/lib/projects";
 import { getCachedUserStats } from "@/lib/github-cache";
 import { professionalYears } from "@/lib/experience";
-
-// Bundled asset shown when the profile has no avatar set yet (e.g. before the
-// admin uploads one). Served from `public/`, so a relative src is correct here.
-const FALLBACK_AVATAR = "/images/nikhil.png";
+import { FALLBACK_AVATAR } from "@/lib/image-hosts";
+import type { VoiceView } from "@/components/testimonials/Voice";
 
 // GitHub account backing the live stats (same owner as the curated repos).
 const GITHUB_USERNAME = "nixrajput";
@@ -41,6 +40,7 @@ export type FundingRow = {
   label: string;
   url: string;
   primary: boolean;
+  drawing: string | null;
   order: number;
 };
 
@@ -59,7 +59,12 @@ export async function getProfile(): Promise<{
   resumeUrl: string;
   heroTagline: string | null;
   sectionVisibility: Record<string, boolean>;
-  stats: { years: number; repos: number; stars: number; followers: number };
+  stats: {
+    years: number | null;
+    repos: number | null;
+    stars: number | null;
+    followers: number | null;
+  };
 }> {
   const rows = await db.select().from(profile);
   const row = rows[0];
@@ -70,16 +75,18 @@ export async function getProfile(): Promise<{
   // Served from the last-known-good cache row so they never flash blank, falling back to the
   // seeded stats only on a cold cache with a failed first fetch.
   const userStats = await getCachedUserStats(GITHUB_USERNAME);
-  const followers = userStats ? userStats.followers : Number(s.followers ?? 0);
+  // null, not 0, when neither GitHub nor the profile has the number.
+  const followers = userStats ? userStats.followers : Number(s.followers) || null;
   const repos =
-    userStats && userStats.publicRepos > 0 ? userStats.publicRepos : Number(s.repos ?? 0);
-  const stars = userStats && userStats.totalStars > 0 ? userStats.totalStars : Number(s.stars ?? 0);
+    userStats && userStats.publicRepos > 0 ? userStats.publicRepos : Number(s.repos) || null;
+  const stars =
+    userStats && userStats.totalStars > 0 ? userStats.totalStars : Number(s.stars) || null;
 
   // Years is NOT GitHub-derived: it is professional experience, taken from the experience
   // rows. GitHub's first-contribution year answers a different question (how long the
   // account has existed) and counted hobby years as professional ones.
   const periods = await db.select({ period: experiences.period }).from(experiences);
-  const years = professionalYears(periods.map((p) => p.period)) ?? Number(s.years ?? 0);
+  const years = professionalYears(periods.map((p) => p.period)) ?? (Number(s.years) || null);
 
   return {
     name: row.name,
@@ -111,6 +118,38 @@ export async function getFaqs(): Promise<FaqRow[]> {
   return db.select().from(faqs).orderBy(asc(faqs.order));
 }
 
+export type TestimonialRow = VoiceView & { id: string };
+
+/** The approved testimonials, the featured ones first. The email address stays on the server. */
+export async function getTestimonials(): Promise<TestimonialRow[]> {
+  const rows = await db
+    .select({
+      id: testimonials.id,
+      name: testimonials.name,
+      relationship: testimonials.relationship,
+      content: testimonials.content,
+      imageUrl: testimonials.imageUrl,
+      linkedin: testimonials.linkedinUrl,
+      github: testimonials.githubUrl,
+      x: testimonials.xUrl,
+      instagram: testimonials.instagramUrl,
+      website: testimonials.websiteUrl,
+    })
+    .from(testimonials)
+    .where(eq(testimonials.status, "approved"))
+    .orderBy(desc(testimonials.featured), asc(testimonials.order));
+  return rows.map(({ id, name, relationship, content, imageUrl, ...urls }) => ({
+    id,
+    name,
+    relationship,
+    content,
+    imageUrl,
+    links: (["linkedin", "github", "x", "instagram", "website"] as const).flatMap((kind) =>
+      urls[kind] ? [{ kind, url: urls[kind] }] : [],
+    ),
+  }));
+}
+
 export async function getSocialLinks(): Promise<SocialRow[]> {
   const rows = await db.select().from(socialLinks).orderBy(asc(socialLinks.order));
   return rows.map((r) => ({
@@ -127,15 +166,16 @@ export async function getFundingLinks(): Promise<FundingRow[]> {
     label: r.label,
     url: r.url,
     primary: r.primary,
+    drawing: r.drawing,
     order: r.order,
   }));
 }
 
 // The pick happens in JS, so the tagline rotates once per ISR regeneration rather than per
 // visitor - see the revalidate window in app/page.tsx.
-export async function getRandomTagline(): Promise<string> {
+export async function getRandomTagline(): Promise<string | null> {
   const rows = await db.select().from(taglines).where(eq(taglines.active, true));
-  if (rows.length === 0) return "Rise above limits";
+  if (rows.length === 0) return null;
   const pick = rows[Math.floor(Math.random() * rows.length)];
   return pick.text;
 }

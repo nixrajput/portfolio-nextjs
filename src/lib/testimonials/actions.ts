@@ -4,13 +4,21 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { testimonials } from "@/db/schema";
 import { auth } from "@/auth";
+import { attempt, read } from "@/lib/admin-action";
+import { SignedOutError, type ActionResult } from "@/lib/admin-error";
+import { takeOut } from "@/lib/undo";
+import { mustExist, saveOrder } from "@/lib/orders";
 import { revalidatePortfolio } from "@/lib/revalidate";
-import { moderateTestimonialSchema, reorderTestimonialsSchema } from "@/lib/validation/testimonial";
+import {
+  moderateTestimonialSchema,
+  reorderTestimonialsSchema,
+  type TestimonialStatus,
+} from "@/lib/validation/testimonial";
 import { revalidatePath } from "next/cache";
 
 async function requireAdmin(): Promise<void> {
   const session = await auth();
-  if (!session?.user) throw new Error("Unauthorized");
+  if (!session?.user) throw new SignedOutError();
 }
 
 function refresh(): void {
@@ -18,42 +26,72 @@ function refresh(): void {
   revalidatePortfolio();
 }
 
-export async function approveTestimonial(id: string): Promise<void> {
-  await requireAdmin();
-  const { id: validId } = moderateTestimonialSchema.parse({ id, action: "approve" });
-  await db.update(testimonials).set({ status: "approved" }).where(eq(testimonials.id, validId));
-  refresh();
+async function decide(
+  id: string,
+  action: "approve" | "reject" | "wait",
+  status: TestimonialStatus,
+): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const { id: validId } = read(moderateTestimonialSchema, { id, action });
+    mustExist(
+      await db
+        .update(testimonials)
+        .set({ status })
+        .where(eq(testimonials.id, validId))
+        .returning({ id: testimonials.id }),
+    );
+    refresh();
+  });
 }
 
-export async function rejectTestimonial(id: string): Promise<void> {
-  await requireAdmin();
-  const { id: validId } = moderateTestimonialSchema.parse({ id, action: "reject" });
-  await db.update(testimonials).set({ status: "rejected" }).where(eq(testimonials.id, validId));
-  refresh();
+export async function approveTestimonial(id: string): Promise<ActionResult> {
+  return decide(id, "approve", "approved");
 }
 
-export async function deleteTestimonial(id: string): Promise<void> {
-  await requireAdmin();
-  const { id: validId } = moderateTestimonialSchema.parse({ id, action: "delete" });
-  await db.delete(testimonials).where(eq(testimonials.id, validId));
-  refresh();
+export async function rejectTestimonial(id: string): Promise<ActionResult> {
+  return decide(id, "reject", "rejected");
 }
 
-export async function toggleFeatured(id: string, featured: boolean): Promise<void> {
-  await requireAdmin();
-  const action = featured ? "feature" : "unfeature";
-  const { id: validId } = moderateTestimonialSchema.parse({ id, action });
-  await db.update(testimonials).set({ featured }).where(eq(testimonials.id, validId));
-  refresh();
+/** Undo of a decision about a testimonial that nobody had read before. */
+export async function waitTestimonial(id: string): Promise<ActionResult> {
+  return decide(id, "wait", "pending");
 }
 
-export async function reorderTestimonials(ids: string[]): Promise<void> {
-  await requireAdmin();
-  const { ids: validIds } = reorderTestimonialsSchema.parse({ ids });
-  await Promise.all(
-    validIds.map((id, index) =>
-      db.update(testimonials).set({ order: index }).where(eq(testimonials.id, id)),
-    ),
-  );
-  refresh();
+export async function deleteTestimonial(id: string): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const { id: validId } = read(moderateTestimonialSchema, { id, action: "delete" });
+    const undo = await takeOut("testimonials", validId);
+    refresh();
+    return undo;
+  });
+}
+
+export async function toggleFeatured(id: string, featured: boolean): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const action = featured ? "feature" : "unfeature";
+    const { id: validId } = read(moderateTestimonialSchema, { id, action });
+    mustExist(
+      await db
+        .update(testimonials)
+        .set({ featured })
+        .where(eq(testimonials.id, validId))
+        .returning({ id: testimonials.id }),
+    );
+    refresh();
+  });
+}
+
+export async function reorderTestimonials(ids: string[]): Promise<ActionResult> {
+  return attempt(async () => {
+    await requireAdmin();
+    const { ids: validIds } = read(reorderTestimonialsSchema, { ids });
+    await saveOrder(
+      testimonials,
+      validIds.map((id, order) => ({ id, order })),
+    );
+    refresh();
+  });
 }

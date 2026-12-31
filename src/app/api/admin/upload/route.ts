@@ -7,6 +7,7 @@ import {
   uploadProjectMedia,
   type BlobFolder,
 } from "@/lib/blob";
+import { cleanSvg, SvgError } from "@/lib/art/clean";
 
 export const runtime = "nodejs"; // sharp requires the Node runtime
 
@@ -17,9 +18,12 @@ const ALLOWED_FOLDERS = new Set<BlobFolder>([
   BLOB_FOLDERS.projects,
 ]);
 
+// A drawing goes back to the form as text and is stored with the project, not in Blob.
+const ART = "art";
+
 /**
  * Admin-only image upload. Accepts a file + target folder, stores it in Vercel
- * Blob (SVG raw, raster optimized), and returns the public CDN URL. Used by the
+ * Blob (SVG cleaned, raster optimized), and returns the public CDN URL. Used by the
  * admin image fields for the profile avatar, skill icons and project media.
  */
 export async function POST(req: NextRequest) {
@@ -30,16 +34,21 @@ export async function POST(req: NextRequest) {
 
   const formData = await req.formData();
   const file = formData.get("file");
-  const folder = String(formData.get("folder") || "") as BlobFolder;
+  const folder = String(formData.get("folder") || "") as BlobFolder | typeof ART;
 
   if (!(file instanceof File) || file.size === 0) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
-  if (!ALLOWED_FOLDERS.has(folder)) {
+  if (folder !== ART && !ALLOWED_FOLDERS.has(folder)) {
     return NextResponse.json({ error: "Invalid folder" }, { status: 400 });
   }
 
   try {
+    if (folder === ART) {
+      if (file.type !== "image/svg+xml") throw new SvgError("Choose an SVG file.");
+      return NextResponse.json({ svg: cleanSvg(await file.text()) });
+    }
+
     // Each folder gets its own box: uploadIcon fits inside 128px, which is correct for a skill
     // icon and would reduce a screenshot to a thumbnail or a portrait to a blur.
     const url =

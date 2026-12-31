@@ -1,39 +1,50 @@
-import { ArrowUpRight } from "lucide-react";
-import { Reveal } from "@/components/motion/Reveal";
-import { Magnetic } from "@/components/motion/Magnetic";
-import { Section, SectionHeading } from "@/components/ui/Section";
-import { Button } from "@/components/ui/Button";
+import ArtMotion from "@/components/art/ArtMotion";
+import { TextEffect } from "@/components/motion/TextEffect";
+import type { ProjectView } from "@/lib/projects";
+import { slots } from "@/lib/slots";
+import { PickCard } from "./PickCard";
 import { ProjectsBrowser } from "./ProjectsBrowser";
-import type { MergedProject } from "@/lib/projects";
+import "@/styles/projects.css";
 
-const GITHUB_PROFILE = "https://github.com/nixrajput";
+/**
+ * The top picks are made here, on the server, with their drawings. The client part gets the list
+ * without drawing text, so that no drawing travels twice as a prop.
+ */
+export function Projects({ projects, n }: { projects: ProjectView[]; n?: string }) {
+  if (!projects.length) return null;
+  const picks = projects.filter((p) => p.featured);
+  const widths = slots(picks.length);
+  const data = projects.map((p) =>
+    p.picture.type === "svg" ? { ...p, picture: { type: "later" } as const } : p,
+  );
 
-/** Server shell: heading and CTA stay server-rendered, and ProjectsBrowser owns the
- *  parts that need selection state (showcase, filter, grid, quick view). */
-export function Projects({ projects }: { projects: MergedProject[] }) {
   return (
-    <Section id="projects" className="scroll-mt-24">
-      <Reveal>
-        <SectionHeading number="05" eyebrow="Projects" title="Featured work" />
-      </Reveal>
-
-      <ProjectsBrowser projects={projects} />
-
-      <div className="mt-12 text-center">
-        <Magnetic>
-          <Button
-            href={GITHUB_PROFILE}
-            variant="secondary"
-            size="md"
-            target="_blank"
-            rel="noopener noreferrer"
-            leftIcon={<ArrowUpRight className="size-4" aria-hidden />}
-          >
-            View all on GitHub
-          </Button>
-        </Magnetic>
-      </div>
-    </Section>
+    <section id="projects">
+      <ArtMotion>
+        <div className="wrap">
+          <header className="head rise">
+            <p className="label">
+              <span>
+                <b>{n}</b>Projects
+              </span>
+              <i />
+            </p>
+            <h2>
+              <TextEffect kind="wipe">Featured work</TextEffect>
+            </h2>
+          </header>
+          <ProjectsBrowser projects={data}>
+            {picks.length > 0 && (
+              <div className="picks">
+                {picks.map((p, i) => (
+                  <PickCard key={p.id} project={p} width={widths[i]!} />
+                ))}
+              </div>
+            )}
+          </ProjectsBrowser>
+        </div>
+      </ArtMotion>
+    </section>
   );
 }
 

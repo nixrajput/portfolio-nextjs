@@ -48,6 +48,11 @@ export const projects = pgTable("projects", {
   // falls back to a generated gradient when coverImage is null, so this stays optional.
   coverImage: text("cover_image"),
   screenshots: jsonb("screenshots").$type<string[]>().notNull().default([]),
+  kind: text("kind"),
+  // Name of a file in public/art, without ".svg".
+  art: text("art"),
+  // An uploaded drawing. It goes inline into the page, so only cleanSvg may produce this text.
+  artSvg: text("art_svg"),
 });
 
 export const experiences = pgTable("experiences", {
@@ -76,6 +81,7 @@ export const services = pgTable("services", {
   description: text("description").notNull(),
   shortDescription: text("short_description"),
   icon: text("icon"),
+  drawing: text("drawing"),
   order: integer("order").notNull().default(0),
 });
 
@@ -92,6 +98,7 @@ export const fundingLinks = pgTable("funding_links", {
   label: text("label").notNull(),
   url: text("url").notNull(),
   primary: boolean("primary").notNull().default(false),
+  drawing: text("drawing"),
   order: integer("order").notNull().default(0),
 });
 

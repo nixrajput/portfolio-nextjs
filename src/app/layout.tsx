@@ -1,16 +1,18 @@
 import "./globals.css";
+import "@/styles/base.css";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { ReactNode } from "react";
 import { Metadata } from "next";
-import dynamic from "next/dynamic";
 import { Analytics as VercelAnalytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { HashScrollFix } from "@/components/util/HashScrollFix";
-import { AmbientBackground } from "@/components/background/AmbientBackground";
-import { CustomCursor } from "@/components/motion/CustomCursor";
+import { NotInPreview } from "@/components/util/NotInPreview";
+import { Glow } from "@/components/background/Glow";
+import { MOTION_STORAGE_KEY } from "@/lib/look";
+import { NOTE_MOVES } from "@/lib/place";
 import { PersonJsonLd, WebSiteJsonLd } from "@/lib/seo/jsonld";
 import { SITE } from "@/lib/seo/site";
 
@@ -74,12 +76,13 @@ export const metadata: Metadata = {
     : {}),
 };
 
-const ScrollToTop = dynamic(() => import("@/components/common/ScrollToTop"));
-
 const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
   return (
     <html
       lang="en"
+      // globals.css scrolls smoothly. With this the router jumps to the top of a new page at once,
+      // or the jump stops half way.
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${GeistSans.variable} ${GeistMono.variable}`}
     >
@@ -104,6 +107,16 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
               "document.documentElement.dataset.palette=p}catch(e){}",
           }}
         />
+        <script dangerouslySetInnerHTML={{ __html: NOTE_MOVES }} />
+        {/* "live" = motion is on: the saved choice, else not reduced motion. Set before paint. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              `var m=null;try{m=localStorage.getItem('${MOTION_STORAGE_KEY}')}catch(e){}` +
+              "if(m==='on'||m!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)" +
+              "document.documentElement.classList.add('live')",
+          }}
+        />
       </head>
       <body className={GeistSans.className}>
         <PersonJsonLd />
@@ -114,17 +127,15 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
           enableSystem
           disableTransitionOnChange
         >
-          {/* Inside ThemeProvider: the canvas reads resolvedTheme for its blend mode.
-              The palette needs no provider - usePalette is an external-store hook. */}
-          <AmbientBackground />
+          <Glow />
           <main>{children}</main>
-          <ScrollToTop />
-          <CustomCursor />
         </ThemeProvider>
-        <HashScrollFix />
-        <VercelAnalytics />
-        <SpeedInsights />
-        <GoogleAnalytics />
+        <NotInPreview>
+          <HashScrollFix />
+          <VercelAnalytics />
+          <SpeedInsights />
+          <GoogleAnalytics />
+        </NotInPreview>
       </body>
     </html>
   );
