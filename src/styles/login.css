@@ -76,6 +76,9 @@
   .login .say {
     color: var(--soft);
   }
+  .login .note {
+    align-items: flex-start;
+  }
   .login .gate .btn.lg {
     width: 100%;
     margin-top: 8px;

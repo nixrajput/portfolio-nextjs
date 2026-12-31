@@ -116,23 +116,68 @@ test("the pill follows the mouse and the focus and flows back", async ({ page, b
   // Safari on macOS steps over links with Tab alone.
   const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
   await page.setViewportSize(WIDE);
-  await page.goto("/admin/faqs");
+  // The liquid moves at most 50 ms per frame. A busy machine draws too few frames for it to
+  // arrive in time, so the test gives the page its frames.
+  await page.clock.install();
+  const flow = () => page.clock.runFor(2000);
+  await visit(page, "/admin/faqs");
   const home = await place(page, "FAQs");
   await expect.poll(() => liquid(page)).toEqual(home);
   const links = page.locator(".admin .side .nav");
   await links.getByRole("link", { name: "Skills" }).hover();
+  await flow();
   await expect.poll(async () => liquid(page)).toEqual(await place(page, "Skills"));
   await page.mouse.move(700, 500);
+  await flow();
   await expect.poll(() => liquid(page)).toEqual(home);
   await links.getByRole("link", { name: "Skills" }).focus();
   await page.keyboard.press(tab);
+  await flow();
   await expect.poll(async () => liquid(page)).toEqual(await place(page, "Services"));
   await page.keyboard.press(`Shift+${tab}`);
   await page.keyboard.press(`Shift+${tab}`);
+  await flow();
   await expect.poll(async () => liquid(page)).toEqual(await place(page, "Experiences"));
   await page.getByRole("heading", { level: 1 }).click();
+  await flow();
   await expect.poll(() => liquid(page)).toEqual(home);
 });
+
+test("the words on the liquid are white in both themes", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await visit(page, "/admin/faqs");
+    const colours = await page
+      .locator(".admin .side .pill .opt")
+      .evaluateAll((all) =>
+        all.flatMap((o) =>
+          [o, ...o.querySelectorAll(".i")].map((el) => getComputedStyle(el).color),
+        ),
+      );
+    expect(new Set(colours), colorScheme).toEqual(new Set(["rgb(255, 255, 255)"]));
+  }
+});
+
+for (const how of ["the system asks for less motion", "Animations is off"])
+  test(`nothing moves when ${how}`, async ({ page, context }) => {
+    if (how.startsWith("the system")) await page.emulateMedia({ reducedMotion: "reduce" });
+    else await page.addInitScript(() => localStorage.setItem("motion", "off"));
+    const moving = () => page.evaluate(() => document.getAnimations().length);
+    await page.setViewportSize(WIDE);
+    await visit(page, "/admin/faqs");
+    // It jumps, so no waiting here.
+    await page.locator(".admin .side .nav").getByRole("link", { name: "Skills" }).hover();
+    expect(await liquid(page)).toEqual(await place(page, "Skills"));
+    await page.getByRole("button", { name: "Collapse the menu" }).click();
+    expect(await sideWidth(page)).toBe(70);
+    await page.getByRole("button", { name: "Add new" }).focus();
+    expect(await moving()).toBe(0);
+    await context.clearCookies();
+    await page.goto("/login");
+    await expect(page.getByRole("button", { name: "Login with GitHub" })).toBeVisible();
+    expect(await moving()).toBe(0);
+  });
 
 test("on a phone: three places and a menu with all of them", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -356,22 +401,20 @@ test.describe("saving", () => {
     await sql`update profile set bio = ${was!.bio}`;
   });
 
-  test("a testimonial: feature, delete, undo, and one that is gone", async ({ page }) => {
-    await sql`insert into testimonials (name, relationship, content, status)
-      values ('zz-voice', 'Colleague', 'A dummy text.', 'approved')`;
+  const addVoice = (name: string) => sql`
+    insert into testimonials (name, relationship, content, status)
+    values (${name}, 'Colleague', 'A dummy text.', 'approved')`;
+  async function view(page: Page, name: string) {
+    const row = page.getByRole("listitem").filter({ hasText: name });
+    await row.getByRole("button", { name: "View" }).click();
+    return page.getByRole("dialog");
+  }
+
+  test("a testimonial: feature, delete and undo", async ({ page }) => {
+    await addVoice("zz-voice");
     const read = () => sql`select * from testimonials where name = 'zz-voice'`;
-    const view = async () => {
-      await page
-        .getByRole("listitem")
-        .filter({ hasText: "zz-voice" })
-        .getByRole("button", {
-          name: "View",
-        })
-        .click();
-      return page.getByRole("dialog");
-    };
     const act = async (name: string) => {
-      await (await view()).getByRole("button", { name, exact: true }).click();
+      await (await view(page, "zz-voice")).getByRole("button", { name, exact: true }).click();
       await page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
     };
     await visit(page, "/admin/testimonials");
@@ -385,13 +428,17 @@ test.describe("saving", () => {
     await toast(page).getByRole("button", { name: "Undo" }).click();
     await expect(page.getByText("zz-voice")).toBeVisible();
     expect((await read())[0]).toEqual(before);
+  });
 
-    const dialog = await view();
+  test("a decision about a testimonial that is gone says so", async ({ page }) => {
+    await addVoice("zz-lost");
+    await visit(page, "/admin/testimonials");
+    const dialog = await view(page, "zz-lost");
     await dialog.getByRole("button", { name: "Reject", exact: true }).click();
-    await sql`delete from testimonials where name = 'zz-voice'`;
+    await sql`delete from testimonials where name = 'zz-lost'`;
     await page.getByRole("alertdialog").getByRole("button", { name: "Reject" }).click();
     await expect(note(page)).toContainText("This entry no longer exists.");
-    await expect(page.getByText("zz-voice")).toHaveCount(0);
+    await expect(page.getByText("zz-lost")).toHaveCount(0);
   });
 
   test("the sidebar counts the testimonials that wait", async ({ page }) => {

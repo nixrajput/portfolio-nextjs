@@ -169,7 +169,7 @@ export default function TestimonialActions({ testimonial }: { testimonial: Admin
             </ConfirmButton>
             <ConfirmButton
               title="Delete testimonial?"
-              description="This permanently removes the testimonial. This cannot be undone."
+              description="It goes away from your site and from this list. You can undo this right after."
               confirmLabel="Delete"
               tone="danger"
               onConfirm={() => {

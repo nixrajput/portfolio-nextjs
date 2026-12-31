@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement as h } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -97,6 +97,28 @@ describe("useReorder", () => {
       ["Dart", 1],
       ["Rust", 2],
     ]);
+  });
+
+  it("the grip drags a card, saves once, and the click after it does not lift", async () => {
+    const save = ok();
+    render(h(List, { rows: SKILLS, save }));
+    // jsdom has no layout: three rows of 40 px.
+    screen.getAllByRole("listitem").forEach((li, i) => {
+      li.getBoundingClientRect = () => new DOMRect(0, 200 + i * 40, 200, 40);
+    });
+    const handle = grip("Move Dart");
+    handle.setPointerCapture = vi.fn();
+    const at = (clientY: number) => ({ clientX: 10, clientY, pointerId: 1, button: 0 });
+    fireEvent.pointerDown(handle, at(220));
+    fireEvent.pointerMove(handle, at(304));
+    expect(handle.closest("li")).toHaveAttribute("data-lifted", "true");
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.pointerUp(handle, at(304));
+    fireEvent.click(handle);
+    await screen.findByText("Order saved");
+    expect(names()).toEqual(["Go", "Rust", "Dart"]);
+    expect(save).toHaveBeenCalledOnce();
+    expect(grip("Move Dart")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("a refused order goes back", async () => {

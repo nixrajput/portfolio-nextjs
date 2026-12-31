@@ -23,7 +23,7 @@ export function LoginButton() {
         </span>
       ) : (
         <span>
-          <GithubIcon className="i" aria-hidden />
+          <GithubIcon className="size-[1em] flex-none" />
           Login with GitHub
         </span>
       )}

@@ -24,8 +24,8 @@ export function RecordDeleteButton({
       title="Delete this item?"
       description={
         label
-          ? `“${label}” will be permanently removed. This cannot be undone.`
-          : "This will be permanently removed. This cannot be undone."
+          ? `“${label}” goes away from your site. You can undo this right after.`
+          : "It goes away from your site. You can undo this right after."
       }
       confirmLabel="Delete"
       tone="danger"
