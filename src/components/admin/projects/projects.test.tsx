@@ -438,6 +438,18 @@ describe("the editor", () => {
     expect(sent()[1]).toEqual({ coverImage: null, art: "beta", artSvg: null });
   });
 
+  it("a cover that arrives after Discard changes nothing", async () => {
+    let arrive: (text: string) => void = () => {};
+    actions.send.mockReturnValue(new Promise<string>((resolve) => (arrive = resolve)));
+    edit();
+    await click("Upload your own");
+    choose(file("a.png", "image/png"));
+    await click("Discard");
+    await act(async () => arrive("https://nixrajput.com/late.png"));
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    expect(document.querySelector('.look-side img[src*="late.png"]')).toBeNull();
+  });
+
   it("a link must lead to a picture that the site can show", async () => {
     edit();
     await click("Upload your own");

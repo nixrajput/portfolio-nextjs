@@ -312,6 +312,38 @@ describe("a list", () => {
     expect(within(dialog()).getByLabelText("Name")).toHaveValue("React!");
   });
 
+  it("delete in the dialog: the typed text does not come back", async () => {
+    const view = render(page(things));
+    await click("Edit React");
+    await userEvent.type(within(dialog()).getByLabelText("Name"), "!");
+    await click("Delete", dialog());
+    await click("Delete", screen.getByRole("alertdialog"));
+    view.unmount();
+    // "Undo" brought the record back.
+    render(page(things));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a dialog that opens again waits for the save of the one before", async () => {
+    let answer!: (result: ActionResult) => void;
+    actions.update.mockImplementationOnce(() => new Promise((done) => (answer = done)));
+    const view = render(page(things));
+    await click("Edit React");
+    await userEvent.type(within(dialog()).getByLabelText("Name"), "!");
+    await click("Save changes", dialog());
+    view.unmount();
+    render(page(things));
+    expect(within(dialog()).getByLabelText("Name")).toHaveValue("React!");
+    await click("Saving", dialog());
+    expect(actions.update).toHaveBeenCalledOnce();
+    await act(async () => answer({ ok: false, kind: "server", message: "x" }));
+    expect(dialog()).toHaveTextContent("We couldn't save this skill");
+    expect(document.querySelector(".toast.failed")).toBeNull();
+    await click("Save changes", dialog());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(actions.update).toHaveBeenCalledTimes(2);
+  });
+
   it("the focus goes to the heading when the card is gone", async () => {
     const { rerender } = render(page(things));
     await click("Delete React");

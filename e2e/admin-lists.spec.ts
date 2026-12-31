@@ -442,6 +442,140 @@ test("back and forward keep the text of a dialog, for its record only", async ({
   await expect(dialog(page)).toHaveCount(0);
 });
 
+/** Opens the questions with a page before them, and holds each save back until "go" or "cut". */
+async function heldQuestions(page: Page) {
+  let end: (how: "go" | "cut") => void = () => {};
+  const held = new Promise<"go" | "cut">((done) => (end = done));
+  await visit(page, "");
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  await expect(page.getByRole("heading", { level: 1, name: "FAQs" })).toBeVisible();
+  await page.route("**/admin/faqs", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    if ((await held) === "cut") return route.abort();
+    await route.continue();
+  });
+  return {
+    go: () => end("go"),
+    cut: () => end("cut"),
+    async back() {
+      await page.goBack();
+      await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("FAQs");
+      await expect(dialog(page)).toHaveCount(0);
+    },
+  };
+}
+
+test("back and forward while a new entry saves: it is there once", async ({ page }) => {
+  const held = await heldQuestions(page);
+  await page.locator(".top-line").getByRole("button", { name: "Add question" }).click();
+  await dialog(page).getByLabel("Question", { exact: true }).fill("yy-once");
+  await dialog(page).getByLabel("Answer").fill("one");
+  await dialog(page).getByRole("button", { name: "Add question" }).click();
+  await held.back();
+  await page.goForward();
+  await expect(dialog(page).getByLabel("Answer")).toHaveValue("one");
+  await dialog(page).locator("[type=submit]").click();
+  await expect(dialog(page).locator("[type=submit]")).toHaveText("Saving");
+  held.go();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(toast(page)).toContainText("Question added");
+  await expect(page.getByRole("button", { name: "Edit yy-once" })).toHaveCount(1);
+  expect(await sql`select answer from faqs where question = 'yy-once'`).toHaveLength(1);
+});
+
+test("back and forward while a change saves: no newer text gets lost", async ({ page }) => {
+  await sql`insert into faqs (question, answer, "order") values ('yy-again', 'old', 900)`;
+  const held = await heldQuestions(page);
+  const answer = dialog(page).getByLabel("Answer");
+  await page.getByRole("button", { name: "Edit yy-again" }).click();
+  await answer.fill("one");
+  await dialog(page).getByRole("button", { name: "Save changes" }).click();
+  await held.back();
+  await page.goForward();
+  await expect(answer).toHaveValue("one");
+  // It takes no text that the end of the save would throw away.
+  await expect(dialog(page).locator(".mid")).toHaveAttribute("inert");
+  held.go();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit yy-again" }).click();
+  await expect(answer).toHaveValue("one");
+});
+
+test("back and forward while a save runs that fails: the dialog says so", async ({ page }) => {
+  await sql`insert into faqs (question, answer, "order") values ('yy-fails', 'old', 900)`;
+  const held = await heldQuestions(page);
+  await page.getByRole("button", { name: "Edit yy-fails" }).click();
+  await dialog(page).getByLabel("Answer").fill("one");
+  await dialog(page).getByRole("button", { name: "Save changes" }).click();
+  await held.back();
+  await page.goForward();
+  await expect(dialog(page).getByLabel("Answer")).toHaveValue("one");
+  held.cut();
+  await expect(dialog(page)).toContainText("We couldn't save this question");
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await page.unroute("**/admin/faqs");
+  await dialog(page).getByLabel("Answer").fill("one and two");
+  await dialog(page).getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  const [row] = await sql`select answer from faqs where question = 'yy-fails'`;
+  expect(row!.answer).toBe("one and two");
+});
+
+for (const width of [320, 390, 1440])
+  test(`every message can be read to its end at ${width} px`, async ({ page }) => {
+    await clean();
+    const names = [
+      "yy-one with a long name, as a real question of a visitor has it, from the first word to the last?",
+      `yy-two-${"withoutanyspace".repeat(6)}`,
+      "yy-three",
+    ];
+    for (const name of [...names, "yy-cut"])
+      await sql`insert into faqs (question, answer, "order") values (${name}, 'old', 900)`;
+    const held = await heldQuestions(page);
+    await page.setViewportSize({ width, height: 640 });
+    await page.getByRole("button", { name: "Edit yy-cut" }).click();
+    await dialog(page).getByLabel("Answer").fill("one");
+    await dialog(page).getByRole("button", { name: "Save changes" }).click();
+    await held.back();
+    held.cut();
+    const failed = page.locator(".toast", { hasText: "Open the page again to find your changes." });
+    await expect(failed).toBeVisible();
+
+    const whole = () =>
+      page.locator(".toast").evaluateAll((all) =>
+        all.map((el) => {
+          const [box, text] = [el.getBoundingClientRect(), el.querySelector("span")!];
+          return (
+            text.scrollWidth <= text.clientWidth &&
+            text.scrollHeight <= text.clientHeight &&
+            box.left >= 0 &&
+            box.right <= innerWidth
+          );
+        }),
+      );
+    expect(await whole()).toEqual([true]);
+    await expect(failed.locator(".lucide-circle-alert")).toBeVisible();
+    await expect(failed.locator(".lucide-circle-check")).toHaveCount(0);
+
+    await page.unroute("**/admin/faqs");
+    await sql`delete from faqs where question = 'yy-cut'`;
+    await visit(page, "faqs");
+    for (const name of names) {
+      // By keyboard, because the messages can stand over the last rows.
+      await page.getByRole("button", { name: `Delete ${name}` }).press("Enter");
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      await expect(toast(page)).toContainText(name);
+      // As if the mouse were on it, so that it stays until all of them are measured.
+      await page.locator(".toast").last().dispatchEvent("pointerover");
+    }
+    expect(await whole()).toEqual([true, true, true]);
+    for (const undo of await toast(page).getByRole("button", { name: "Undo" }).all()) {
+      await undo.scrollIntoViewIfNeeded();
+      await expect(undo).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+
 test("the preview shows a saved social link", async ({ page }) => {
   await sql`insert into social_links (platform, url, "order") values ('yy-net', 'https://example.com/n', 900)`;
   await visit(page, "social-links");
