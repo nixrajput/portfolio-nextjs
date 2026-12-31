@@ -352,6 +352,9 @@
     }
     .voices .who-drop {
       animation: none !important;
+      /* White initials on their drop, also without "background graphics". */
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .voices .who-row,
     #testimonials .more {

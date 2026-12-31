@@ -108,6 +108,7 @@
     }
     .live .fx-level.wait {
       color: var(--fg);
+      background: none;
     }
   }
 }

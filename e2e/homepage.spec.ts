@@ -31,9 +31,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     const found = await page.evaluate(async () => {
       const axe = (window as unknown as { axe: typeof import("axe-core") }).axe;
       const { violations } = await axe.run(document);
-      return violations.map(
-        (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
-      );
+      return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
     });
     expect(found).toEqual([]);
   });
@@ -134,7 +132,9 @@ test("Animations off in the middle of section 2 keeps the place and hides nothin
       nodes
         // What a visitor folds or opens: the rows, the FAQ answers, the long text of a service.
         .filter((node) => !node.closest("[hidden], details, .tale, [inert]"))
-        .filter((node) => !node.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        .filter(
+          (node) => !node.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        )
         .map((node) => node.textContent!.trim().slice(0, 40)),
     );
   await expect.poll(hidden).toEqual([]);

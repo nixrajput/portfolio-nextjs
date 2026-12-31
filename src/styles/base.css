@@ -88,6 +88,12 @@
   .head {
     margin-bottom: clamp(24px, 3vw, 40px);
   }
+  /* On paper a label stays with its heading. "break-after: avoid" too would add a blank page. */
+  @media print {
+    .head {
+      break-inside: avoid;
+    }
+  }
   .head h2 {
     font-size: clamp(34px, 4.4vw, 56px);
     line-height: 1.05;

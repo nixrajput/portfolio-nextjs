@@ -228,6 +228,9 @@
     .face::before {
       display: none;
     }
+    .face {
+      break-inside: avoid;
+    }
     .live .bio .w {
       opacity: 1 !important;
     }
