@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { signInAsAdmin } from "./admin-session";
+import { awake, signInAsAdmin } from "./admin-session";
 
 // These tests write. They need a throwaway database, and they remove what they add.
 const url = process.env.DATABASE_URL ?? "";
@@ -32,7 +32,7 @@ test.afterAll(async () => {
 /** Opens a page and waits for its scripts. */
 async function visit(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await awake(page);
 }
 const save = (page: Page) => page.getByRole("button", { name: "Save changes" }).click();
 const saved = (page: Page) => expect(page.getByText(/^Saved at /)).toBeVisible();
@@ -426,7 +426,7 @@ test("nothing can be typed that React would not hear", async ({ page }) => {
   await page.keyboard.type("early ");
   const early = [await title.inputValue(), await blurb(page).inputValue()];
   start();
-  await expect(page.locator(".admin .side .pill")).toBeAttached();
+  await awake(page);
   await blurb(page).pressSequentially("late");
   expect([await title.inputValue(), await blurb(page).inputValue()]).toEqual([
     early[0],
