@@ -35,7 +35,9 @@ function endless() {
 }
 
 describe("POST /api/testimonials", () => {
-  beforeEach(() => submit.mockReset().mockResolvedValue({ ok: true }));
+  beforeEach(() => {
+    submit.mockReset().mockResolvedValue({ ok: true });
+  });
 
   it("reads a photo at its limit with all the text", async () => {
     const answer = await post({ body: withPhoto(5 * MB) });

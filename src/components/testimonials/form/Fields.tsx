@@ -50,6 +50,7 @@ const HANDLE: Partial<Record<FieldName, RegExp>> = {
 };
 
 const isWebAddress = (value: string) => {
+  if (/\p{Cc}/u.test(value)) return false;
   try {
     return /^https?:$/.test(new URL(value).protocol);
   } catch {

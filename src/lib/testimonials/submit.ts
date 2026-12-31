@@ -14,8 +14,10 @@ export async function submitTestimonial(
   try {
     return await store(formData, headers);
   } catch (error) {
-    // The text of an internal error can name environment variables: it stays in the log.
-    console.error("Testimonial submission failed:", error);
+    // The text of an internal error can name environment variables: it stays in the log. The error
+    // of a query holds the answers of the sender, so only its cause goes there.
+    const { message, code } = ((error as Error).cause ?? error) as NodeJS.ErrnoException;
+    console.error("Testimonial submission failed:", message, code);
     return { ok: false, status: 500, error: "Something went wrong. Try again." };
   }
 }
