@@ -28,12 +28,14 @@ test.afterAll(async () => {
 });
 
 /** Opens a page and waits for its scripts and for the preview. */
-async function visit(page: Page, path: string): Promise<FrameLocator> {
+async function visit(page: Page, path: string, { frame = true } = {}): Promise<FrameLocator> {
   await page.goto(path);
   await expect(page.locator(".admin .side .pill")).toBeAttached();
-  // Made by React, so the fields listen when it is there.
-  await expect(page.locator(".site-frame iframe")).toBeAttached();
-  await expect(page.locator(".site-frame p")).toHaveCount(0);
+  if (frame) {
+    // Made by React, so the fields listen when it is there.
+    await expect(page.locator(".site-frame iframe")).toBeAttached();
+    await expect(page.locator(".site-frame p")).toHaveCount(0);
+  }
   return page.frameLocator(".site-frame iframe");
 }
 const save = (page: Page) => page.locator(".savebar .primary").click();
@@ -155,4 +157,37 @@ test("a switch that is not saved goes back", async ({ page, context }) => {
   await expect(site.locator("#services")).toHaveCount(1);
   await context.setOffline(false);
   expect((await row()).section_visibility).toEqual({});
+});
+
+test("taglines: the dialog shows the words, the save shows them on the site", async ({ page }) => {
+  const saved = await sql`select id, active from taglines`;
+  try {
+    await sql`update taglines set active = false`;
+    await visit(page, "/admin/taglines", { frame: false });
+    await expect(page.getByText(/No tagline is active/)).toBeVisible();
+    await page.getByRole("button", { name: "Add tagline" }).click();
+    const dialog = page.getByRole("dialog");
+    const words = dialog.getByLabel("Tagline", { exact: true });
+    await words.fill("zz words that are much too long for this");
+    await words.press("End");
+    await words.press("x");
+    await dialog.getByRole("button", { name: "Add tagline" }).click();
+    await expect(dialog.getByText("Shorten it by 1 character.")).toBeVisible();
+    await words.fill("Zz ship it");
+    const view = dialog.getByRole("img", { name: "Preview of the second section" });
+    await expect(view).toHaveText("Zz ship it");
+    // The words fit in the box.
+    const box = (await view.boundingBox())!;
+    const text = (await view.locator(".says").boundingBox())!;
+    expect(text.width).toBeLessThan(box.width);
+    expect(text.height).toBeLessThan(box.height);
+    await dialog.getByRole("button", { name: "Add tagline" }).click();
+    await expect(dialog).toBeHidden();
+    const site = page.frameLocator(".site-frame iframe");
+    await expect(site.locator("#drop .pin > .say")).toHaveText("Zz ship it");
+  } finally {
+    await sql`delete from taglines where text = 'Zz ship it'`;
+    for (const { id, active } of saved)
+      await sql`update taglines set active = ${active} where id = ${id}`;
+  }
 });

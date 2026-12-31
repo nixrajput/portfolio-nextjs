@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { auth, dbAccess } = vi.hoisted(() => ({ auth: vi.fn(), dbAccess: vi.fn() }));
 
 vi.mock("@/auth", () => ({ auth, signIn: vi.fn(), signOut: vi.fn() }));
+// Only the build of Next.js knows the fonts.
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
 vi.mock("@/db/client", () => ({
   db: new Proxy(
     {},
