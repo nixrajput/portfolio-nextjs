@@ -15,7 +15,7 @@ import { useLiquid } from "@/hooks/useLiquid";
 import { useMounted } from "@/hooks/useMounted";
 import { pill } from "@/lib/liquid/pill";
 import { isLive } from "@/lib/look";
-import { jumpBack, keep, kept } from "@/lib/place";
+import { jumpBack, keep, kept, returned } from "@/lib/place";
 
 /** What the section showed when the visitor left this history entry, and where they were. */
 type Left = { folded: boolean; at: number; held: boolean; y: number };
@@ -152,7 +152,7 @@ export function VoicesMotion({
     }
     // A link to this section brings the visitor here before the script: the head stays, the rest folds.
     const here = location.hash === `#${el.closest("section")?.id}`;
-    if (!left && here && !window.moved && !one.current) {
+    if (!left && !returned() && here && !window.moved && !one.current) {
       one.current = true;
       setFolded(true);
     }
