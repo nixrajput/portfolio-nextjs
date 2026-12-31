@@ -48,23 +48,37 @@ test("the page submits and thanks the sender", async ({ page }) => {
   expect(posts).toBe(1);
 });
 
+// The form and the files of the page are chunks. A chunk can be slow or missing.
+const CHUNKS = "**/_next/static/chunks/**";
+const share = (page: Page) => page.getByRole("link", { name: "Share your experience" });
+
+/** The home page, once React runs. A click before that follows the link. */
+async function home(page: Page) {
+  await page.goto("/");
+  await page.waitForFunction(() => {
+    const link = document.querySelector("#testimonials .more a");
+    return !!link && Object.keys(link).some((key) => key.startsWith("__reactProps"));
+  });
+}
+
+test("before the scripts run, the button leads to the form page", async ({ page }) => {
+  await page.route(CHUNKS, (route) => route.abort());
+  await page.goto("/");
+  await share(page).click();
+  await expect(page).toHaveURL(/\/testimonials\/new$/);
+});
+
 // The form is a chunk of its own on the home page, loaded when a visitor reaches for the button.
 test("the dialog of the home page shows the whole form", async ({ page }) => {
-  await page.goto("/");
-  const open = page.getByRole("button", { name: "Share your experience" });
-  await open.scrollIntoViewIfNeeded();
-  await open.click();
+  await home(page);
+  await share(page).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel(/name/i).first()).toBeVisible();
   await expect(dialog.getByRole("button", { name: /submit testimonial/i })).toBeEnabled();
 });
 
-// The form of the dialog is a chunk of its own, and a chunk can be slow or missing.
-const CHUNKS = "**/_next/static/chunks/**";
-const share = (page: Page) => page.getByRole("button", { name: "Share your experience" });
-
 test("the button says that it is busy until the form is there", async ({ page }) => {
-  await page.goto("/");
+  await home(page);
   let release = () => {};
   const held = new Promise<void>((done) => (release = done));
   await page.route(CHUNKS, async (route) => {
@@ -85,7 +99,7 @@ test("the button says that it is busy until the form is there", async ({ page })
 test("a form that cannot load leads to the page with the same form", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await home(page);
   await page.route(CHUNKS, (route) => route.abort());
   // The early load starts here and fails.
   await share(page).focus();
@@ -99,7 +113,7 @@ test("a form that cannot load leads to the page with the same form", async ({ pa
 
 for (const way of ["Escape", "the close button"]) {
   test(`the focus goes back to the button after ${way}`, async ({ page }) => {
-    await page.goto("/");
+    await home(page);
     await share(page).focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");
