@@ -105,6 +105,7 @@ test("state 2, typing: the card follows and the tube fills", async ({ page }) =>
   await expect(preview(page).locator("figcaption strong")).toHaveText("Example Person");
   await expect(preview(page).locator("figcaption small")).toHaveText("Colleague");
   await expect(preview(page).locator(".who-drop b")).toHaveText("EP");
+  await expect(preview(page).locator(".who-row")).toBeVisible();
   await expect(page.getByRole("button", { name: "Colleague", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -488,9 +489,11 @@ const stylesOf = (card: Locator) =>
   card.evaluate((el) => {
     const read = (selector: string, keys: string[]) => {
       const style = getComputedStyle(selector ? el.querySelector(selector)! : el);
-      // Under a zoom a computed length can be a few thousandths off.
+      // Under a zoom a computed length can be a few hundredths off, also around a half pixel.
       return keys.map((key) =>
-        style.getPropertyValue(key).replace(/^[\d.]+px$/, (v) => `${Math.round(parseFloat(v))}px`),
+        style
+          .getPropertyValue(key)
+          .replace(/^[\d.]+px$/, (v) => `${Math.round(parseFloat(v) * 10) / 10}px`),
       );
     };
     const text = ["font-family", "font-size", "font-weight", "line-height", "color"];
@@ -518,6 +521,8 @@ for (const width of [1440, 390]) {
     await fill(page);
     const card = preview(page).locator(".voices");
     expect(await stylesOf(card)).toEqual(styles);
+    // Without motion the site has no names and no arrows under the card.
+    await expect(card.locator(".who-row")).toBeHidden();
     // Laid out as wide as on the site, then zoomed to fill its box.
     const size = await preview(page)
       .locator(".real")

@@ -549,6 +549,10 @@
     background: var(--fill);
     color: #fff;
   }
+  /* As on the home page: without motion the card has no names and no arrows under it. */
+  html:not(.live) .share-form .who-row {
+    display: none;
+  }
   .share-box .share-form .real {
     background: var(--bg);
   }
