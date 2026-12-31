@@ -5,6 +5,7 @@ vi.mock("@vercel/blob", () => ({ put: (...a: unknown[]) => putMock(...a) }));
 
 vi.mock("sharp", () => {
   const chain = {
+    metadata: vi.fn().mockResolvedValue({ width: 9, height: 9 }),
     resize: vi.fn().mockReturnThis(),
     webp: vi.fn().mockReturnThis(),
     toBuffer: vi.fn().mockResolvedValue(Buffer.from("optimized")),

@@ -1,7 +1,19 @@
-import { BLOB_FOLDERS, MAX_BYTES, optimizeAndUploadImage, PHOTO_TYPES } from "@/lib/blob";
+import sharp from "sharp";
+import {
+  BLOB_FOLDERS,
+  MAX_BYTES,
+  optimizeAndUploadImage,
+  PHOTO_TYPES,
+  UnreadableImage,
+} from "@/lib/blob";
+
+/** 50 megapixels, as phones count them: 8192 x 6144. A small file can hold far more. */
+const MAX_PIXELS = 8192 * 6144;
 
 /** A photo that the site does not take. The message is written for the sender. */
 export class PhotoRefused extends Error {}
+
+const UNREADABLE = "We couldn't open this photo. Choose another one.";
 
 /**
  * The type of a file is what the browser claims. The first bytes say what it is: sharp would also
@@ -24,9 +36,19 @@ export async function optimizeAndUploadAvatar(file: File): Promise<string> {
   if (file.size > MAX_BYTES) throw new PhotoRefused("Choose a photo up to 5 MB.");
   if (!PHOTO_TYPES.includes(file.type) || !(await looksLikePhoto(file)))
     throw new PhotoRefused("Choose a JPG, PNG, WebP, AVIF or GIF photo.");
+  // This reads the header only.
+  const { width, height } = await sharp(await file.arrayBuffer())
+    .metadata()
+    .catch(() => {
+      throw new PhotoRefused(UNREADABLE);
+    });
+  if (width * height > MAX_PIXELS) throw new PhotoRefused("Choose a photo up to 50 megapixels.");
   return optimizeAndUploadImage(file, BLOB_FOLDERS.testimonials, {
     width: 512,
     height: 512,
     fit: "cover",
+    maxPixels: MAX_PIXELS,
+  }).catch((error: unknown) => {
+    throw error instanceof UnreadableImage ? new PhotoRefused(UNREADABLE) : error;
   });
 }
