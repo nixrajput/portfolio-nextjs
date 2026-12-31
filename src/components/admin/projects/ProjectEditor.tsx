@@ -265,6 +265,11 @@ export function ProjectEditor({
       setResets((n) => n + 1);
     },
     save,
+    moved(sent) {
+      const next: Draft & { waiting?: unknown } = { ...sent };
+      delete next.waiting;
+      setBase(next);
+    },
     discard() {
       setDraft(base);
       setWaiting(NOTHING);

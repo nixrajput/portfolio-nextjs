@@ -21,6 +21,25 @@ function textOf({ kind, message }: Failure): string {
   return kind === "gone" ? `${message} Your text is still here.` : message;
 }
 
+/**
+ * The saves that run, by record. He can leave with the back button and open the same record again.
+ * The new dialog then waits for the save, so nothing is sent twice. "here": it is open now.
+ */
+type Save = { result: Promise<{ ok: true } | Failure>; here?: boolean };
+const running = new Map<string, Save>();
+
+function waitFor(save: Save, end: (result: { ok: true } | Failure) => void) {
+  let gone = false;
+  save.here = true;
+  void save.result.then((result) => {
+    if (!gone) end(result);
+  });
+  return () => {
+    gone = true;
+    save.here = false;
+  };
+}
+
 /** The dialog of every list: add a record, or change "row". It closes only when it is saved. */
 export function RecordDialog({
   id: record,
@@ -56,7 +75,8 @@ export function RecordDialog({
   const [values, setValues] = useState<Values>({ ...first, ...back });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [before] = useState(() => running.get(record));
+  const [saving, setSaving] = useState(!!before);
   const [uploading, setUploading] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const router = useRouter();
@@ -70,6 +90,23 @@ export function RecordDialog({
     addEventListener("beforeunload", stop);
     return () => removeEventListener("beforeunload", stop);
   }, [dirty]);
+
+  function fail(result: Failure) {
+    setFailure(result);
+    button.current?.focus();
+    // The list behind takes its row away.
+    if (result.kind === "gone") router.refresh();
+  }
+
+  useEffect(() => {
+    if (!before) return;
+    return waitFor(before, (result) => {
+      setSaving(false);
+      if (result.ok) onClose();
+      else fail(result);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the save of the dialog before
+  }, [before]);
 
   const tell = (name: string, message: string) => setErrors((e) => ({ ...e, [name]: message }));
   const set = (name: string, value: string | boolean) => {
@@ -106,18 +143,18 @@ export function RecordDialog({
     if (bad) return document.getElementById(idOf(bad))?.focus();
     setSaving(true);
     setFailure(null);
-    const result = await answerOf(() => save(inputOf(fields, values)));
+    const mine: Save = { result: answerOf(() => save(inputOf(fields, values))) };
+    running.set(record, mine);
+    const result = await mine.result;
+    running.delete(record);
     setSaving(false);
     if (result.ok) {
       toast(row ? "Changes saved" : `${one[0]!.toUpperCase()}${one.slice(1)} added`);
       return onClose();
     }
-    if (!button.current)
-      return toastFailure(`We couldn't save this ${one}. Open the page again to find your changes.`);
-    setFailure(result);
-    button.current.focus();
-    // The list behind takes its row away.
-    if (result.kind === "gone") router.refresh();
+    if (button.current) return fail(result);
+    if (!mine.here)
+      toastFailure(`We couldn't save this ${one}. Open the page again to find your changes.`);
   }
 
   const firstInput = fields.find((f) => f.type !== "check")?.name;

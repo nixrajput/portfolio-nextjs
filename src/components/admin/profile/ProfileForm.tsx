@@ -107,6 +107,7 @@ export function ProfileForm({
     base,
     restore: (typed) => setNow({ ...base, ...typed }),
     save,
+    moved: setBase,
     discard() {
       setNow(base);
       setWrong({});
