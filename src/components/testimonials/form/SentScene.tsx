@@ -71,11 +71,12 @@ export function carry(card: HTMLElement, button: HTMLElement, moved: () => void)
   away.style.opacity = "0";
   document.body.append(away);
 
-  let t = 0;
+  const start = performance.now();
   let gone = false;
   let old: Point = [cx, cy];
-  const task = (dt: number) => {
-    t += dt;
+  const task = () => {
+    // Not the dt of the clock: it stops at 0.05 s, so with few frames the thanks would come late.
+    const t = (performance.now() - start) / 1000;
     const a = smooth(part(t, 0.1, 0.62));
     const u = part(t, 0.66, 1.3);
     away.style.opacity = String(part(t, 0, 0.14));
