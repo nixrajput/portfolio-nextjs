@@ -189,6 +189,13 @@ describe("reorderTestimonials", () => {
     expect(revalidatePortfolio).not.toHaveBeenCalled();
   });
 
+  it("refuses an id that comes twice", async () => {
+    await expect(reorderTestimonials([VALID_UUID, VALID_UUID])).rejects.toThrow(
+      "Each entry can have only one place.",
+    );
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
   it("rejects empty array", async () => {
     await expect(reorderTestimonials([])).rejects.toThrow();
   });
