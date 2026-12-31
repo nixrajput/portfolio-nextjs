@@ -160,6 +160,8 @@ test("delete asks first, and Undo brings the same project back", async ({ page }
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("Deleted")).toBeVisible();
   expect(await row()).toBeUndefined();
+  // The message comes before the new rows, and the old card would count as the restored one.
+  await expect(page.getByRole("button", { name: "Delete zz dummy" })).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: "Delete zz dummy" })).toBeVisible();
   expect(await row()).toEqual(before);
