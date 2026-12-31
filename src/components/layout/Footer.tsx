@@ -24,9 +24,12 @@ export function Footer({ socials }: { socials: SocialRow[] }) {
           <small>&copy; {new Date().getFullYear()} Nikhil Rajput. All rights reserved.</small>
         </div>
       </footer>
-      {/* Bar shows it (the class "on") and takes its click. */}
-      <a className="up wet print:hidden" href="#hero" aria-label="Scroll to top">
+      {/* Bar starts it (up.ts) and takes its click. The liquid has an arrow of its own colour. */}
+      <a className="up print:hidden" href="#hero" aria-label="Scroll to top">
         <ArrowUp aria-hidden />
+        <span className="liquid" aria-hidden>
+          <ArrowUp />
+        </span>
       </a>
     </>
   );
