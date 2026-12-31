@@ -317,6 +317,12 @@
     margin-left: 7px;
     opacity: 0.85;
   }
+  /* On paper a card is not cut in two by the end of a page. */
+  @media print {
+    .pick {
+      break-inside: avoid;
+    }
+  }
   .rows {
     position: relative;
     display: grid;
