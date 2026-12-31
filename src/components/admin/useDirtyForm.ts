@@ -77,20 +77,22 @@ export function useDirtyForm(options: {
       form.current = element;
       if (!element) return;
       clean.current = serialize(element);
-      const check = () => {
-        if (busy.current) return;
+      const check = (e: Event) => {
+        if (busy.current || !element.contains(e.target as Node)) return;
         setState((was) => (differs() ? (was === "failed" ? was : "dirty") : "clean"));
       };
       const submit = (e: Event) => {
         e.preventDefault();
         if (differs()) void save();
       };
-      element.addEventListener("input", check);
-      element.addEventListener("change", check);
+      // On the window, so that React hears the event first. A new state before that would draw the
+      // old text over the typed one.
+      addEventListener("input", check);
+      addEventListener("change", check);
       element.addEventListener("submit", submit);
       return () => {
-        element.removeEventListener("input", check);
-        element.removeEventListener("change", check);
+        removeEventListener("input", check);
+        removeEventListener("change", check);
         element.removeEventListener("submit", submit);
       };
     },

@@ -193,6 +193,53 @@ test("an unknown repository shows that the project is gone", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "This project is gone" })).toBeVisible();
 });
 
+const PNG = { name: "a.png", mimeType: "image/png", buffer: Buffer.from("png") };
+const PIC = "https://nixrajput.com/images/zz-late.png";
+/** Holds the answer of each upload back until "arrive" is called. */
+async function holdUploads(page: Page) {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route("**/api/admin/upload", async (route) => {
+    await held;
+    await route.fulfill({ status: 201, json: { url: PIC } }).catch(() => {});
+  });
+  return () => arrive();
+}
+/** Holds the next save back. "go" lets it through, "cut" breaks its connection. */
+async function holdSave(page: Page, path: string) {
+  let end: (how: "go" | "cut") => void = () => {};
+  const held = new Promise<"go" | "cut">((done) => (end = done));
+  await page.route(`**${path}`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    if ((await held) === "cut") return route.abort("connectionreset");
+    await route.continue();
+  });
+  return { go: () => end("go"), cut: () => end("cut") };
+}
+const blurb = (page: Page) => page.getByLabel("Your own text");
+const question = (page: Page) => page.getByRole("alertdialog");
+const bar = (page: Page) => page.locator(".savebar");
+
+test("what is typed or pasted while the bar says Saved stays", async ({ page }) => {
+  await add();
+  await visit(page, `/admin/projects/${REPO}`);
+  await page.getByLabel("Title", { exact: true }).fill("zz dummy 2");
+  await save(page);
+  await saved(page);
+  await blurb(page).click();
+  // One input event with the whole text, as a paste makes it.
+  await page.keyboard.insertText("A pasted text");
+  await expect(blurb(page)).toHaveValue("A pasted text");
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await save(page);
+  await saved(page);
+  await blurb(page).press("End");
+  await page.keyboard.type(" and more", { delay: 30 });
+  await expect(blurb(page)).toHaveValue("A pasted text and more");
+  await save(page);
+  await expect.poll(async () => (await row())?.custom_blurb).toBe("A pasted text and more");
+});
+
 test("wide screens: the list stands beside the top picks, and nothing is too wide", async ({
   page,
 }) => {
