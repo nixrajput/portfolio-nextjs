@@ -1,6 +1,7 @@
 import { apart, fillIn, kindOf, nameIn, type ArtKind, type Picture } from "@/lib/art/kind";
 import type { Drawings } from "@/lib/art/read";
 import type { AdminProject } from "@/lib/admin-projects";
+import { REPO_NAME } from "@/lib/limits";
 import type { ProjectView } from "@/lib/projects";
 import type { ProjectInput } from "@/lib/schemas";
 
@@ -83,8 +84,7 @@ export function errorsOf(d: Draft, others: { repo: string }[]): Errors {
   const errors: Errors = {};
   const repo = d.repo.trim();
   if (!repo) errors.repo = "Enter the name of the repository.";
-  else if (!/^[\w.-]+$/.test(repo))
-    errors.repo = "Use only the name of the repository, like siphon.";
+  else if (!REPO_NAME.test(repo)) errors.repo = "Use only the name of the repository, like siphon.";
   // The address of the page that adds a project.
   else if (repo === "new") errors.repo = "The panel can't show a project with this name.";
   else if (others.some((p) => p.repo.toLowerCase() === repo.toLowerCase()))

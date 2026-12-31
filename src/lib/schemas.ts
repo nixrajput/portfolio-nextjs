@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { ART_KINDS } from "@/lib/art/kind";
-import { BIO_MAX, LINE_MAX, ROLES_MAX, TAGLINE_MAX } from "@/lib/limits";
+import { isAllowedImageHost, isShownImage } from "@/lib/image-hosts";
+import { BIO_MAX, LINE_MAX, REPO_NAME, ROLES_MAX, TAGLINE_MAX } from "@/lib/limits";
+import { PLACES } from "@/lib/preview";
 
 export { ART_KINDS };
 export const SERVICE_DRAWINGS = [
@@ -18,7 +20,7 @@ export const FUNDING_DRAWINGS = ["heart", "cup", "mug"] as const;
 export const profileInsertSchema = z.object({
   name: z.string().trim().min(1).max(LINE_MAX, `Use up to ${LINE_MAX} characters for your name.`),
   bio: z.string().trim().min(1).max(BIO_MAX, `Use up to ${BIO_MAX} characters for your bio.`),
-  // No default here or for sectionVisibility: a save that leaves them out must not empty them.
+  // No default: a save that leaves it out must not empty it.
   stats: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
   roles: z
     .array(z.string().max(LINE_MAX, `Use up to ${LINE_MAX} characters for each role.`))
@@ -34,14 +36,18 @@ export const profileInsertSchema = z.object({
     .max(LINE_MAX, `Use up to ${LINE_MAX} characters for the line above your name.`)
     .nullable()
     .optional(),
-  sectionVisibility: z.record(z.string(), z.boolean()).optional(),
 });
 
+/** What the switches in the settings send: only sections of the home page, only on or off. */
+export const sectionVisibilitySchema = z.partialRecord(
+  z.enum(PLACES).exclude(["hero", "drop"]),
+  z.boolean(),
+);
+
+const NOT_SHOWN = "Images from this address do not show on your site. Upload the file instead.";
+
 export const projectInsertSchema = z.object({
-  repo: z
-    .string()
-    .min(1)
-    .regex(/^[\w.-]+$/, "Enter only the repository name, like siphon."),
+  repo: z.string().min(1).regex(REPO_NAME, "Enter only the repository name, like siphon."),
   title: z.string().min(1),
   customBlurb: z.string().nullable().optional(),
   tags: z.array(z.string()).default([]),
@@ -52,11 +58,11 @@ export const projectInsertSchema = z.object({
   // accepts javascript: and data:, which these reach an <img src> as. An empty string from a
   // cleared upload field becomes null rather than failing.
   coverImage: z
-    .union([z.httpUrl(), z.literal(""), z.null()])
+    .union([z.httpUrl().refine(isAllowedImageHost, NOT_SHOWN), z.literal(""), z.null()])
     .transform((v) => (v === "" ? null : v))
     .nullable()
     .optional(),
-  screenshots: z.array(z.httpUrl()).max(6).default([]),
+  screenshots: z.array(z.httpUrl().refine(isAllowedImageHost, NOT_SHOWN)).max(6).default([]),
   kind: z.enum(ART_KINDS).nullable().optional(),
   // The server reads public/art/<art>.svg, so this can never be a path.
   art: z
@@ -80,7 +86,7 @@ export const experienceInsertSchema = z.object({
 
 export const skillInsertSchema = z.object({
   name: z.string().min(1),
-  iconPath: z.string().min(1),
+  iconPath: z.string().refine(isShownImage),
   category: z.string().min(1),
   level: z.enum(["Expert", "Intermediate", "Beginner"]).nullable().optional(),
   order: z.number().int().nonnegative().default(0),

@@ -35,4 +35,8 @@ export function isAllowedImageHost(url: string): boolean {
   return ALLOWED_PATTERNS.some((p) => hostMatches(hostname, p));
 }
 
+/** Whether an image source shows: a file of this site, or an https address on a host above. */
+export const isShownImage = (src: string) =>
+  /^\/(?![/\\])/.test(src) || (src.startsWith("https://") && isAllowedImageHost(src));
+
 export const ALLOWED_IMAGE_HOST_PATTERNS = ALLOWED_PATTERNS;

@@ -4,6 +4,7 @@ import {
   projectInsertSchema,
   reorderTaglinesSchema,
   serviceInsertSchema,
+  skillInsertSchema,
   socialLinkInsertSchema,
   profileInsertSchema,
   taglineInsertSchema,
@@ -33,8 +34,8 @@ describe("projectInsertSchema media URLs", () => {
   it("accepts http(s) URLs", () => {
     const r = projectInsertSchema.safeParse({
       ...base,
-      coverImage: "https://cdn.example.com/cover.webp",
-      screenshots: ["https://cdn.example.com/1.webp", "http://cdn.example.com/2.webp"],
+      coverImage: "https://nixrajput.com/cover.webp",
+      screenshots: ["https://nixrajput.com/1.webp", "http://nixrajput.com/2.webp"],
     });
     expect(r.success).toBe(true);
   });
@@ -46,12 +47,12 @@ describe("projectInsertSchema media URLs", () => {
   });
 
   it("caps screenshots at six", () => {
-    const six = Array.from({ length: 6 }, (_, i) => `https://cdn.example.com/${i}.webp`);
+    const six = Array.from({ length: 6 }, (_, i) => `https://nixrajput.com/${i}.webp`);
     expect(projectInsertSchema.safeParse({ ...base, screenshots: six }).success).toBe(true);
     expect(
       projectInsertSchema.safeParse({
         ...base,
-        screenshots: [...six, "https://cdn.example.com/7.webp"],
+        screenshots: [...six, "https://nixrajput.com/7.webp"],
       }).success,
     ).toBe(false);
   });
@@ -59,6 +60,41 @@ describe("projectInsertSchema media URLs", () => {
   it("still rejects a repo value that is a URL rather than a slug", () => {
     const r = projectInsertSchema.safeParse({ ...base, repo: "https://github.com/x/y" });
     expect(r.success).toBe(false);
+  });
+});
+
+describe("names and addresses", () => {
+  it.each([".", ".."])("refuses %j as a repository", (repo) =>
+    expect(projectInsertSchema.safeParse({ ...base, repo }).success).toBe(false),
+  );
+  it("accepts a repository with a dot", () => {
+    for (const repo of [".github", "next.js", "..."])
+      expect(projectInsertSchema.safeParse({ ...base, repo }).success).toBe(true);
+  });
+
+  it("takes an icon from this site or from a host that the site shows", () => {
+    const accepts = (iconPath: string) =>
+      skillInsertSchema.safeParse({ name: "a", category: "b", iconPath }).success;
+    for (const good of ["/skills/react.svg", "https://a.public.blob.vercel-storage.com/a.svg"])
+      expect(accepts(good), good).toBe(true);
+    for (const bad of [
+      "",
+      "react.svg",
+      "javascript:alert(1)",
+      "data:image/png;base64,AA",
+      "//evil.test/a.png",
+      "/\\evil.test/a.png",
+      "https://evil.test/a.png",
+    ])
+      expect(accepts(bad), bad).toBe(false);
+  });
+
+  it("refuses a cover and a screenshot that the site can't show", () => {
+    const other = "https://evil.test/a.png";
+    for (const wrong of [{ coverImage: other }, { screenshots: [other] }])
+      expect(projectInsertSchema.safeParse({ ...base, ...wrong }).error?.issues[0]?.message).toBe(
+        "Images from this address do not show on your site. Upload the file instead.",
+      );
   });
 });
 
