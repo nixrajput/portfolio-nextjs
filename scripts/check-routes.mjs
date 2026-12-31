@@ -1,6 +1,9 @@
 // Route check against a running server; defaults to port 3000 (`pnpm start`).
-// Asserts RESPONSE CONTENT, never a status code alone. The /admin gate may answer with a 307 or
-// with a 200 that carries the redirect, so it is checked by where it sends the visitor.
+// Asserts RESPONSE CONTENT, never a status code alone. The admin gate answers with a 307 or with a
+// 200 that carries the redirect, and a 307 does not say which of the two checks sent it.
+import { readdirSync } from "node:fs";
+import { basename, sep } from "node:path";
+
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 
 // Without this, a server that is not running fails as an undici stack trace that
@@ -127,24 +130,50 @@ await group("icons and opengraph image serve real bytes of the right type", asyn
   }
 });
 
-// Proven by a redirect to /login AND no curated data in the payload. It is an HTTP redirect when
-// nothing streams before the admin layout, else a directive inside a 200 (static shell labels
-// that stream before it are not a leak).
-await group("/admin redirects anonymous requests and leaks no curated data", async () => {
-  const res = await fetch(`${base}/admin`, { redirect: "manual" });
-  const body = await res.text();
-  const redirected =
-    (res.status === 307 && res.headers.get("location") === "/login") ||
-    (res.status === 200 && body.includes("NEXT_REDIRECT") && body.includes("/login"));
-  if (!redirected) {
-    fail(`/admin (${res.status}) did not redirect to /login - the admin auth gate is broken`);
-  }
-  // Curation data only reachable behind the gate. If any of it renders for an
-  // unauthenticated request, the gate is leaking regardless of the status code.
-  for (const leak of ["custom_blurb", "customBlurb", "github_cache", "AUTH_SECRET"]) {
-    if (body.includes(leak)) fail(`/admin leaked ${JSON.stringify(leak)} to an anonymous request`);
-  }
-});
+// Next renders a page beside its layout, so a redirect in the layout alone still sends the page's
+// data. Each gate that fires leaves one redirect row in the payload, whatever the page holds.
+const adminDir = new URL("../src/app/admin/", import.meta.url);
+const adminPages = readdirSync(adminDir, { recursive: true, encoding: "utf8" })
+  .filter((file) => basename(file) === "page.tsx")
+  .map((file) => ["admin", ...file.split(sep).slice(0, -1)]);
+
+const loginRedirects = (body) =>
+  body.replaceAll('\\"', '"').split('"digest":"NEXT_REDIRECT;replace;/login;').length - 1;
+
+await group(
+  `all ${adminPages.length} admin pages redirect anonymous requests themselves`,
+  async () => {
+    if (adminPages.length === 0) fail("found no page.tsx under src/app/admin");
+    for (const segments of adminPages) {
+      const path = `/${segments.join("/")}`;
+
+      // A real 307 when no Suspense boundary stands above the layout, else both redirects in a 200.
+      const res = await fetch(`${base}${path}`, { redirect: "manual" });
+      const html = await res.text();
+      const sent =
+        res.status === 307
+          ? res.headers.get("location") === "/login"
+          : res.status === 200 && loginRedirects(html) >= 2;
+      if (!sent) fail(`${path} as HTML (${res.status}) did not redirect to /login`);
+
+      // This tree claims that the browser already holds the layout, so Next renders only the page.
+      const tree = segments.reduceRight(
+        (child, segment) => [segment, { children: child }],
+        ["__PAGE__", {}, null, "refetch"],
+      );
+      const { body: rsc } = await get(path, {
+        redirect: "follow",
+        headers: {
+          RSC: "1",
+          "Next-Router-State-Tree": encodeURIComponent(JSON.stringify(["", { children: tree }])),
+        },
+      });
+      if (loginRedirects(rsc) < 1) {
+        fail(`${path} as RSC with a forged state tree: the page did not redirect to /login`);
+      }
+    }
+  },
+);
 
 // The one page that may stand in a frame. It shows hidden sections, so it has a gate of its own.
 await group("/preview redirects anonymous requests, and no other page can be framed", async () => {

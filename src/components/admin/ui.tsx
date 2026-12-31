@@ -7,6 +7,7 @@ import type {
 import { cn } from "@/utils/cn";
 import { RecordDeleteButton } from "@/components/admin/RecordDeleteButton";
 import { gradientButtonBase } from "@/components/admin/styles";
+import type { ActionResult } from "@/lib/admin-error";
 
 // Re-export so existing `@/components/admin/ui` consumers keep working.
 export { gradientButtonBase };
@@ -150,7 +151,7 @@ export function RecordList({
   empty = "Nothing here yet.",
 }: {
   rows: AdminRow[];
-  deleteAction: (formData: FormData) => Promise<void>;
+  deleteAction: (formData: FormData) => Promise<ActionResult>;
   empty?: string;
 }) {
   if (rows.length === 0) {

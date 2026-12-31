@@ -1,13 +1,17 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { profile } from "@/db/schema";
 import { updateProfile } from "../actions";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { Panel, Field, Input, Textarea, SubmitButton } from "@/components/admin/ui";
 import { AvatarField } from "@/components/admin/AvatarField";
+import { ActionForm } from "@/components/admin/ActionForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProfileEditor() {
+  await requireAdminPage();
+
   // Profile is a singleton — read the first row (its serial id can drift after
   // a reseed, so don't filter by a hardcoded id).
   const [row] = await db.select().from(profile).limit(1);
@@ -22,7 +26,7 @@ export default async function ProfileEditor() {
       .filter(Boolean);
     // avatarUrl is deliberately absent: AvatarField owns that column and writes it on upload.
     // Zod drops the absent optional, so Drizzle leaves the column alone rather than nulling it.
-    await updateProfile({
+    return updateProfile({
       name: String(formData.get("name")),
       bio: String(formData.get("bio")),
       stats: row?.stats ?? {},
@@ -39,7 +43,7 @@ export default async function ProfileEditor() {
       <AdminPageHeader title="Profile" description="Your name, bio, roles, and links." />
 
       <Panel>
-        <form action={action} className="flex flex-col gap-4">
+        <ActionForm action={action} what="your profile" className="flex flex-col gap-4">
           <AvatarField defaultValue={row?.avatarUrl ?? ""} />
 
           <Field label="Name">
@@ -75,7 +79,7 @@ export default async function ProfileEditor() {
             />
           </Field>
           <SubmitButton>Save changes</SubmitButton>
-        </form>
+        </ActionForm>
       </Panel>
     </div>
   );

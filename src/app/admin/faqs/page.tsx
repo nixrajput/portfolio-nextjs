@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { faqs } from "@/db/schema";
 import { createFaq, updateFaq, deleteFaq } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -34,19 +35,21 @@ function parse(formData: FormData) {
 }
 
 export default async function FaqsEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(faqs).orderBy(faqs.order);
 
   async function create(formData: FormData) {
     "use server";
-    await createFaq(parse(formData));
+    return createFaq(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateFaq(Number(formData.get("id")), parse(formData));
+    return updateFaq(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteFaq(Number(formData.get("id")));
+    return deleteFaq(Number(formData.get("id")));
   }
 
   return (

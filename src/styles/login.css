@@ -1,0 +1,150 @@
+@layer theme, base, components, utilities;
+
+/* The login: a card on the liquid. The text styles and the tokens are in admin.css. */
+@layer components {
+  .login {
+    display: grid;
+    place-items: center;
+    padding: calc(var(--bar) + 20px) 20px 28px;
+    position: relative;
+  }
+  .login .giant {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 50svh;
+    translate: 0 -50%;
+    display: grid;
+    justify-items: center;
+    margin: 0;
+    font-weight: 800;
+    font-size: min(23.5vw, 42svh);
+    line-height: 0.88;
+    letter-spacing: -0.05em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--fg) 7%, transparent);
+    pointer-events: none;
+    user-select: none;
+  }
+  /* Without scripts, or with motion off, the liquid stands still and level. */
+  .login .tide {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: var(--fill);
+    clip-path: inset(56% 0 0 0);
+  }
+  .login .tide .giant {
+    color: rgb(255 255 255 / 0.2);
+  }
+  .login .gate {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    width: min(100%, 420px);
+  }
+  .login .gate-card {
+    width: 100%;
+    display: grid;
+    gap: 14px;
+    padding: 30px 32px 26px;
+    border-radius: 32px 32px 14px;
+    border-bottom-left-radius: 32px;
+    background: var(--sheet);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 40px 90px -34px rgb(var(--brand-deep-rgb) / 0.75);
+  }
+  .login .gate-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .login .gate-top b {
+    font: var(--t-label);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--soft);
+  }
+  .login .gate-top .n {
+    width: 44px;
+    height: 44px;
+  }
+  .login .say {
+    color: var(--soft);
+  }
+  .login .gate .btn.lg {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .login .gate .btn > span {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .login .only {
+    font: var(--t-help);
+    color: var(--soft);
+    text-align: center;
+  }
+  /* On the liquid. */
+  .login .gate > .link {
+    color: #fff;
+    --wet: rgb(255 255 255 / 0.2);
+    --wet-ink: #fff;
+  }
+  .live .login .gate-card {
+    animation-name: login-card;
+    animation-duration: 0.7s;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation-fill-mode: backwards;
+  }
+  @keyframes login-card {
+    from {
+      opacity: 0;
+      transform: translateY(34px);
+    }
+  }
+  /* Three drops while GitHub opens. */
+  .login .drops {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .login .drops i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .live .login .drops i {
+    animation-name: login-drops;
+    animation-duration: 0.9s;
+    animation-timing-function: var(--press);
+    animation-iteration-count: infinite;
+  }
+  .live .login .drops i:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .live .login .drops i:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+  @keyframes login-drops {
+    30% {
+      transform: translateY(-5px) scale(0.9, 1.12);
+    }
+  }
+  @media (max-width: 479px) {
+    .login .gate-card {
+      padding: 24px 22px 22px;
+      border-radius: 26px 26px 12px;
+      border-bottom-left-radius: 26px;
+    }
+    .login .giant {
+      font-size: 25vw;
+    }
+  }
+}

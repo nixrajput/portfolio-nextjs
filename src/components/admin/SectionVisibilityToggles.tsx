@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useQuick } from "@/components/admin/useQuick";
 import {
   User,
   Wrench,
@@ -47,22 +48,22 @@ function toState(visibility: Record<string, boolean>): Record<string, boolean> {
 export function SectionVisibilityToggles({ visibility }: { visibility: Record<string, boolean> }) {
   const [state, setState] = useState(() => toState(visibility));
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+
+  const quick = useQuick();
 
   const toggle = (id: string) => {
     const next = !state[id];
-    const prev = state[id];
-    setState((s) => ({ ...s, [id]: next })); // optimistic
+    const set = (on: boolean) => () => setState((s) => ({ ...s, [id]: on }));
     setPendingId(id);
-    startTransition(async () => {
-      try {
-        await setSectionVisibility({ [id]: next });
-      } catch {
-        setState((s) => ({ ...s, [id]: prev })); // rollback on failure
-      } finally {
-        setPendingId(null);
-      }
-    });
+    // Not in a transition: React would hold the flip back until the server answers.
+    void quick({
+      apply: set(next),
+      back: set(!next),
+      save: () => setSectionVisibility({ [id]: next }),
+      undo: () => setSectionVisibility({ [id]: !next }),
+      done: next ? "Section visible" : "Section hidden",
+      sorry: "We couldn't save this",
+    }).then(() => setPendingId(null));
   };
 
   return (

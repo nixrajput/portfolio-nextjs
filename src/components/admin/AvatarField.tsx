@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import { Check, Expand, ImageOff, Link2, Loader2, UploadCloud, UserRound } from "lucide-react";
 import { setProfileAvatar } from "@/app/admin/actions";
+import { answerOf, errorKind, MESSAGES } from "@/lib/admin-error";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
 const SHAPE = "rounded-[2rem_0.6rem_2rem_0.6rem]";
@@ -27,15 +28,12 @@ export function AvatarField({ defaultValue = "" }: { defaultValue?: string }) {
 
   function commit(next: string | null) {
     startTransition(async () => {
-      try {
-        await setProfileAvatar(next);
-        setUrl(next ?? "");
-        setStatus({ kind: "saved" });
-        setOpen(false);
-        setDraftUrl("");
-      } catch (e) {
-        setStatus({ kind: "error", message: e instanceof Error ? e.message : "Could not save" });
-      }
+      const result = await answerOf(() => setProfileAvatar(next));
+      if (!result.ok) return setStatus({ kind: "error", message: result.message });
+      setUrl(next ?? "");
+      setStatus({ kind: "saved" });
+      setOpen(false);
+      setDraftUrl("");
     });
   }
 
@@ -51,7 +49,9 @@ export function AvatarField({ defaultValue = "" }: { defaultValue?: string }) {
       if (!res.ok) throw new Error(data.error || "Upload failed");
       commit(data.url);
     } catch (e) {
-      setStatus({ kind: "error", message: e instanceof Error ? e.message : "Upload failed" });
+      const offline = errorKind(e) === "offline";
+      const message = e instanceof Error && !offline ? e.message : MESSAGES.offline;
+      setStatus({ kind: "error", message });
     } finally {
       setUploading(false);
     }

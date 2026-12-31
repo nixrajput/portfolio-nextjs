@@ -38,7 +38,7 @@ export function ConfirmButton({
   description: string;
   confirmLabel: string;
   tone?: Tone;
-  onConfirm: () => void | Promise<void>;
+  onConfirm: () => unknown;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -68,7 +68,7 @@ export function ConfirmButton({
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => startTransition(() => void onConfirm())}
+              onClick={() => startTransition(async () => void (await onConfirm()))}
               className={cn(
                 "rounded-lg px-4 py-2 text-sm font-medium transition",
                 toneClasses[tone],

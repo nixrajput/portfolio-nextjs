@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { Flood } from "@/components/admin/Flood";
+import { WELCOME_COOKIE } from "@/components/admin/welcome";
+import { PageBones } from "@/components/admin/kit/Bones";
 import { sql } from "drizzle-orm";
 import {
   FolderGit2,
@@ -15,6 +20,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import {
   profile,
   projects,
@@ -51,7 +57,34 @@ const cards = [
 
 const count = sql<number>`count(*)`;
 
-export default async function AdminDashboard() {
+// No loading.tsx here: it would also stand above every other admin page. The shell and these shapes
+// go out first, so the first page after the login has something to show while it loads.
+export default async function AdminDashboardPage() {
+  await requireAdminPage();
+
+  const welcome = (await cookies()).has(WELCOME_COOKIE);
+  return (
+    <Suspense
+      fallback={
+        <>
+          {welcome ? <Flood /> : null}
+          <PageBones
+            title="Dashboard"
+            text="What needs you, and what is on your site."
+            shape="dashboard"
+          />
+        </>
+      }
+    >
+      <AdminDashboard welcome={welcome} />
+    </Suspense>
+  );
+}
+
+const since = (from: number) => performance.now() - from;
+
+async function AdminDashboard({ welcome }: { welcome: boolean }) {
+  const from = performance.now();
   // One round-trip: a count per table, plus the testimonial status breakdown
   // resolved in a single scan via FILTER.
   const [
@@ -101,8 +134,12 @@ export default async function AdminDashboard() {
   const pendingCount = Number(testimonialStats.pending);
   const rejectedCount = Number(testimonialStats.rejected);
 
+  // The liquid stood over the shapes, so it has to run off the page.
+  const slow = since(from) > 400;
+
   return (
     <div className="flex flex-col gap-8">
+      {welcome && slow ? <Flood off /> : null}
       <div>
         <h1 className="text-foreground text-2xl font-semibold">Dashboard</h1>
         <p className="text-muted mt-1 text-sm">Manage everything that powers your portfolio.</p>

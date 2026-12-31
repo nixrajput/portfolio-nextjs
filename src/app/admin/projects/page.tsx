@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { projects } from "@/db/schema";
 import { createProject, updateProject, deleteProject } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -83,19 +84,21 @@ function parse(formData: FormData) {
 }
 
 export default async function ProjectsEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(projects).orderBy(projects.order);
 
   async function create(formData: FormData) {
     "use server";
-    await createProject(parse(formData));
+    return createProject(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateProject(Number(formData.get("id")), parse(formData));
+    return updateProject(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteProject(Number(formData.get("id")));
+    return deleteProject(Number(formData.get("id")));
   }
 
   return (

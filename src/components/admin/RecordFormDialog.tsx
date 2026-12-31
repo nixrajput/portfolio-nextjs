@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import type { ActionResult } from "@/lib/admin-error";
+import { ActionForm } from "@/components/admin/ActionForm";
 import { Plus, Pencil } from "lucide-react";
 import {
   Dialog,
@@ -153,7 +155,7 @@ export function RecordFormDialog({
   mode: "create" | "edit";
   title: string;
   fields: AdminField[];
-  formAction: (formData: FormData) => Promise<void>;
+  formAction: (formData: FormData) => Promise<ActionResult>;
   record?: Record<string, unknown>;
   triggerLabel?: string;
 }) {
@@ -190,11 +192,11 @@ export function RecordFormDialog({
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
-          <form
-            action={async (formData) => {
-              await formAction(formData);
-              setOpen(false);
-            }}
+          <ActionForm
+            action={formAction}
+            what={title.replace(/^(Add|Edit)/, "this")}
+            done={mode === "create" ? "Added" : "Changes saved"}
+            onSaved={() => setOpen(false)}
             className="flex min-h-0 flex-1 flex-col"
           >
             <DialogBody>
@@ -210,7 +212,7 @@ export function RecordFormDialog({
             <DialogFooter>
               <SubmitButton>{mode === "create" ? "Create" : "Save changes"}</SubmitButton>
             </DialogFooter>
-          </form>
+          </ActionForm>
         </DialogContent>
       </Dialog>
     </>

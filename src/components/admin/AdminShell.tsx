@@ -1,311 +1,352 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
-  User,
-  FolderGit2,
   Briefcase,
-  Wrench,
-  Sparkles,
-  Link2,
+  CircleHelp,
+  ExternalLink,
+  FolderGit2,
   HandCoins,
+  LayoutDashboard,
+  Link2,
+  LogOut,
+  Menu,
   MessageSquareQuote,
-  HelpCircle,
+  PanelLeftClose,
   Quote,
   Settings,
-  ExternalLink,
-  PanelLeftClose,
-  PanelLeft,
-  Menu,
+  Sparkles,
+  User,
+  Wrench,
   X,
-  LogOut,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { AppearanceMenu } from "@/components/navbar/AppearanceMenu";
 import { BrandInitialsAvatar } from "@/components/ui/avatar";
-import { cn } from "@/utils/cn";
+import { pill } from "@/lib/liquid/pill";
+import { Ask, Modal } from "./kit/Ask";
+import { PageNote } from "./kit/Note";
+import { Toasts } from "./kit/Toasts";
+import { setSlim, useSlim } from "./side";
+import { mayLeave } from "./useDirtyForm";
+import { WELCOME_COOKIE } from "./welcome";
 
+/** "gap": a space follows. */
 const NAV = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/admin/profile", label: "Profile", icon: User },
+  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/projects", label: "Projects", icon: FolderGit2 },
+  { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareQuote, gap: true },
+  { href: "/admin/profile", label: "Profile", icon: User },
   { href: "/admin/experiences", label: "Experiences", icon: Briefcase },
   { href: "/admin/skills", label: "Skills", icon: Wrench },
   { href: "/admin/services", label: "Services", icon: Sparkles },
-  { href: "/admin/social-links", label: "Social Links", icon: Link2 },
-  { href: "/admin/funding-links", label: "Funding Links", icon: HandCoins },
-  { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareQuote },
-  { href: "/admin/faqs", label: "FAQs", icon: HelpCircle },
-  { href: "/admin/taglines", label: "Taglines", icon: Quote },
+  { href: "/admin/faqs", label: "FAQs", icon: CircleHelp },
+  { href: "/admin/taglines", label: "Taglines", icon: Quote, gap: true },
+  { href: "/admin/social-links", label: "Social links", icon: Link2 },
+  { href: "/admin/funding-links", label: "Funding links", icon: HandCoins, gap: true },
+  { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
-function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
-  const pathname = usePathname();
-  return (
-    <nav className="flex flex-col gap-1">
-      {NAV.map((item) => {
-        const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-        const Icon = item.icon;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            title={collapsed ? item.label : undefined}
-            className={cn(
-              "flex items-center gap-3 rounded-lg py-2 text-sm font-medium transition",
-              collapsed ? "justify-center px-2" : "px-3",
-              active
-                ? "bg-foreground/8 text-foreground"
-                : "text-muted hover:bg-foreground/5 hover:text-foreground",
-            )}
-          >
-            <span
-              className={cn(
-                "grid size-7 shrink-0 place-items-center rounded-md",
-                active ? "bg-(image:--gradient-brand) text-white" : "text-muted",
-              )}
-            >
-              <Icon className="size-4" aria-hidden />
-            </span>
-            {collapsed ? null : item.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
+const isHere = (href: string, path: string) =>
+  href === "/admin" ? path === href : path.startsWith(href);
+
+/**
+ * The liquid behind the links. It runs to the link under the mouse or with the focus, as in the
+ * menu of the site, and flows back to the place. "again" makes it anew when the links change.
+ */
+function useNavPill(again: unknown, { follow = true, pull = 1 } = {}) {
+  const ref = useRef<HTMLElement>(null);
+  const run = useRef<ReturnType<typeof pill>>(undefined);
+  const path = usePathname();
+
+  useEffect(() => {
+    const nav = ref.current;
+    if (!nav) return;
+    let over: Element | null = null;
+    let focus: Element | null = null;
+    const here = () => nav.querySelector(":scope > .opt[aria-current]");
+    const liquid = pill(nav, () => over ?? focus ?? here(), { pull });
+    run.current = liquid;
+    const link = (e: Event) => (e.target as Element).closest?.(".opt") ?? null;
+    const enter = (e: PointerEvent) => {
+      const to = link(e);
+      if (e.pointerType !== "mouse" || !to) return;
+      over = to;
+      liquid.go();
+    };
+    const leave = () => {
+      over = null;
+      liquid.go();
+    };
+    const into = (e: FocusEvent) => {
+      const to = link(e);
+      focus = to?.matches(":focus-visible") ? to : null;
+      liquid.go();
+    };
+    const out = () => {
+      focus = null;
+      liquid.go();
+    };
+    if (follow) {
+      nav.addEventListener("pointerover", enter);
+      nav.addEventListener("pointerleave", leave);
+      nav.addEventListener("focusin", into);
+      nav.addEventListener("focusout", out);
+    }
+    liquid.go(true);
+    return () => {
+      nav.removeEventListener("pointerover", enter);
+      nav.removeEventListener("pointerleave", leave);
+      nav.removeEventListener("focusin", into);
+      nav.removeEventListener("focusout", out);
+      liquid.off();
+    };
+  }, [again, follow, pull]);
+
+  useEffect(() => run.current?.go(), [path]);
+  return ref;
 }
 
-/** Top-bar avatar with a dropdown menu containing the user identity + logout. */
-function UserMenu({
-  userName,
-  userImage,
-  logoutAction,
+function NavLinks({
+  items = NAV,
+  waiting,
+  titles,
+  onGo,
 }: {
-  userName: string;
-  userImage: string | null;
-  logoutAction: () => void;
+  items?: typeof NAV;
+  waiting: number;
+  /** The collapsed sidebar shows no words, so the mouse gets them as a tooltip. */
+  titles?: boolean;
+  onGo?: () => void;
+}) {
+  const path = usePathname();
+  return items.map(({ href, label, icon: Icon, gap }, i) => (
+    <Link
+      key={href}
+      href={href}
+      className={gap ? "opt gap" : "opt"}
+      style={{ "--i": i } as CSSProperties}
+      aria-current={isHere(href, path) ? "page" : undefined}
+      title={titles ? label : undefined}
+      onClick={onGo}
+    >
+      <Icon className="i" aria-hidden />
+      <span>{label}</span>
+      {href === "/admin/testimonials" && waiting > 0 ? (
+        <b className="due">
+          {waiting}
+          <span className="vh"> waiting</span>
+        </b>
+      ) : null}
+    </Link>
+  ));
+}
+
+/** The button with the face, and its panel with the name, Settings and Log out. */
+function Account({
+  name,
+  image,
+  onLogout,
+}: {
+  name: string;
+  image: string | null;
+  onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    function onPointerDown(e: PointerEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKey);
+    const outside = (e: PointerEvent) => {
+      const at = e.target as Node;
+      if (!panel.current!.contains(at) && !button.current!.contains(at)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current!.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", key);
     };
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <>
       <button
+        ref={button}
         type="button"
-        aria-haspopup="menu"
+        className="round wet"
+        aria-label="Account"
         aria-expanded={open}
-        aria-label="Account menu"
+        aria-controls="account"
         onClick={() => setOpen((o) => !o)}
-        className="focus-visible:ring-ring rounded-full transition hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none"
       >
-        <BrandInitialsAvatar name={userName} src={userImage} className="size-8" />
+        <BrandInitialsAvatar name={name} src={image} className="size-[34px]" />
       </button>
-
-      {open ? (
-        <div
-          role="menu"
-          className="border-border bg-background absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-xl border shadow-lg"
-        >
-          <div className="border-border flex items-center gap-3 border-b px-3 py-3">
-            <BrandInitialsAvatar name={userName} src={userImage} className="size-9" />
-            <div className="min-w-0">
-              <div className="text-foreground truncate text-sm font-medium">{userName}</div>
-              <div className="text-muted text-xs">Administrator</div>
-            </div>
-          </div>
-          <Link
-            href="/admin/settings"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="text-foreground hover:bg-foreground/5 border-border flex w-full items-center gap-2 border-b px-3 py-2.5 text-sm transition"
-          >
-            <Settings className="size-4" aria-hidden />
-            Settings
-          </Link>
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              role="menuitem"
-              className="text-foreground hover:bg-foreground/5 flex w-full items-center gap-2 px-3 py-2.5 text-sm transition"
-            >
-              <LogOut className="size-4" aria-hidden />
-              Log out
-            </button>
-          </form>
+      <div
+        ref={panel}
+        id="account"
+        className={open ? "looks account open" : "looks account"}
+        role="group"
+        aria-label="Account"
+      >
+        <div className="who">
+          <BrandInitialsAvatar name={name} src={image} className="size-10" />
+          <span>
+            <b>{name}</b>
+            <small>Administrator</small>
+          </span>
         </div>
-      ) : null}
-    </div>
+        <Link className="item wet" href="/admin/settings" onClick={() => setOpen(false)}>
+          <Settings className="i" aria-hidden />
+          Settings
+        </Link>
+        <button type="button" className="item wet" onClick={onLogout}>
+          <LogOut className="i" aria-hidden />
+          Log out
+        </button>
+      </div>
+    </>
   );
 }
 
 export function AdminShell({
   userName,
   userImage,
+  waiting,
   logoutAction,
   children,
 }: {
   userName: string;
   userImage: string | null;
-  logoutAction: () => void;
-  children: React.ReactNode;
+  /** Testimonials that nobody has read yet. */
+  waiting: number;
+  logoutAction: () => Promise<void> | void;
+  children: ReactNode;
 }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const path = usePathname();
+  const slim = useSlim();
+  const [sheet, setSheet] = useState(false);
+  const side = useNavPill(waiting);
+  const tabs = useNavPill(waiting, { follow: false, pull: 1.5 });
 
-  // Hydrate the collapsed preference from localStorage after mount. Server and
-  // first client paint render expanded (so SSR matches and there's no hydration
-  // mismatch); once mounted we apply the persisted preference.
+  const logout = async () => {
+    setSheet(false);
+    if (await mayLeave()) await logoutAction();
+  };
+  // The first page has read it. A later load shows no liquid.
   useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect -- intentional post-mount
-       hydration of a persisted UI preference; gated by `mounted` so SSR matches. */
-    setMounted(true);
-    if (localStorage.getItem("admin:sidebar-collapsed") === "1") setCollapsed(true);
-    /* eslint-enable react-hooks/set-state-in-effect */
+    document.cookie = `${WELCOME_COOKIE}=; path=/; max-age=0`;
   }, []);
-  function toggleCollapsed() {
-    setCollapsed((c) => {
-      const next = !c;
-      localStorage.setItem("admin:sidebar-collapsed", next ? "1" : "0");
-      return next;
-    });
-  }
-
-  // Only let `collapsed` affect layout after mount to avoid an SSR/client
-  // hydration mismatch on the sidebar width.
-  const isCollapsed = mounted && collapsed;
-  const sidebarWidth = isCollapsed ? "lg:w-16" : "lg:w-64";
-  const mainPad = isCollapsed ? "lg:pl-16" : "lg:pl-64";
+  const first = NAV.slice(0, 3);
+  const elsewhere = !first.some(({ href }) => isHere(href, path));
 
   return (
-    <div className="bg-background min-h-screen">
-      {/* ── Full-width top bar ──────────────────────────────────────────── */}
-      <header className="border-border bg-background/80 fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-3 border-b px-4 backdrop-blur-md sm:px-6">
-        <div className="flex items-center gap-3">
-          {/* Mobile menu */}
-          <button
-            aria-label="Open menu"
-            onClick={() => setMobileOpen(true)}
-            className="text-muted hover:text-foreground lg:hidden"
-          >
-            <Menu className="size-5" aria-hidden />
-          </button>
-          <Link href="/admin" className="flex items-center gap-2" aria-label="Admin home">
+    <div className="admin">
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <header className="bar on">
+        <div className="ground" aria-hidden />
+        <div className="row">
+          <Link className="logo" href="/admin" aria-label="Admin home">
             <Logo />
           </Link>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              "border-border text-foreground hover:bg-foreground/5 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition",
-              "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
-            )}
-          >
-            <ExternalLink className="size-4" aria-hidden />
-            <span className="hidden sm:inline">View site</span>
-          </Link>
-          <UserMenu userName={userName} userImage={userImage} logoutAction={logoutAction} />
+          <span className="motto">
+            <i aria-hidden>✦</i>Admin
+          </span>
+          <span className="tools">
+            <a className="link wet view" href="/" target="_blank" rel="noopener">
+              <ExternalLink className="i" aria-hidden />
+              <span>View site</span>
+            </a>
+            <AppearanceMenu />
+            <Account name={userName} image={userImage} onLogout={logout} />
+          </span>
         </div>
       </header>
 
-      {/* ── Desktop sidebar (below the top bar) ─────────────────────────── */}
-      <aside
-        className={cn(
-          "border-border bg-surface fixed top-14 bottom-0 left-0 hidden flex-col border-r p-3 transition-[width] duration-200 lg:flex",
-          sidebarWidth,
-        )}
-      >
-        <NavLinks collapsed={isCollapsed} />
-        {/* In-sidebar collapse/expand toggle */}
-        <div className="border-border mt-auto border-t pt-2">
+      <aside className="side">
+        <nav ref={side} className="choices nav" aria-label="Admin">
+          <NavLinks waiting={waiting} titles={slim} />
           <button
             type="button"
-            onClick={toggleCollapsed}
-            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={isCollapsed ? "Expand" : "Collapse"}
-            className={cn(
-              "text-muted hover:bg-foreground/5 hover:text-foreground flex w-full items-center gap-3 rounded-lg py-2 text-sm font-medium transition",
-              isCollapsed ? "justify-center px-2" : "px-3",
-            )}
+            className="opt fold"
+            style={{ "--i": NAV.length } as CSSProperties}
+            aria-pressed={slim}
+            aria-label={slim ? "Expand the menu" : "Collapse the menu"}
+            onClick={() => setSlim(!slim)}
           >
-            {isCollapsed ? (
-              <PanelLeft className="size-5 shrink-0" aria-hidden />
-            ) : (
-              <PanelLeftClose className="size-5 shrink-0" aria-hidden />
-            )}
-            {isCollapsed ? null : "Collapse"}
+            <PanelLeftClose className="i" aria-hidden />
+            <span>Collapse</span>
           </button>
-        </div>
+        </nav>
       </aside>
 
-      {/* ── Mobile drawer ───────────────────────────────────────────────── */}
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            aria-label="Close menu"
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside className="border-border bg-background absolute inset-y-0 left-0 flex w-64 flex-col border-r p-4">
-            <div className="mb-6 flex items-center justify-between px-2">
-              <Link
-                href="/admin"
-                className="flex items-center gap-2"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Admin home"
-              >
-                <Logo />
-              </Link>
+      <div id="main" className="page" tabIndex={-1}>
+        <PageNote />
+        {children}
+      </div>
+
+      <nav ref={tabs} className="choices tabs" aria-label="Main sections">
+        <NavLinks items={first} waiting={waiting} />
+        <button
+          type="button"
+          className="opt"
+          aria-haspopup="dialog"
+          aria-current={elsewhere ? "true" : undefined}
+          onClick={(e) => {
+            // Safari does not focus a clicked button, and the focus must come back here.
+            e.currentTarget.focus();
+            setSheet(true);
+          }}
+        >
+          <Menu className="i" aria-hidden />
+          <span>Menu</span>
+        </button>
+      </nav>
+
+      {sheet ? (
+        <Modal aria-label="Menu" onCancel={() => setSheet(false)}>
+          <div className="up-sheet">
+            <div className="sheet-head">
+              <h2>Menu</h2>
               <button
-                aria-label="Close menu"
-                onClick={() => setMobileOpen(false)}
-                className="text-muted hover:text-foreground"
+                type="button"
+                className="x wet"
+                aria-label="Close"
+                data-first
+                onClick={() => setSheet(false)}
               >
-                <X className="size-5" aria-hidden />
+                <X className="i" aria-hidden />
               </button>
             </div>
-            <NavLinks onNavigate={() => setMobileOpen(false)} />
-            <div className="border-border mt-auto border-t pt-2">
-              <Link
-                href="/"
-                onClick={() => setMobileOpen(false)}
-                className="text-muted hover:bg-foreground/5 hover:text-foreground flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition"
-              >
-                <ExternalLink className="size-4" aria-hidden />
+            <nav className="choices nav" aria-label="All sections">
+              <NavLinks waiting={waiting} onGo={() => setSheet(false)} />
+            </nav>
+            <div className="sheet-foot">
+              <a className="link wet" href="/" target="_blank" rel="noopener">
+                <ExternalLink className="i" aria-hidden />
                 View site
-              </Link>
+              </a>
+              <button type="button" className="link wet" onClick={logout}>
+                <LogOut className="i" aria-hidden />
+                Log out
+              </button>
             </div>
-          </aside>
-        </div>
+          </div>
+        </Modal>
       ) : null}
 
-      {/* ── Main column ─────────────────────────────────────────────────── */}
-      <div className={cn("pt-14 transition-[padding] duration-200", mainPad)}>
-        <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">{children}</main>
-      </div>
+      <Ask />
+      <Toasts />
     </div>
   );
 }

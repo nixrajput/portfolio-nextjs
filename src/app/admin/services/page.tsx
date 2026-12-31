@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { services } from "@/db/schema";
 import { createService, updateService, deleteService } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -44,19 +45,21 @@ function parse(formData: FormData) {
 }
 
 export default async function ServicesEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(services).orderBy(services.order);
 
   async function create(formData: FormData) {
     "use server";
-    await createService(parse(formData));
+    return createService(parse(formData));
   }
   async function update(formData: FormData) {
     "use server";
-    await updateService(Number(formData.get("id")), parse(formData));
+    return updateService(Number(formData.get("id")), parse(formData));
   }
   async function remove(formData: FormData) {
     "use server";
-    await deleteService(Number(formData.get("id")));
+    return deleteService(Number(formData.get("id")));
   }
 
   return (

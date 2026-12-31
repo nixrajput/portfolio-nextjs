@@ -1,0 +1,1093 @@
+@layer theme, base, components, utilities;
+
+/* The admin panel. Calm: colours answer in 100 ms, things move for 300 ms at most, and only because
+ * the owner did something. "live" on <html> = motion is on. Everything is under ".admin", because
+ * this file stays loaded after a step to the site. ".form-note" also stands in a dialog outside it. */
+@layer components {
+  :root {
+    /* The only text styles of the admin panel. The previews of the site keep the type of the site. */
+    --t-page: 800 40px/1.05 var(--font-geist-sans), system-ui, sans-serif;
+    --t-part: 700 20px/1.3 var(--font-geist-sans), system-ui, sans-serif;
+    --t-name: 600 15px/1.5 var(--font-geist-sans), system-ui, sans-serif;
+    --t-text: 400 15px/1.5 var(--font-geist-sans), system-ui, sans-serif;
+    --t-ctl: 500 14px/1.5 var(--font-geist-sans), system-ui, sans-serif;
+    --t-help: 400 13px/1.5 var(--font-geist-sans), system-ui, sans-serif;
+    --t-label: 500 12px/1.5 var(--font-geist-mono), monospace;
+    --edge-line: color-mix(in srgb, var(--fg) 50%, var(--bg));
+    --bad: #b3261e;
+    --good: #0c6b42;
+    --warn: #8a4b00;
+    --bad-soft: color-mix(in srgb, var(--bad) 9%, var(--sheet));
+    --good-soft: color-mix(in srgb, var(--good) 10%, var(--sheet));
+    --warn-soft: color-mix(in srgb, var(--warn) 11%, var(--sheet));
+    --shade: 0 24px 60px -24px rgb(var(--brand-deep-rgb) / 0.5);
+  }
+  :root.dark {
+    --bad: #ffa198;
+    --good: #74dba4;
+    --warn: #f3bd62;
+    --shade: 0 24px 60px -20px #000;
+  }
+  @media (max-width: 767px) {
+    :root {
+      --t-page: 800 32px/1.05 var(--font-geist-sans), system-ui, sans-serif;
+    }
+  }
+
+  /* The width of the sidebar. Not "<percentage>" or a zero: see base.css about the minifier. */
+  @property --side {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 244px;
+  }
+  .admin {
+    --side: 244px;
+    --tabs: 0px;
+    font: var(--t-text);
+    min-height: 100svh;
+  }
+  html[data-side="slim"] .admin {
+    --side: 70px;
+  }
+  /* One spring of the site as a curve, the same both ways. */
+  .live .admin {
+    transition: --side 0.52s var(--spring2);
+  }
+  @media (max-width: 1023px) {
+    .admin {
+      --tabs: 65px;
+    }
+  }
+  .admin :is(.btn, .btn.lg, .link, .opt, .item, .fold) {
+    font: var(--t-ctl);
+  }
+  .admin :is(h1, h2, h3, p, ul) {
+    margin: 0;
+  }
+  .admin h1 {
+    font: var(--t-page);
+    letter-spacing: -0.03em;
+  }
+  .admin h1:focus,
+  .admin [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+  .admin h2 {
+    font: var(--t-part);
+    letter-spacing: -0.01em;
+  }
+  .admin input,
+  .admin textarea,
+  .admin select {
+    color: inherit;
+  }
+
+  /* The top strip */
+  .admin .bar .row {
+    padding-inline: 20px;
+  }
+  .admin .bar .logo {
+    margin-left: 0;
+  }
+  .admin .bar .motto {
+    left: 78px;
+    translate: none;
+    font-weight: 500;
+  }
+  .admin .bar .tools {
+    margin-left: auto;
+    margin-right: 0;
+  }
+  .admin .bar .looks {
+    right: 12px;
+  }
+  .admin .bar .round img,
+  .admin .who img {
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .admin .bar .looks.account {
+    width: 248px;
+    padding: 12px;
+    display: grid;
+    gap: 2px;
+  }
+  .admin .who {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 6px 8px 12px;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 6px;
+  }
+  .admin .who b {
+    font: var(--t-name);
+  }
+  .admin .who small {
+    display: block;
+    color: var(--soft);
+    font: var(--t-help);
+  }
+  .admin .item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 14px;
+    text-align: left;
+    --wet: color-mix(in srgb, var(--brand-mid) 18%, transparent);
+    --wet-ink: var(--fg);
+  }
+  .admin .item .i {
+    font-size: 18px;
+    color: var(--soft);
+  }
+  @media (max-width: 767px) {
+    .admin .bar .row {
+      padding-inline: 12px;
+    }
+    .admin .bar .motto {
+      display: block;
+      left: 66px;
+    }
+    .admin .bar .view span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .admin .bar .view {
+      width: 44px;
+      padding: 0;
+      justify-content: center;
+      font-size: 18px;
+    }
+    .admin .bar .view::after {
+      display: none;
+    }
+  }
+
+  /* Navigation: the liquid marks the place */
+  .admin .side {
+    position: fixed;
+    left: 0;
+    top: var(--bar);
+    bottom: 0;
+    width: var(--side);
+    border-right: 1px solid var(--border-color);
+    padding: 14px 12px;
+    display: none;
+    flex-direction: column;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .admin .nav {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .admin .side .nav {
+    flex: 1 0 auto;
+  }
+  .admin .nav .opt {
+    position: relative;
+    gap: 12px;
+    padding: 0 14px;
+    min-height: 42px;
+    border-radius: 14px;
+    color: var(--fg);
+  }
+  .admin .nav .opt .i {
+    font-size: 18px;
+    color: var(--soft);
+  }
+  .admin .nav > .pill {
+    background: linear-gradient(100deg, var(--brand-deep), var(--brand-fill) 340px);
+  }
+  .admin .nav .opt.gap {
+    margin-bottom: 12px;
+  }
+  .admin .nav > .opt[aria-current] {
+    color: var(--accent-on-chip);
+  }
+  .admin .nav > .opt[aria-current] .i {
+    color: inherit;
+  }
+  .admin .due {
+    margin-left: auto;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 99px;
+    display: grid;
+    place-items: center;
+    font: var(--t-label);
+    line-height: 1;
+    background: var(--brand-fill);
+    color: #fff;
+  }
+  .admin .pill .due {
+    background: #fff;
+    color: var(--brand-deep) !important;
+  }
+  .admin .nav .fold {
+    margin-top: auto;
+    flex: none;
+  }
+  .admin .side .opt {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .admin .side .due {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    transform-origin: 100% 0;
+  }
+  html[data-side="slim"] .admin .side .opt > span:not(.due) {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  html[data-side="slim"] .admin .side .due {
+    transform: translate(8px, -7px) scale(0.82);
+  }
+  html[data-side="slim"] .admin .fold .i {
+    transform: scaleX(-1);
+  }
+  /* The words follow one after another, as in the menu of the site. */
+  .live .admin .side .opt > span:not(.due) {
+    transition:
+      opacity 0.3s,
+      translate 0.5s cubic-bezier(0.2, 0.7, 0.3, 1);
+    transition-delay: calc(var(--i) * 13ms);
+  }
+  .live .admin .side .due,
+  .live .admin .fold .i {
+    transition: transform 0.52s var(--spring2);
+  }
+  .admin .tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    padding: 7px 8px;
+    background: var(--sheet);
+    border-top: 1px solid var(--border-color);
+  }
+  .admin .tabs .opt {
+    position: relative;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    border-radius: 18px;
+    font: var(--t-help);
+  }
+  .admin .tabs .opt .i {
+    font-size: 18px;
+  }
+  .admin .tabs .due {
+    position: absolute;
+    left: 50%;
+    top: 3px;
+    margin-left: 8px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+  }
+  .admin .tabs .opt[aria-current="true"] {
+    color: var(--accent-on-chip);
+  }
+  @media (min-width: 1024px) {
+    .admin .side {
+      display: flex;
+    }
+    .admin .tabs {
+      display: none;
+    }
+    .admin .page {
+      margin-left: var(--side);
+    }
+  }
+
+  /* The page: no maximum width. */
+  .admin .page {
+    padding: calc(var(--bar) + 28px) 32px calc(var(--tabs) + 56px);
+    outline: none;
+  }
+  .admin .page:has(.savebar) {
+    padding-bottom: calc(var(--tabs) + 120px);
+  }
+  @media (max-width: 767px) {
+    .admin .page {
+      padding-inline: 16px;
+      padding-top: calc(var(--bar) + 20px);
+    }
+  }
+  .admin .label {
+    margin-bottom: 12px;
+    font: var(--t-label);
+    letter-spacing: 0.18em;
+  }
+  .admin .label:empty::before {
+    content: "\200b";
+  }
+  .admin .top-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin-bottom: 26px;
+  }
+  .admin .top-line p {
+    color: var(--soft);
+    margin-top: 8px;
+    max-width: 68ch;
+  }
+  @media (min-width: 768px) {
+    .admin .top-line {
+      flex-wrap: nowrap;
+    }
+    .admin .top-line > :first-child {
+      min-width: 0;
+    }
+    .admin .top-line > :not(:first-child) {
+      flex: none;
+    }
+  }
+  .admin .back {
+    margin: -10px 0 6px -8px;
+  }
+  .admin .soft {
+    color: var(--soft);
+  }
+
+  /* Fields */
+  .admin .field {
+    display: grid;
+    gap: 7px;
+    align-content: start;
+    min-width: 0;
+  }
+  .admin .name-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font: var(--t-ctl);
+  }
+  .admin .name-row em {
+    font: var(--t-help);
+    color: var(--soft);
+  }
+  .admin .in {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 14px;
+    border: 1px solid var(--edge-line);
+    border-radius: var(--r1);
+    background: var(--sheet);
+    font: var(--t-text);
+  }
+  .admin .in::placeholder {
+    color: color-mix(in srgb, var(--fg) 62%, var(--sheet));
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .admin .in:hover {
+      border-color: var(--period);
+    }
+  }
+  .admin .in:focus {
+    outline: 2px solid var(--period);
+    outline-offset: -1px;
+    border-color: transparent;
+  }
+  @media (pointer: coarse) {
+    .admin .in {
+      font-size: 16px;
+    }
+  }
+  .admin textarea.in {
+    resize: vertical;
+    min-height: 92px;
+  }
+  .admin select.in {
+    appearance: none;
+    padding-right: 42px;
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(-45deg, transparent 50%, currentColor 50%);
+    background-size: 6px 6px;
+    background-position:
+      right 22px center,
+      right 16px center;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+  .admin .field.bad > .in {
+    border-color: var(--bad);
+    box-shadow: inset 0 0 0 1px var(--bad);
+  }
+  .admin .hint {
+    font: var(--t-help);
+    color: var(--soft);
+  }
+  .admin .err {
+    display: flex;
+    gap: 7px;
+    font: var(--t-ctl);
+    color: var(--bad);
+  }
+  .admin .err .i {
+    margin-top: 3px;
+  }
+
+  /* Small parts */
+  .admin .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 24px;
+    padding: 2px 9px;
+    border-radius: 99px;
+    font: var(--t-help);
+    line-height: 1.3;
+    white-space: nowrap;
+    background: var(--chip-surface);
+    color: var(--accent-on-chip);
+  }
+  .admin .tag.good {
+    background: var(--good-soft);
+    color: var(--good);
+  }
+  .admin .tag.warn {
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+  .admin .tag.bad {
+    background: var(--bad-soft);
+    color: var(--bad);
+  }
+  .admin .tag.quiet {
+    background: color-mix(in srgb, var(--fg) 8%, var(--sheet));
+    color: var(--soft);
+  }
+  .admin .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .admin .ibtn.red {
+    --wet: var(--bad-soft);
+    --wet-ink: var(--bad);
+  }
+  .admin .btn[aria-disabled="true"] {
+    cursor: default;
+  }
+  .admin .danger {
+    background: #b3261e;
+    color: #fff;
+  }
+  @media (hover: hover) {
+    .admin .danger:hover {
+      background: #8f1d17;
+    }
+  }
+  .admin .sw {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    border-radius: 99px;
+    font: var(--t-ctl);
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  .admin .sw[aria-checked="true"] {
+    color: var(--fg);
+  }
+  .admin .sw .knob {
+    flex: none;
+    width: 44px;
+    height: 26px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--fg) 52%, transparent);
+    padding: 3px;
+    transition: background-color 0.2s;
+  }
+  .admin .sw .knob i {
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .admin .sw[aria-checked="true"] .knob {
+    background: var(--brand-fill);
+  }
+  .admin .sw[aria-checked="true"] .knob i {
+    transform: translateX(18px);
+  }
+  .live .admin .sw .knob i {
+    transition: transform 0.3s var(--out);
+  }
+  .admin .sw[aria-busy="true"] .knob {
+    opacity: 0.6;
+  }
+
+  /* Messages: in the page, and in a form that may stand in a dialog outside ".admin". */
+  :is(.admin, .form-note) .note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    padding: 14px 16px;
+    border-radius: var(--r2);
+    font: var(--t-text);
+    background: var(--chip-surface);
+    color: var(--fg);
+  }
+  :is(.admin, .form-note) .note > .i {
+    font-size: 20px;
+    color: var(--period);
+  }
+  :is(.admin, .form-note) .note strong {
+    display: block;
+    font: var(--t-name);
+  }
+  :is(.admin, .form-note) .note a:not(.btn) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :is(.admin, .form-note) .note > div {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  :is(.admin, .form-note) .note .btn {
+    flex: none;
+    font: var(--t-ctl);
+  }
+  :is(.admin, .form-note) .note.bad {
+    background: var(--bad-soft);
+  }
+  :is(.admin, .form-note) .note.bad > .i,
+  :is(.admin, .form-note) .note.bad strong {
+    color: var(--bad);
+  }
+  :is(.admin, .form-note) .note.warn {
+    background: var(--warn-soft);
+  }
+  :is(.admin, .form-note) .note.warn > .i,
+  :is(.admin, .form-note) .note.warn strong {
+    color: var(--warn);
+  }
+  .form-note {
+    padding: 12px 20px 0;
+  }
+  .admin .page .form-note {
+    padding: 0;
+  }
+  .admin .page-note {
+    margin-bottom: 18px;
+  }
+
+  .admin .none {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    text-align: center;
+    padding: 52px 20px;
+    border: 1.5px dashed var(--edge-line);
+    border-radius: var(--r3);
+  }
+  .admin .none p {
+    color: var(--soft);
+    max-width: 46ch;
+  }
+  .admin .none > .i {
+    font-size: 34px;
+    color: var(--period);
+    margin-bottom: 8px;
+  }
+  .admin .none .btn {
+    margin-top: 14px;
+  }
+
+  .admin #toasts {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--tabs) + 16px);
+    translate: -50% 0;
+    z-index: 85;
+  }
+  .admin .toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 4px 8px 4px 18px;
+    border-radius: 99px;
+    background: #18142a;
+    color: #fff;
+    font: var(--t-ctl);
+    box-shadow:
+      0 18px 44px -18px #000,
+      inset 0 0 0 1px rgb(255 255 255 / 0.18);
+    white-space: nowrap;
+  }
+  .admin .toast > .i {
+    font-size: 18px;
+    color: #8ee6b7;
+  }
+  .admin .toast button {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 99px;
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .admin .toast button.toast-x {
+    width: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+  .admin .toast button:hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+  .admin .toast :focus-visible {
+    outline-color: #fff;
+    outline-offset: -3px;
+  }
+  /* Longhands: the build turns a shorthand without a known name into "none". */
+  .live .admin .toast {
+    animation-name: admin-rise;
+    animation-duration: 0.25s;
+    animation-timing-function: var(--out);
+  }
+  @keyframes admin-rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  /* Dialogs */
+  .admin dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--fg);
+    overflow: hidden;
+  }
+  .admin dialog::backdrop {
+    background: none;
+  }
+  .admin .veil {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--brand-deep) 30%, rgb(8 6 18 / 0.62));
+  }
+  .admin .win {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: min(620px, 100vw - 24px);
+    max-height: calc(100svh - 24px);
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--r3);
+    background: var(--sheet);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shade);
+    overflow: hidden auto;
+  }
+  .live .admin dialog[open] .win {
+    animation-name: admin-win;
+    animation-duration: 0.22s;
+    animation-timing-function: var(--out);
+  }
+  @keyframes admin-win {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+  .admin .win.small {
+    width: min(460px, 100vw - 24px);
+    padding: 26px 28px 22px;
+  }
+  .admin .win.small h2 {
+    overflow-wrap: anywhere;
+  }
+  .admin .win.small p {
+    margin-top: 8px;
+    color: var(--soft);
+  }
+  .admin .win.small .acts {
+    padding-top: 22px;
+    justify-content: flex-end;
+  }
+  /* The first focus is on the safe button. Filled, it would look like a second main button. */
+  .admin dialog .btn.secondary.wet:focus-visible:not(:hover, :active) {
+    --fill-r: 0%;
+    color: var(--fg);
+  }
+  @media (max-width: 479px) {
+    .admin .win.small {
+      padding: 22px 20px 18px;
+    }
+    .admin .win.small .acts .btn {
+      width: 100%;
+    }
+  }
+  .admin .x {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    flex: none;
+    box-shadow: inset 0 0 0 1px var(--border-color);
+    --wet: color-mix(in srgb, var(--brand-mid) 24%, transparent);
+    --wet-ink: var(--fg);
+  }
+  .admin .up-sheet {
+    position: absolute;
+    inset: auto 0 0;
+    max-height: calc(100svh - 40px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--r3) var(--r3) 0 0;
+    background: var(--sheet);
+    padding: 12px 12px 14px;
+  }
+  .live .admin dialog[open] .up-sheet {
+    animation-name: admin-up;
+    animation-duration: 0.28s;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @keyframes admin-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  .admin .sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px 2px 8px 14px;
+  }
+  .admin .up-sheet .nav .opt {
+    min-height: 46px;
+    margin-bottom: 0;
+  }
+  .admin .sheet-foot {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--border-color);
+    margin-top: 10px;
+    padding: 8px 4px 0;
+  }
+  @media (min-width: 560px) and (max-width: 1023px) {
+    .admin .up-sheet .nav {
+      flex-flow: row wrap;
+    }
+    .admin .up-sheet .nav .opt {
+      width: calc(50% - 1px);
+    }
+  }
+
+  /* The save bar, only while something changed */
+  .admin .savebar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--tabs) + 16px);
+    translate: -50% 0;
+    width: max-content;
+    min-width: min(520px, 100vw - 24px);
+    max-width: calc(100vw - 24px);
+    z-index: 45;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 10px 10px 20px;
+    border-radius: 30px;
+    border: 1px solid var(--border-color);
+    background: var(--sheet);
+    box-shadow: 0 18px 44px -26px rgb(var(--brand-deep-rgb) / 0.8);
+  }
+  .live .admin .savebar {
+    animation-name: admin-rise;
+    animation-duration: 0.34s;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (min-width: 1024px) {
+    .admin .savebar {
+      left: calc(50% + var(--side) / 2);
+    }
+  }
+  .admin .savebar .state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: auto;
+    font: var(--t-ctl);
+    color: var(--soft);
+  }
+  .admin .savebar .state .i {
+    font-size: 18px;
+  }
+  .admin .savebar .is-dirty {
+    color: var(--warn);
+  }
+  .admin .savebar .is-saved {
+    color: var(--good);
+  }
+  .admin .savebar .is-failed {
+    color: var(--bad);
+  }
+  .admin .savebar .btn[aria-disabled="true"] {
+    background: color-mix(in srgb, var(--fg) 9%, var(--sheet));
+    color: var(--soft);
+    box-shadow: none;
+  }
+  @media (max-width: 559px) {
+    .admin .savebar {
+      padding: 10px 12px 12px 18px;
+      border-radius: 26px;
+    }
+    .admin .savebar .state {
+      width: 100%;
+      min-height: 24px;
+    }
+    .admin .savebar .btn {
+      flex: 1;
+    }
+  }
+
+  /* Cards in order by hand */
+  .admin .hand {
+    display: flex;
+    align-items: center;
+  }
+  .admin .mover {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .admin .grip {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: 50%;
+    color: var(--soft);
+    font-size: 18px;
+    cursor: grab;
+    touch-action: none;
+  }
+  .admin .grip[aria-pressed="true"] {
+    color: var(--period);
+  }
+  @media (hover: hover) {
+    .admin .grip:hover {
+      background: color-mix(in srgb, var(--brand-mid) 16%, transparent);
+      color: var(--fg);
+    }
+  }
+  .admin [data-lifted] {
+    position: relative;
+    z-index: 5;
+    background: var(--sheet);
+    border-radius: var(--r2);
+    box-shadow:
+      0 18px 40px -18px rgb(var(--brand-deep-rgb) / 0.7),
+      0 0 0 2px var(--period);
+  }
+  .admin [data-lifted] .grip {
+    cursor: grabbing;
+    color: var(--period);
+  }
+  .admin [data-land] {
+    outline: 2px dashed var(--period);
+    outline-offset: 5px;
+    border-radius: var(--r2);
+  }
+
+  /* Grey shapes in the form of the content, after 200 ms. */
+  .admin .bones {
+    --bone: color-mix(in srgb, var(--fg) 11%, transparent);
+    pointer-events: none;
+    animation-name: admin-late;
+    animation-duration: 1ms;
+    animation-delay: 200ms;
+    animation-fill-mode: backwards;
+  }
+  .live .admin .bones {
+    animation-name: admin-late, admin-breathe;
+    animation-duration: 1ms, 0.9s;
+    animation-delay: 200ms, 200ms;
+    animation-timing-function: linear, ease-in-out;
+    animation-iteration-count: 1, infinite;
+    animation-direction: normal, alternate;
+    animation-fill-mode: backwards, none;
+  }
+  @keyframes admin-late {
+    from {
+      visibility: hidden;
+    }
+  }
+  @keyframes admin-breathe {
+    to {
+      opacity: 0.55;
+    }
+  }
+  .admin .bones i {
+    display: block;
+    background: var(--bone);
+    border-radius: var(--r1);
+  }
+  .admin .bone-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+  .admin .bone-grid > i {
+    height: 240px;
+    border-radius: var(--r3);
+  }
+  .admin .bone-tiles {
+    display: grid;
+    gap: 2px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 44px;
+  }
+  .admin .bone-tiles > i {
+    height: 104px;
+  }
+  @media (min-width: 760px) {
+    .admin .bone-tiles {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+  .admin .bone-two {
+    display: grid;
+    gap: 20px;
+  }
+  .admin .bone-two > i {
+    height: 220px;
+    border-radius: var(--r3);
+  }
+  @media (min-width: 1200px) {
+    .admin .bone-two {
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    }
+  }
+  .admin .bone-rows > i {
+    height: 56px;
+    margin-bottom: 12px;
+  }
+  .admin .bone-form {
+    display: grid;
+    gap: 28px 48px;
+    align-items: start;
+  }
+  @media (min-width: 1100px) {
+    .admin .bone-form {
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+    }
+  }
+  .admin .bone-form > div {
+    display: grid;
+    gap: 18px;
+  }
+  .admin .bone-form i {
+    height: 46px;
+  }
+  .admin .bone-form i.tall {
+    height: 180px;
+  }
+  .admin .bone-tools {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  .admin .bone-tools > i {
+    height: 46px;
+    width: min(340px, 45%);
+    border-radius: 99px;
+  }
+
+  /* The one brand moment: liquid over the screen while the first page after the login loads. It
+   * waits 400 ms. CSS alone does it, see components/admin/Flood.tsx. */
+  .admin .flood {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    background: var(--fill);
+    animation-name: admin-late;
+    animation-duration: 1ms;
+    animation-delay: 400ms;
+    animation-fill-mode: backwards;
+  }
+  .admin .flood .n {
+    width: 112px;
+    height: 112px;
+    --brand-deep: #fff;
+    --brand-mid: #fff;
+    --brand-bright: #fff;
+  }
+  .admin .flood.off {
+    display: none;
+  }
+  .live .admin .flood {
+    animation-name: admin-flood-in;
+    animation-duration: 0.5s;
+    animation-timing-function: var(--out);
+  }
+  .live .admin .flood .ball {
+    animation: hop 1.1s infinite;
+  }
+  .live .admin .flood .bend {
+    animation: bend 1.1s infinite;
+  }
+  .live .admin .flood.off {
+    display: grid;
+    pointer-events: none;
+    animation-name: admin-flood-out;
+    animation-duration: 0.5s;
+    animation-delay: 0.3s;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1);
+    animation-fill-mode: forwards;
+  }
+  @keyframes admin-flood-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes admin-flood-out {
+    to {
+      transform: translateY(-100%);
+      visibility: hidden;
+    }
+  }
+}
