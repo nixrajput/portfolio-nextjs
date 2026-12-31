@@ -244,10 +244,10 @@ test("state 9, photo too large: said at once", async ({ page }) => {
   await choose(page, {
     name: "big.jpg",
     mimeType: "image/jpeg",
-    buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+    buffer: Buffer.alloc(4 * 1024 * 1024),
   });
   await expect(page.getByRole("alert").filter({ hasText: "MB" })).toHaveText(
-    "This photo has 5.1 MB. Choose one up to 5 MB.",
+    "Choose a picture under 4 MB.",
   );
   await expect(page.getByRole("button", { name: /add a photo/i })).toBeVisible();
 });
@@ -493,6 +493,8 @@ test("closed while it sends, and it fails: the next opening tells of it", async 
   await home(page);
   let dialog = await opened(page);
   await fill(dialog);
+  await choose(page, await photo(page));
+  await dialog.getByRole("button", { name: "Use this photo" }).click();
   await submitOf(dialog).click();
   await close(page);
   const failed = page.waitForResponse(API);
@@ -502,6 +504,9 @@ test("closed while it sends, and it fails: the next opening tells of it", async 
 
   dialog = await opened(page);
   await expect(dialog.getByText("Your testimonial was not sent")).toBeInViewport();
+  await expect(
+    dialog.getByText("Enter your email address and choose your photo again."),
+  ).toBeVisible();
   await expect(problem(page)).toContainText("Something went wrong. Try again.");
   await expect(dialog.getByLabel("Your testimonial")).toHaveValue(WORDS);
 });

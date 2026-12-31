@@ -17,6 +17,7 @@ import { RealSize } from "@/components/real/RealSize";
 import { Voice, type VoiceView } from "@/components/testimonials/Voice";
 import { useMounted } from "@/hooks/useMounted";
 import { getCroppedImageFile } from "@/lib/crop-image";
+import { PICTURE_TOO_LARGE } from "@/lib/limits";
 import { pill } from "@/lib/liquid/pill";
 import { isLive } from "@/lib/look";
 import { forgetDraft, keepDraft, readDraft } from "@/lib/testimonials/draft";
@@ -77,6 +78,7 @@ async function post(data: FormData, photo: Photo | null): Promise<"sent" | Probl
   if (answer?.ok) return "sent";
   if (!answer) return navigator.onLine ? "server" : "offline";
   if (answer.status === 429) return "limit";
+  if (answer.status === 413) return { refused: PICTURE_TOO_LARGE };
   if (answer.status === 400) {
     const body = (await answer.json().catch(() => null)) as { error?: string } | null;
     if (body?.error) return { refused: body.error };
@@ -92,6 +94,9 @@ let onItsWay: Promise<"sent" | Problem> | null = null;
 
 /** Why the last send failed, for the form of the next opening. Empty after the next send. */
 let failed: Problem | null = null;
+
+/** The last send had a photo. Neither it nor the email address is kept for the next form. */
+let hadPhoto = false;
 
 const failedBefore = () =>
   onItsWay ? null : failed === "offline" && navigator.onLine ? "server" : failed;
@@ -148,6 +153,8 @@ function Answers({
   const [sending, setSending] = useState(() => !!onItsWay);
   const [late] = useState(failedBefore);
   const [problem, setProblem] = useState<Problem | null>(late);
+  // An earlier form sent, and its email address and photo went away with it.
+  const [lost, setLost] = useState(sending || !!late);
   const busy = useRef(sending);
   const touched = useRef(new Set<string>());
   const form = useRef<HTMLFormElement>(null);
@@ -274,6 +281,8 @@ function Answers({
     busy.current = true;
     const data = new FormData(el);
     setSending(true);
+    setLost(false);
+    hadPhoto = !!photo;
     failed = null;
     onItsWay = post(data, photo).then((outcome) => {
       onItsWay = null;
@@ -353,6 +362,7 @@ function Answers({
               {late && problem ? "Your testimonial was not sent" : "We kept your text"}
             </strong>
             You can go on where you stopped.
+            {lost && ` Enter your email address${hadPhoto ? " and choose your photo" : ""} again.`}
           </div>
           <button type="button" className="link wet" onClick={startAgain}>
             Start again
