@@ -26,12 +26,12 @@ import { Logo } from "@/components/brand/Logo";
 import { AppearanceMenu } from "@/components/navbar/AppearanceMenu";
 import { BrandInitialsAvatar } from "@/components/ui/avatar";
 import { pill } from "@/lib/liquid/pill";
-import { Flood } from "./Flood";
 import { Ask, Modal } from "./kit/Ask";
 import { PageNote } from "./kit/Note";
 import { Toasts } from "./kit/Toasts";
 import { setSlim, useSlim } from "./side";
 import { mayLeave } from "./useDirtyForm";
+import { WELCOME_COOKIE } from "./welcome";
 
 /** "gap": a space follows. */
 const NAV = [
@@ -241,6 +241,10 @@ export function AdminShell({
     setSheet(false);
     if (await mayLeave()) await logoutAction();
   };
+  // The first page has read it. A later load shows no liquid.
+  useEffect(() => {
+    document.cookie = `${WELCOME_COOKIE}=; path=/; max-age=0`;
+  }, []);
   const first = NAV.slice(0, 3);
   const elsewhere = !first.some(({ href }) => isHere(href, path));
 
@@ -343,7 +347,6 @@ export function AdminShell({
 
       <Ask />
       <Toasts />
-      <Flood />
     </div>
   );
 }

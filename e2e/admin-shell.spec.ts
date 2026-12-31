@@ -174,23 +174,36 @@ test("grey shapes stand in the form of the page while it loads", async ({ page }
   await expect(page.locator(".admin .bones")).toHaveCount(0);
 });
 
+const welcome = { name: "admin_welcome", value: "1", domain: "localhost", path: "/" };
+const names = async (page: Page) => (await page.context().cookies()).map((c) => c.name);
+
 test("the liquid rises on a slow first load after the login, and runs off", async ({
   page,
   context,
 }) => {
-  await context.addCookies([{ name: "admin_welcome", value: "1", domain: "localhost", path: "/" }]);
+  await context.addCookies([welcome]);
   const lock = await sql.reserve();
   await lock`begin`;
   await lock`lock table skills in access exclusive mode`;
   try {
     await page.goto("/admin", { waitUntil: "commit" });
     await expect(page.locator(".admin .flood")).toBeVisible();
+    // It stays past the 400 ms, until the page is there.
+    await page.waitForTimeout(600);
   } finally {
     await lock`rollback`;
     lock.release();
   }
+  await expect(page.locator(".admin .flood.off")).toBeAttached();
+  await expect(page.locator(".admin .flood")).toBeHidden();
+  await expect.poll(() => names(page)).not.toContain("admin_welcome");
+});
+
+test("a fast first load shows no liquid", async ({ page, context }) => {
+  await context.addCookies([welcome]);
+  await page.goto("/admin");
+  await expect.poll(() => names(page)).not.toContain("admin_welcome");
   await expect(page.locator(".admin .flood")).toHaveCount(0);
-  expect((await context.cookies()).map((c) => c.name)).not.toContain("admin_welcome");
 });
 
 test("the login page has one main and one heading, and a refused login says so", async ({

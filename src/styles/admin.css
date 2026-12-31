@@ -1035,7 +1035,8 @@
     border-radius: 99px;
   }
 
-  /* The one brand moment: liquid over the screen while the first page after the login loads. */
+  /* The one brand moment: liquid over the screen while the first page after the login loads. It
+   * waits 400 ms. CSS alone does it, see components/admin/Flood.tsx. */
   .admin .flood {
     position: fixed;
     inset: 0;
@@ -1043,6 +1044,10 @@
     display: grid;
     place-items: center;
     background: var(--fill);
+    animation-name: admin-late;
+    animation-duration: 1ms;
+    animation-delay: 400ms;
+    animation-fill-mode: backwards;
   }
   .admin .flood .n {
     width: 112px;
@@ -1050,6 +1055,9 @@
     --brand-deep: #fff;
     --brand-mid: #fff;
     --brand-bright: #fff;
+  }
+  .admin .flood.off {
+    display: none;
   }
   .live .admin .flood {
     animation-name: admin-flood-in;
@@ -1063,8 +1071,11 @@
     animation: bend 1.1s infinite;
   }
   .live .admin .flood.off {
+    display: grid;
+    pointer-events: none;
     animation-name: admin-flood-out;
     animation-duration: 0.5s;
+    animation-delay: 0.3s;
     animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1);
     animation-fill-mode: forwards;
   }
@@ -1076,6 +1087,7 @@
   @keyframes admin-flood-out {
     to {
       transform: translateY(-100%);
+      visibility: hidden;
     }
   }
 }
