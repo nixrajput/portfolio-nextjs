@@ -417,7 +417,7 @@ describe("the editor", () => {
     choose(file("a.svg", "image/svg+xml"));
     expect(await screen.findByRole("alert")).toHaveTextContent("This SVG has no size.");
     expect(document.querySelector(".look-side .art #me-alpha")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
     choose(file("a.txt", "text/plain"));
     expect(screen.getByRole("alert")).toHaveTextContent("Choose an SVG for art");
     expect(actions.send).toHaveBeenCalledOnce();

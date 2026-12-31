@@ -73,6 +73,7 @@ export function ArtPicker({
   error,
   link,
   onLink,
+  onBusy,
   onError,
   onPick,
 }: {
@@ -87,6 +88,7 @@ export function ArtPicker({
   /** The text that waits in the field for a link. */
   link: string;
   onLink: (link: string) => void;
+  onBusy: (busy: boolean) => void;
   onError: (message?: string) => void;
   onPick: (choice: Choice) => void;
 }) {
@@ -96,6 +98,8 @@ export function ArtPicker({
   );
   const [all, setAll] = useState(false);
   const [up, setUp] = useState<{ name: string; part: number } | null>(null);
+  const uploading = !!up;
+  useEffect(() => onBusy(uploading), [uploading, onBusy]);
   const [over, setOver] = useState(false);
   // A newer choice wins over an upload that is still on its way.
   const turn = useRef(0);

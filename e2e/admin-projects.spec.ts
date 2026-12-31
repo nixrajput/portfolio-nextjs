@@ -290,6 +290,46 @@ test("back and forward keep the typed text, for this project only", async ({ pag
   await expect(bar(page)).toHaveCount(0);
 });
 
+test("a new project is not saved without the pictures that still upload", async ({ page }) => {
+  const arrive = await holdUploads(page);
+  await visit(page, "/admin/projects/new");
+  await page.getByLabel("GitHub repository").fill(REPO);
+  await page.getByLabel("Title", { exact: true }).fill("zz dummy");
+  await page.getByRole("button", { name: "Upload your own" }).click();
+  await page.locator('.picker input[type="file"]').setInputFiles(PNG);
+  await page.locator("input[type=file][multiple]").setInputFiles([PNG, PNG]);
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await save(page);
+  await expect(bar(page)).toContainText("still uploading");
+  expect(await row()).toBeUndefined();
+  arrive();
+  await expect(page.locator(".shots2 li")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Your cover image" })).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page).toHaveURL(`/admin/projects/${REPO}`);
+  expect(await row()).toMatchObject({ cover_image: PIC, screenshots: [PIC, PIC] });
+});
+
+test("leaving during an upload asks, and Discard drops the upload", async ({ page }) => {
+  await add();
+  const arrive = await holdUploads(page);
+  await visit(page, `/admin/projects/${REPO}`);
+  const shots = page.locator("input[type=file][multiple]");
+  await shots.setInputFiles([PNG, PNG]);
+  await page.locator(".back").click();
+  await expect(question(page)).toContainText("Leave without saving?");
+  await question(page).getByRole("button", { name: "Keep editing" }).click();
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(bar(page)).toHaveCount(0);
+  const answered = page.waitForResponse("**/api/admin/upload");
+  arrive();
+  await answered;
+  await shots.setInputFiles([PNG]);
+  await expect(page.locator(".shots2 li")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Add screenshots" })).toBeVisible();
+  await expect(page.locator(".shots2 li")).toHaveCount(1);
+});
+
 test("a pasted link counts without a click on Add or Use", async ({ page }) => {
   await visit(page, "/admin/projects/new");
   await page.getByLabel("GitHub repository").fill(REPO);

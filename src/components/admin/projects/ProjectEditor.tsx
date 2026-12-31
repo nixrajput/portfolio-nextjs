@@ -190,6 +190,8 @@ export function ProjectEditor({
   const [errors, setErrors] = useState<Errors>({});
   const [resets, setResets] = useState(0);
   const [waiting, setWaiting] = useState(NOTHING);
+  const [coverUp, setCoverUp] = useState(false);
+  const [shotsUp, setShotsUp] = useState(false);
   // Another repository has another address, and the save goes there.
   const moves = !project || draft.repo.trim() !== base.repo;
 
@@ -224,6 +226,10 @@ export function ProjectEditor({
       setErrors((now) => ({ ...now, ...wrong }));
       document.getElementById(`f-${first}`)?.focus();
       return { ok: false, kind: "invalid", message: wrong[first]! };
+    }
+    if (coverUp || shotsUp) {
+      const message = "The picture is still uploading. Save again in a moment.";
+      return { ok: false, kind: "invalid", message };
     }
     const full: Draft = {
       ...draft,
@@ -267,7 +273,8 @@ export function ProjectEditor({
     },
   });
   // Most fields here are no fields of the browser, so one hidden field speaks for all of them.
-  const all = JSON.stringify([draft, waiting]);
+  // An upload counts as unsaved, so leaving asks.
+  const all = JSON.stringify([draft, waiting, coverUp || shotsUp]);
   const hidden = useAnnounceValue(all);
 
   const view = useMemo(
@@ -369,16 +376,19 @@ export function ProjectEditor({
             error={errors.picture}
             link={waiting.cover}
             onLink={wait("cover", "picture")}
+            onBusy={setCoverUp}
             onError={problem("picture")}
             onPick={change}
           />
         </div>
         <div className="set">
           <ShotsField
+            key={resets}
             shots={draft.screenshots}
             error={errors.screenshots}
             link={waiting.shot}
             onLink={wait("shot", "screenshots")}
+            onBusy={setShotsUp}
             onError={problem("screenshots")}
             onChange={(step) => setDraft((now) => ({ ...now, screenshots: step(now.screenshots) }))}
           />

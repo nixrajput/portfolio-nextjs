@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 import { ArrowDown, ArrowUp, ImagePlus, X } from "lucide-react";
@@ -19,6 +19,7 @@ export function ShotsField({
   error,
   link,
   onLink,
+  onBusy,
   onError,
   onChange,
 }: {
@@ -27,10 +28,19 @@ export function ShotsField({
   /** The text that waits in the field for a link. */
   link: string;
   onLink: (link: string) => void;
+  onBusy: (busy: boolean) => void;
   onError: (message?: string) => void;
   onChange: (step: (shots: string[]) => string[]) => void;
 }) {
   const [busy, setBusy] = useState("");
+  const uploading = !!busy;
+  useEffect(() => onBusy(uploading), [uploading, onBusy]);
+  // An upload that ends after "Discard" changes nothing.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
   const box = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
 
@@ -49,8 +59,11 @@ export function ShotsField({
       }
       setBusy(file.name);
       try {
-        add(await send(file, "projects"));
+        const url = await send(file, "projects");
+        if (gone.current) return;
+        add(url);
       } catch (e) {
+        if (gone.current) return;
         problem = (e as Error).message;
         break;
       }
