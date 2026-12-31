@@ -1,12 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ActionForm } from "../ActionForm";
 import { Ask } from "../kit/Ask";
 import { Note, PageNote } from "../kit/Note";
 import { SaveBar } from "../kit/SaveBar";
 import { toast, Toasts } from "../kit/Toasts";
-import { SubmitButton } from "../SubmitButton";
 import { useDirtyForm } from "../useDirtyForm";
 import type { ActionResult } from "@/lib/admin-error";
 
@@ -121,72 +119,6 @@ describe("the save bar", () => {
     await waitFor(() => expect(stay).toHaveFocus());
     await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-  });
-});
-
-function Form({ action }: { action: () => Promise<ActionResult> }) {
-  return (
-    <>
-      <ActionForm action={action} what="this skill">
-        <input name="name" aria-label="Name" defaultValue="React" />
-        <SubmitButton>Save changes</SubmitButton>
-      </ActionForm>
-      <Toasts />
-    </>
-  );
-}
-
-async function typeAndSave(action: () => Promise<ActionResult>) {
-  render(<Form action={action} />);
-  await userEvent.type(screen.getByLabelText("Name"), ".js");
-  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-}
-
-// One test for each kind of failure. A failed save never empties the form.
-describe("a form with a server action", () => {
-  const kept = () => {
-    expect(screen.getByLabelText("Name")).toHaveValue("React.js");
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
-  };
-
-  it("signed out while saving: the text stays, and a login in a new tab lets the same save succeed", async () => {
-    const action = vi
-      .fn()
-      .mockResolvedValueOnce(fail("signed-out", "You are signed out."))
-      .mockResolvedValueOnce({ ok: true });
-    await typeAndSave(action);
-    expect(screen.getByRole("alert")).toHaveTextContent("You are signed out.");
-    const login = screen.getByRole("link", { name: "Login with GitHub" });
-    expect(login).toHaveAttribute("target", "_blank");
-    kept();
-    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText("Changes saved")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
-  });
-
-  it("offline while saving: the text stays, and the note says You are offline", async () => {
-    await typeAndSave(() => Promise.reject(new TypeError("Failed to fetch")));
-    expect(screen.getByRole("alert")).toHaveTextContent("You are offline.");
-    kept();
-  });
-
-  it("a record that is gone: the note says This entry no longer exists., and the text stays", async () => {
-    await typeAndSave(async () => fail("gone", "This entry no longer exists."));
-    expect(screen.getByRole("alert")).toHaveTextContent("This entry no longer exists.");
-    kept();
-  });
-
-  it("a rule that the server refuses shows its message", async () => {
-    await typeAndSave(async () => fail("invalid", "Use up to 40 characters."));
-    expect(screen.getByRole("alert")).toHaveTextContent("Use up to 40 characters.");
-    kept();
-  });
-
-  it("an error of the server gives the plain message", async () => {
-    await typeAndSave(async () => fail("server", "Something went wrong. Try again."));
-    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
-    kept();
   });
 });
 

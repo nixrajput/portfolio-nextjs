@@ -6,21 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [3.0.0]
+## [3.0.0] - 2027-01-01
 
 - New design of the home page, the testimonial form, the sign-in page and the admin panel.
-- The page moves like liquid. The switch "Animations" turns it off, and reduced motion is respected.
-- Every section reads completely without JavaScript, and it prints.
+- The page moves like liquid, with a light at the mouse. "Animations" and reduced motion turn motion off.
+- Pages show their content without JavaScript, and every section prints.
 - The active tagline fills a section of its own after the first screen.
 - Each project has a living drawing: picked, uploaded or by its kind. Uploaded SVG files are cleaned.
-- The testimonial form shows the card while you write, and crops the photo without a library.
-- The admin panel shows real cards, and the real home page before you save.
+- The testimonial form shows the card while you write, and crops the photo.
+- The admin panel shows real cards and the real home page, and a delete has Undo.
 - You can open the links of a testimonial before you approve it.
-- Less JavaScript: Framer Motion and two more packages are gone, and so is the canvas background.
-- The custom cursor is gone. A light follows the mouse.
-- The home page is renewed every 12 hours, also after a build with old GitHub data.
+- Fixed: the testimonial form had no submit button, and could stay stuck on "Submitting…".
+- Fixed: the redirect of `/admin` to `/login`, `/favicon.ico`, two skill icons and the top bar after a reload.
+- Fixed: visitors who prefer reduced motion got an error.
+- Framer Motion, the canvas background and the custom cursor are gone. `/` is renewed every 12 hours.
 
-## [Unreleased]
+## Earlier 2.x releases
 
 ### Added
 
@@ -56,15 +57,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- The page stayed blank until the scripts ran, or showed only a spinner without JavaScript. The server HTML now shows everything.
-- Printing before scrolling left the lower sections blank.
-- A signed-out visit to `/admin` now gets a real redirect to `/login`.
-- `/testimonials/new` had no submit button. It now sends, shows errors, thanks the sender and keeps the keyboard focus.
-- A request that never reached the server left the testimonial form stuck on "Submitting…".
-- Visitors who prefer reduced motion got a React hydration error.
-- The top bar had no background after a reload in the middle of the page.
-- The GitHub skill icon was almost invisible, and the Express icon showed inverted colours in light mode.
-- `/favicon.ico` returned 404.
 - Years of experience subtracted calendar years, so a career one month old could report a full extra year. It now counts elapsed months. The live figure is unchanged at 5.
 - The quick view's only close button sat on the cover image with no backdrop, so a light cover in light theme made the dismiss control invisible. The cover now carries a top scrim.
 - README excerpts rendered HTML entities verbatim, so visitors read "&middot;" and "&plusmn;" under "From the README" on the two leading showcase projects. `toExcerpt` now decodes named, numeric and hex entities.

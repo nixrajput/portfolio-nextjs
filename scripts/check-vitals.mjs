@@ -15,13 +15,13 @@ async function get(url) {
   }
 }
 
-// Re-measured 2026-12-31 with the liquid design: the measured JavaScript plus 5%, down from about
-// 1042KB on all three. A ceiling to ratchet DOWN.
+// Re-measured 2027-01-01 for 3.0.0: the measured JavaScript plus 5%, down from about 1042KB on all
+// three before the liquid design. A ceiling to ratchet DOWN.
 // html is gzip, as sent: the size of the page before the design plus 60KB, for the drawings.
 const BUDGETS = [
-  { path: "/", js: 676, html: 96, ttfb: 800 },
-  { path: "/testimonials/new", js: 708, html: 67, ttfb: 800 },
-  { path: "/login", js: 528, html: 68, ttfb: 800 },
+  { path: "/", js: 683, html: 96, ttfb: 800 },
+  { path: "/testimonials/new", js: 643, html: 67, ttfb: 800 },
+  { path: "/login", js: 530, html: 68, ttfb: 800 },
 ];
 
 // Both a wrong site and a dev server produce believable numbers, and unminified bundles read

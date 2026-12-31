@@ -226,10 +226,11 @@ The admin panel is at `/admin` and requires authentication via GitHub OAuth.
 
 - Only the GitHub account whose numeric user id is set in `ADMIN_GITHUB_ID` (`10887215` for `nixrajput`) can sign in. The id is checked, not the login, because a renamed login can be claimed by someone else.
 - The dashboard shows the testimonial that waits first, the projects without a picture and the top picks.
-- Testimonials: each one looks as on the site, with the sender's links beside it. Approve, reject, take off the site, show first, or delete with Undo.
-- Projects: choose which repos show and how, with title, blurb, tags, order, top pick and hidden. Pick a drawing or a kind, or upload an SVG or a cover image, and add up to six screenshots. A living preview shows the card.
-- Services, skills, experiences, FAQs, social links, funding links and taglines: each entry shows as its card on the site. Add, change, move, or delete with a question.
-- Profile and Settings show the real home page in a frame, with what is not saved yet. A new portrait saves at once. Settings turns each section on and off: a hidden section runs no query and sends no content.
+- Testimonials: each one looks as on the site, with the sender's links under it. Approve, reject, take off the site, show first, or delete with Undo.
+- Projects: choose which repos show and how, with title, blurb, tags, order, top pick and hidden. Pick a drawing or a kind, upload an SVG or a cover image, or paste the link of an image, and add up to six screenshots. A living preview shows the card. A delete has Undo.
+- Services, skills, experiences, FAQs, social links, funding links and taglines: each entry shows as its card on the site. Add, change, move, or delete with a question and Undo.
+- Profile shows the real home page beside the form, with what is not saved yet. A new portrait saves at once.
+- Settings turns each section on and off at once, beside the same page. A hidden section runs no query and sends no content.
 - A page with unsaved changes asks before you leave it.
 
 Uploads of images (portrait, skill icons, project cover and screenshots) require `BLOB_READ_WRITE_TOKEN` to be set.
