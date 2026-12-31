@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useRouter } from "next/navigation";
 import { answerOf, type ActionResult, type Failure } from "@/lib/admin-error";
 import { ask, askSignedOut } from "./kit/Ask";
-import { toast } from "./kit/Toasts";
+import { toastFailure } from "./kit/Toasts";
 import { forget, kept, useKeep } from "./kept";
 import { serialize } from "./serialize";
 
@@ -101,7 +101,9 @@ export function useDirtyForm<T extends object>(options: {
       setFailure(result);
       setState("failed");
       if (!form.current?.isConnected)
-        toast(`We couldn't save ${latest.current.what}. Open it again to find your changes.`);
+        toastFailure(
+          `We couldn't save ${latest.current.what}. Open it again to find your changes.`,
+        );
       else if (result.kind === "signed-out") await askSignedOut();
       return false;
     };

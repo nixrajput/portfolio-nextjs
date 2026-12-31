@@ -624,37 +624,44 @@
 
   .admin #toasts {
     position: fixed;
-    left: 50%;
-    bottom: calc(var(--tabs) + 16px);
-    translate: -50% 0;
+    inset: auto 0 var(--tabs);
     z-index: 85;
     display: grid;
     justify-items: center;
     gap: 8px;
+    max-height: calc(100dvh - var(--tabs));
+    padding: 16px 12px;
+    overflow-y: auto;
+    pointer-events: none;
   }
   .admin .toast > span {
-    max-width: min(46vw, 420px);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    padding: 8px 0;
+    overflow-wrap: anywhere;
   }
   .admin .toast {
     display: flex;
     align-items: center;
     gap: 10px;
+    max-width: min(100%, 640px);
     min-height: 52px;
     padding: 4px 8px 4px 18px;
-    border-radius: 99px;
+    border-radius: 26px;
     background: #18142a;
     color: #fff;
     font: var(--t-ctl);
     box-shadow:
       0 18px 44px -18px #000,
       inset 0 0 0 1px rgb(255 255 255 / 0.18);
-    white-space: nowrap;
+    pointer-events: auto;
   }
   .admin .toast > .i {
+    flex: none;
     font-size: 18px;
     color: #8ee6b7;
+  }
+  .admin .toast.failed > .i {
+    color: #ffa198;
   }
   .admin .toast button {
     min-height: 44px;

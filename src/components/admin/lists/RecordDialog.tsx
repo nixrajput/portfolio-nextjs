@@ -6,7 +6,7 @@ import { CircleAlert, Trash2, X } from "lucide-react";
 import { answerOf, type ActionResult, type Failure } from "@/lib/admin-error";
 import { ask, Modal } from "../kit/Ask";
 import { Note } from "../kit/Note";
-import { toast } from "../kit/Toasts";
+import { toast, toastFailure } from "../kit/Toasts";
 import { kept, useKeep } from "../kept";
 import { DrawingPicker } from "./DrawingPicker";
 import { errorsOf, inputOf, valuesOf, type Field, type Input, type Values } from "./fields";
@@ -113,7 +113,7 @@ export function RecordDialog({
       return onClose();
     }
     if (!button.current)
-      return toast(`We couldn't save this ${one}. Open the page again to find your changes.`);
+      return toastFailure(`We couldn't save this ${one}. Open the page again to find your changes.`);
     setFailure(result);
     button.current.focus();
     // The list behind takes its row away.
