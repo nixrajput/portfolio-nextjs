@@ -70,9 +70,9 @@
     gap: 4px;
     margin-right: -10px;
   }
-  /* Both buttons need a script. */
+  /* The buttons need a script. The link beside them does not. */
   @media (scripting: none) {
-    .bar .tools {
+    .bar .tools button {
       display: none;
     }
     /* No script shows it, and the bar must read over the band of section 2. */

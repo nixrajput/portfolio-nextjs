@@ -639,6 +639,23 @@ test("the page has a way back to the site", async ({ page }) => {
     "/#testimonials",
   );
   await expect(page.getByRole("button", { name: "Appearance settings" })).toBeVisible();
+  await expect(page.getByText("This form needs JavaScript.")).toHaveCount(0);
+  await expect(submitOf(page)).toHaveCSS("background-image", /gradient/);
+});
+
+test.describe("without scripts", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the page says so, and gives another way", async ({ page }) => {
+    await page.goto("/testimonials/new");
+    const line = page.getByText("This form needs JavaScript.");
+    await expect(line).toBeVisible();
+    await expect(line.getByRole("link")).toHaveAttribute("href", "/#contact");
+    await expect(page.getByRole("link", { name: "Back to the site" })).toBeVisible();
+    await expect(page.locator("nav[aria-label=Primary] .tools button")).toBeHidden();
+    const button = page.getByRole("button", { name: "Submit testimonial" });
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveCSS("background-image", "none");
+  });
 });
 
 // The form and the files of the page are chunks. A chunk can be slow or missing.

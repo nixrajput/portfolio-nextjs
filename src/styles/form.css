@@ -51,6 +51,17 @@
     line-height: 1.55;
     color: var(--soft);
   }
+  .share .no-script {
+    margin-top: 24px;
+    padding: 14px 16px;
+    border-radius: var(--r2);
+    background: var(--chip-surface);
+    font-weight: 500;
+  }
+  .share .no-script a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .bar .to-site {
     font-size: 14px;
     color: var(--fg);
@@ -580,6 +591,13 @@
   }
   .share-form .send .btn[aria-disabled="true"] {
     cursor: default;
+  }
+  /* No script runs yet, or none ever will. */
+  .share-form .send .btn:disabled {
+    background: color-mix(in srgb, var(--fg) 9%, var(--sheet));
+    color: var(--soft);
+    box-shadow: none;
+    pointer-events: none;
   }
   .share-form .send .drops {
     margin-left: 8px;
