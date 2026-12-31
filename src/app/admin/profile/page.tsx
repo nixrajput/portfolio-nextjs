@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { profile } from "@/db/schema";
 import { updateProfile } from "../actions";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -8,6 +9,8 @@ import { AvatarField } from "@/components/admin/AvatarField";
 export const dynamic = "force-dynamic";
 
 export default async function ProfileEditor() {
+  await requireAdminPage();
+
   // Profile is a singleton — read the first row (its serial id can drift after
   // a reseed, so don't filter by a hardcoded id).
   const [row] = await db.select().from(profile).limit(1);

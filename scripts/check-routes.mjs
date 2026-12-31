@@ -1,6 +1,9 @@
 // Route check against a running server; defaults to port 3000 (`pnpm start`).
 // Asserts RESPONSE CONTENT, never a status code alone: /admin is a protected 200, which a status
 // check reads as working and a naive security check reads as leaking. Both are wrong.
+import { readdirSync } from "node:fs";
+import { basename, sep } from "node:path";
+
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 
 // Without this, a server that is not running fails as an undici stack trace that
@@ -126,19 +129,46 @@ await group("icons and opengraph image serve real bytes of the right type", asyn
   }
 });
 
-// Proven by the redirect directive being present AND no curated data in the payload. Static
-// shell labels stream before the redirect fires and are not a leak.
-await group("/admin redirects anonymous requests and leaks no curated data", async () => {
-  const { body } = await get("/admin");
-  if (!body.includes("NEXT_REDIRECT") || !body.includes("/login")) {
-    fail("/admin did not emit a redirect to /login - the admin auth gate is broken");
-  }
-  // Curation data only reachable behind the gate. If any of it renders for an
-  // unauthenticated request, the gate is leaking regardless of the status code.
-  for (const leak of ["custom_blurb", "customBlurb", "github_cache", "AUTH_SECRET"]) {
-    if (body.includes(leak)) fail(`/admin leaked ${JSON.stringify(leak)} to an anonymous request`);
-  }
-});
+// Next renders a page beside its layout, so a redirect in the layout alone still sends the page's
+// data. Each gate that fires leaves one redirect row in the payload, whatever the page holds.
+const adminDir = new URL("../src/app/admin/", import.meta.url);
+const adminPages = readdirSync(adminDir, { recursive: true, encoding: "utf8" })
+  .filter((file) => basename(file) === "page.tsx")
+  .map((file) => ["admin", ...file.split(sep).slice(0, -1)]);
+
+const loginRedirects = (body) =>
+  body.replaceAll('\\"', '"').split('"digest":"NEXT_REDIRECT;replace;/login;').length - 1;
+
+await group(
+  `all ${adminPages.length} admin pages redirect anonymous requests themselves`,
+  async () => {
+    if (adminPages.length === 0) fail("found no page.tsx under src/app/admin");
+    for (const segments of adminPages) {
+      const path = `/${segments.join("/")}`;
+
+      const { body: html } = await get(path);
+      if (loginRedirects(html) < 2) {
+        fail(`${path} as HTML: the layout and the page must both redirect to /login`);
+      }
+
+      // This tree claims that the browser already holds the layout, so Next renders only the page.
+      const tree = segments.reduceRight(
+        (child, segment) => [segment, { children: child }],
+        ["__PAGE__", {}, null, "refetch"],
+      );
+      const { body: rsc } = await get(path, {
+        redirect: "follow",
+        headers: {
+          RSC: "1",
+          "Next-Router-State-Tree": encodeURIComponent(JSON.stringify(["", { children: tree }])),
+        },
+      });
+      if (loginRedirects(rsc) < 1) {
+        fail(`${path} as RSC with a forged state tree: the page did not redirect to /login`);
+      }
+    }
+  },
+);
 
 // Vercel serves this only in production, so a local 404 is expected; only a wrong redirect
 // is actionable.

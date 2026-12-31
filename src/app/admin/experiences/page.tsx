@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { experiences } from "@/db/schema";
 import { createExperience, updateExperience, deleteExperience } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -57,6 +58,8 @@ function parse(formData: FormData) {
 }
 
 export default async function ExperiencesEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(experiences).orderBy(experiences.order);
 
   async function create(formData: FormData) {

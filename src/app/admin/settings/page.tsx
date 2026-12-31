@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { profile } from "@/db/schema";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { SectionVisibilityToggles } from "@/components/admin/SectionVisibilityToggles";
@@ -6,6 +7,8 @@ import { SectionVisibilityToggles } from "@/components/admin/SectionVisibilityTo
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
+  await requireAdminPage();
+
   const [row] = await db
     .select({ sectionVisibility: profile.sectionVisibility })
     .from(profile)

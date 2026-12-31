@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { services } from "@/db/schema";
 import { createService, updateService, deleteService } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -44,6 +45,8 @@ function parse(formData: FormData) {
 }
 
 export default async function ServicesEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(services).orderBy(services.order);
 
   async function create(formData: FormData) {
