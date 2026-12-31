@@ -190,7 +190,7 @@ export function ProfileForm({
           )}
         </div>
       </form>
-      <aside className="stick">
+      <div className="stick">
         <section className="pp" aria-labelledby="t-site">
           <h2 id="t-site">On your site</h2>
           <p>It moves to the part that you change.</p>
@@ -204,7 +204,7 @@ export function ProfileForm({
             setAt("about");
           }}
         />
-      </aside>
+      </div>
       <SaveBar form={form} />
     </div>
   );
