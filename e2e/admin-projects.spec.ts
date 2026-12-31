@@ -92,7 +92,10 @@ test("an SVG is cleaned on the server, a refused one keeps the old picture", asy
     mimeType: "image/svg+xml",
     buffer: Buffer.from(text),
   });
+  // The first SVG after a server start is slow, because the server loads its cleaner then.
+  const answer = page.waitForResponse("**/api/admin/upload");
   await input.setInputFiles(file("<svg><rect/></svg>"));
+  await answer;
   await expect(page.locator(".picker + .err")).toHaveText(
     "This SVG has no size. Export it with a viewBox.",
   );

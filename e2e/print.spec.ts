@@ -155,8 +155,8 @@ test.describe("on the PDF", () => {
     let count = 0;
     words(pdf).forEach((page, p) => {
       for (const { word, left, top, right, bottom } of page) {
-        // The marks between roles and between tags are ornaments, drawn light on purpose.
-        if (word === "✦" || word === "/") continue;
+        // Ornaments, light on purpose: the marks between roles and tags, and the sleep of keepwake.
+        if (word === "✦" || word === "/" || word === "z") continue;
         count++;
         const [x0, y0, x1, y1] = [left, top, right, bottom].map((v) => (v * DPI) / 72);
         // Parts of up to three letters, so that a word that is half covered does not pass.
