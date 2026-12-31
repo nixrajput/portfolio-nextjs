@@ -211,7 +211,7 @@ async function holdSave(page: Page, path: string) {
   const held = new Promise<"go" | "cut">((done) => (end = done));
   await page.route(`**${path}`, async (route) => {
     if (route.request().method() !== "POST") return route.continue();
-    if ((await held) === "cut") return route.abort("connectionreset");
+    if ((await held) === "cut") return route.abort();
     await route.continue();
   });
   return { go: () => end("go"), cut: () => end("cut") };

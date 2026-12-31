@@ -97,6 +97,8 @@ scripts/                 check-art-trace, check-routes and check-vitals
 
 16. **The drawings of the projects are inline SVG.** `src/lib/art/read.ts` picks one on the server, and `apart` puts a mark before every id, so that two drawings on one page do not disturb each other. Only a top pick carries its drawing in the page. Quick view loads any other from `/art/<repo>`, which asks GitHub nothing and sends a sandboxing CSP. The files are read at run time, so `next.config.js` adds them to the build trace and `scripts/check-art-trace.mjs` checks it. The rules for a drawing are in `public/art/README.md`.
 
+17. **Unsaved text of the admin panel is kept in `sessionStorage`** (`src/components/admin/kept.ts`), because nothing can stop the back button. The key holds the id of the record (`project:12`, `question:new`), never its name, so the text cannot come back in another record. Only the changed fields are kept. `useDirtyForm` and `RecordDialog` put them back. A save, "Discard" and "Leave without saving" remove them. The `check` of `useDirtyForm` listens on the window, not on the form: before React has heard an event, a new state draws the old text over the typed one.
+
 ## Adding a brand palette
 
 Visitors pick a palette at runtime, so adding one touches four places and the pieces are checked against each other:

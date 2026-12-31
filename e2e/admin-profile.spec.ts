@@ -214,7 +214,7 @@ test("a save that fails after a click on another page asks first", async ({ page
   await page.route("**/admin/profile", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     await held;
-    await route.abort("connectionreset");
+    await route.abort();
   });
   await page.getByLabel("Bio").fill("zz not saved");
   await save(page);
