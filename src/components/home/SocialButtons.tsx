@@ -19,7 +19,8 @@ const ICONS: Record<string, SocialIcon> = {
 };
 
 export function platformIcon(platform: string): SocialIcon {
-  return ICONS[platform.toLowerCase()] ?? (Globe as SocialIcon);
+  const key = platform.toLowerCase();
+  return Object.hasOwn(ICONS, key) ? ICONS[key] : Globe;
 }
 
 /** The round links. `big` is the row of Contact, which also names the account. */

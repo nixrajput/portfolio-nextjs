@@ -34,6 +34,8 @@ describe("platformIcon", () => {
     ["telegram", Send],
     ["email", Mail],
     ["unknown", Globe],
+    ["Constructor", Globe],
+    ["__proto__", Globe],
   ])("%s", (platform, icon) => expect(platformIcon(platform)).toBe(icon));
 });
 
