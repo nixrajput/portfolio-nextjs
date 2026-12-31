@@ -76,7 +76,13 @@
     }
   }
 
-  /* The tube of "Experience" fills with every answer. */
+  /* The tube of "Experience" fills with every answer. The transition is on --up, not on the
+   * transform: while WebKit moves a transform itself, it scrolls the page under a pressed button. */
+  @property --up {
+    syntax: "<length-percentage>";
+    inherits: false;
+    initial-value: -100%;
+  }
   .share-form .steps {
     position: relative;
     padding-left: 44px;
@@ -96,13 +102,13 @@
     height: 100%;
     border-radius: 9px;
     background: linear-gradient(var(--brand-deep), var(--brand-mid) 60%, var(--brand-bright));
-    transform: translateY(-100%);
+    transform: translateY(var(--up));
   }
   .dark .share-form .steps-tube i {
     background: linear-gradient(var(--brand-mid), var(--brand-bright));
   }
   .live .share-form .steps-tube i {
-    transition: transform 0.7s var(--out);
+    transition: --up 0.7s var(--out);
   }
   .share-form .step {
     position: relative;
