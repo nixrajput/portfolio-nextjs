@@ -101,7 +101,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     needs: build
     services:
       postgres:
@@ -109,7 +109,8 @@ jobs:
         env:
           POSTGRES_USER: e2e
           POSTGRES_PASSWORD: e2e
-          POSTGRES_DB: portfolio_e2e
+          # The admin specs run only on a database with this prefix.
+          POSTGRES_DB: zz_dummy_portfolio_e2e
         ports:
           - 5432:5432
         options: >-
@@ -139,18 +140,18 @@ jobs:
       - name: Run DB migrations
         run: pnpm db:migrate
         env:
-          DATABASE_URL: postgres://e2e:e2e@localhost:5432/portfolio_e2e
+          DATABASE_URL: postgres://e2e:e2e@localhost:5432/zz_dummy_portfolio_e2e
 
       - name: Seed database
         run: pnpm db:seed
         env:
-          DATABASE_URL: postgres://e2e:e2e@localhost:5432/portfolio_e2e
+          DATABASE_URL: postgres://e2e:e2e@localhost:5432/zz_dummy_portfolio_e2e
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
 
       - name: Build
         run: pnpm build
         env:
-          DATABASE_URL: postgres://e2e:e2e@localhost:5432/portfolio_e2e
+          DATABASE_URL: postgres://e2e:e2e@localhost:5432/zz_dummy_portfolio_e2e
           AUTH_SECRET: ci-dummy-secret
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
 
@@ -160,7 +161,7 @@ jobs:
       - name: Run e2e tests
         run: pnpm test:e2e
         env:
-          DATABASE_URL: postgres://e2e:e2e@localhost:5432/portfolio_e2e
+          DATABASE_URL: postgres://e2e:e2e@localhost:5432/zz_dummy_portfolio_e2e
           AUTH_SECRET: ci-dummy-secret
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
           CI: true
