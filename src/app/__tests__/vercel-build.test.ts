@@ -16,12 +16,49 @@ const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
 ) as NodeJS.ProcessEnv;
 
-const run = (command: string, VERCEL_ENV: string, cwd = dir, bin = "") =>
-  spawnSync("sh", ["-c", command], {
+const MASTER = "https://github.com/nixrajput/portfolio-nextjs.git";
+
+/** Git reads "from" in place of the repository on GitHub. */
+const run = (command: string, VERCEL_ENV: string, cwd = dir, from = "", bin = "") =>
+  spawnSync("sh", ["-c", command.replace("scripts/", `${process.cwd()}/scripts/`)], {
     cwd,
     encoding: "utf8",
-    env: { ...env, VERCEL_ENV, PATH: `${bin}:${env.PATH}` },
+    env: {
+      ...env,
+      VERCEL_ENV,
+      PATH: `${bin}:${env.PATH}`,
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: `url.${from}.insteadOf`,
+      GIT_CONFIG_VALUE_0: MASTER,
+    },
   });
+
+const master = join(dir, "master");
+const nowhere = join(dir, "nowhere");
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=zz", "-c", "user.email=zz@example.test", ...args], {
+    cwd,
+    env,
+    stdio: "pipe",
+  });
+const commit = (cwd: string, file: string) => {
+  writeFileSync(join(cwd, file), "select 1;");
+  git(cwd, "add", ".");
+  git(cwd, "commit", "-qm", file);
+};
+
+beforeAll(() => {
+  mkdirSync(join(master, "drizzle"), { recursive: true });
+  git(master, "init", "-q", "-b", "master");
+  commit(master, "drizzle/0001.sql");
+  for (const [name, file] of [
+    ["with", "drizzle/0002.sql"],
+    ["without", "page.tsx"],
+  ]) {
+    git(dir, "clone", "-q", master, name!);
+    commit(join(dir, name!), file!);
+  }
+}, 30_000);
 
 describe("vercel-build", () => {
   const tools = (migration: number) => {
@@ -36,26 +73,33 @@ describe("vercel-build", () => {
     }
     return bin;
   };
+  const both = "drizzle-kit migrate\nnext build\n";
 
-  it("migrates before a production build", () => {
-    const { stdout } = run(build, "production", dir, tools(0));
-    expect(stdout).toBe("drizzle-kit migrate\nnext build\n");
+  it.each([
+    ["production", "with", both],
+    // A preview can have a database of its own, and it needs what master already has.
+    ["preview", "without", both],
+    ["preview", "with", "next build\n"],
+    ["development", "without", "next build\n"],
+  ])("%s of a branch %s a new migration", (name, clone, out) => {
+    expect(run(build, name, join(dir, clone), master, tools(0)).stdout).toBe(out);
   });
 
-  it.each(["preview", "development"])("never migrates for %j", (name) => {
-    expect(run(build, name, dir, tools(0)).stdout).toBe("next build\n");
+  it("never migrates a preview when master cannot be read", () => {
+    const { stdout } = run(build, "preview", join(dir, "without"), nowhere, tools(0));
+    expect(stdout).toBe("next build\n");
   });
 
   // Else a production build would leave the migration out and say nothing.
   it("stops and names the variable when Vercel does not say what it builds", () => {
-    const { status, stdout, stderr } = run(build, "", dir, tools(0));
+    const { status, stdout, stderr } = run(build, "", dir, master, tools(0));
     expect(status).not.toBe(0);
     expect(stdout).toBe("");
     expect(stderr).toContain("VERCEL_ENV");
   });
 
   it("does not build after a failed migration", () => {
-    const { status, stdout } = run(build, "production", dir, tools(1));
+    const { status, stdout } = run(build, "production", dir, master, tools(1));
     expect(status).not.toBe(0);
     expect(stdout).not.toContain("next");
   });
@@ -63,39 +107,13 @@ describe("vercel-build", () => {
 
 // Vercel skips the build at exit code 0 and builds at exit code 1.
 describe("ignoreCommand", () => {
-  const master = join(dir, "master");
-  const git = (cwd: string, ...args: string[]) =>
-    execFileSync("git", ["-c", "user.name=zz", "-c", "user.email=zz@example.test", ...args], {
-      cwd,
-      env,
-      stdio: "pipe",
-    });
-  const commit = (cwd: string, file: string) => {
-    writeFileSync(join(cwd, file), "select 1;");
-    git(cwd, "add", ".");
-    git(cwd, "commit", "-qm", file);
-  };
-
-  beforeAll(() => {
-    mkdirSync(join(master, "drizzle"), { recursive: true });
-    git(master, "init", "-q", "-b", "master");
-    commit(master, "drizzle/0001.sql");
-    for (const [name, file] of [
-      ["with", "drizzle/0002.sql"],
-      ["without", "page.tsx"],
-    ]) {
-      git(dir, "clone", "-q", master, name!);
-      commit(join(dir, name!), file!);
-    }
-  }, 30_000);
-
   it.each([
     ["skips a preview with a new migration", "preview", "with", master, 0],
     ["builds a preview without one", "preview", "without", master, 1],
     ["always builds production", "production", "with", master, 1],
-    ["builds when master cannot be read", "preview", "with", join(dir, "nowhere"), 1],
+    ["builds when master cannot be read", "preview", "with", nowhere, 1],
   ])("%s", (_, name, clone, from, code) => {
-    expect(ignore).toMatch(/https:\S+/);
-    expect(run(ignore.replace(/https:\S+/, from), name, join(dir, clone)).status).toBe(code);
+    expect(ignore).toContain(MASTER);
+    expect(run(ignore, name, join(dir, clone), from).status).toBe(code);
   });
 });
