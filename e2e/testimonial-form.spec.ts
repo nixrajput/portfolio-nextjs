@@ -468,7 +468,8 @@ for (const [ends, status] of [
     await expect(button).toHaveText(/submitting/i);
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await expect(dialog.getByLabel("Your testimonial")).toHaveValue(WORDS);
-    await button.click({ force: true });
+    // A key, not a click: the dialog still grows from the button, and a click there lands outside.
+    await button.press("Enter");
     release();
 
     if (status === 201) {
