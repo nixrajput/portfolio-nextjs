@@ -7,13 +7,6 @@
     scroll-margin-top: calc(100px - var(--pad));
     overflow-x: clip;
   }
-  /* The wave of section 2 hangs into this section while it passes. */
-  .live #drop + #about {
-    --lift: calc(100lvh - 100svh + var(--skirt) * 0.72);
-    padding-top: calc(var(--pad) + var(--lift));
-    scroll-margin-top: calc(100px - var(--pad) - var(--lift));
-  }
-
   .about {
     display: grid;
     gap: 44px 56px;

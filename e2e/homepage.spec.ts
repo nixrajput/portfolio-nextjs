@@ -157,6 +157,24 @@ async function rest(page: Page) {
   return last;
 }
 
+// html scrolls smoothly, and WebKit stops half way when the script of the hash asks for that again.
+for (const id of ["about", "projects", "services", "contact"]) {
+  test(`a link to #${id} arrives there`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/#${id}`);
+    // Longer than the script of the hash polls.
+    await page.waitForTimeout(3200);
+    await rest(page);
+    // How far the section is from its place. The end of the page is as far as it gets.
+    const off = await page.locator(`#${id}`).evaluate((el) => {
+      const by = el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).scrollMarginTop);
+      const left = document.documentElement.scrollHeight - innerHeight - scrollY;
+      return left < 2 && by > 0 ? 0 : Math.round(by);
+    });
+    expect(Math.abs(off)).toBeLessThan(3);
+  });
+}
+
 // Ruling 29: the browser returns the visitor, and the script does not jump to the section.
 test("a reload with a hash keeps the place", async ({ page }) => {
   await page.goto("/#projects");

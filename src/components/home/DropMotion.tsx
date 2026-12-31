@@ -236,8 +236,8 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // What the visitor reads after the drop. styles/about.css also lifts the next section with motion,
-    // so the height of the drop alone does not tell how far this moves.
+    // What the visitor reads after the drop. styles/drop.css also moves it down with motion, so the
+    // height of the drop alone does not tell how far this moves.
     const content = () =>
       el.nextElementSibling!.querySelector(".wrap")!.getBoundingClientRect().top;
     // The place before the change: it cannot be read after it.

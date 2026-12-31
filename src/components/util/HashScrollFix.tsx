@@ -28,7 +28,8 @@ export function HashScrollFix() {
       if (window.moved) return clearInterval(timer);
       const el = document.getElementById(id);
       if (el) {
-        el.scrollIntoView({ behavior: "auto", block: "start" });
+        // Not "auto": that is the smooth scroll of html, and WebKit stops half way on the next tick.
+        el.scrollIntoView({ behavior: "instant", block: "start" });
         const top = Math.round(el.getBoundingClientRect().top);
         if (Math.abs(top - lastTop) < 2) stableTicks += 1;
         else stableTicks = 0;

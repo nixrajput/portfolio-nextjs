@@ -72,6 +72,10 @@
   }
   /* Paper gets the calm band: motion is for screens only. */
   @media screen {
+    /* The wave hangs into what follows while it passes, whichever section that is. */
+    .live #drop + * {
+      margin-top: calc(100lvh - 100svh + var(--skirt) * 0.72);
+    }
     .live .drop {
       height: 265svh;
     }

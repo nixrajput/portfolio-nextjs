@@ -342,6 +342,23 @@ async function expectCalm(page: Page) {
   await expect(page.locator(DOT).first()).toHaveCSS("opacity", "1");
 }
 
+// The wave hangs below the section: what follows leaves room for it, whichever it is.
+test("whatever follows the drop stays clear of its wave", async ({ page }) => {
+  await open(page);
+  const room = () =>
+    page.locator("#drop").evaluate((drop) => {
+      const skirt = Math.min(Math.max(innerWidth * 0.11, 64), 168);
+      const top = drop.nextElementSibling!.getBoundingClientRect().top;
+      return top - drop.getBoundingClientRect().bottom - skirt * 0.72;
+    });
+  expect(await room()).toBeGreaterThan(-1);
+  // As with "About" switched off, and then with everything off.
+  for (const rest of ["#about", "main > section:not(#hero, #drop)"]) {
+    await page.evaluate((all) => document.querySelectorAll(all).forEach((el) => el.remove()), rest);
+    expect(await room(), `without ${rest}`).toBeGreaterThan(-1);
+  }
+});
+
 test.describe("in the middle of section 2", () => {
   test("a reload keeps the place and paints the drop", async ({ page }) => {
     await open(page);

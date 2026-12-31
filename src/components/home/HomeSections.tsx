@@ -60,7 +60,7 @@ export function HomeSections({ data }: { data: HomeData }) {
         work={show("projects")}
       />
 
-      {/* Directly before About: styles/about.css lifts the section that follows the drop. */}
+      {/* styles/drop.css keeps what follows clear of the wave. */}
       {tagline && <Drop text={tagline} />}
 
       {show("about") && <About n={n("about")} profile={profile} />}

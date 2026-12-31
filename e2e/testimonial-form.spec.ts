@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test("testimonial form page loads", async ({ page }) => {
   await page.goto("/testimonials/new");
@@ -58,3 +58,55 @@ test("the dialog of the home page shows the whole form", async ({ page }) => {
   await expect(dialog.getByLabel(/name/i).first()).toBeVisible();
   await expect(dialog.getByRole("button", { name: /submit testimonial/i })).toBeEnabled();
 });
+
+// The form of the dialog is a chunk of its own, and a chunk can be slow or missing.
+const CHUNKS = "**/_next/static/chunks/**";
+const share = (page: Page) => page.getByRole("button", { name: "Share your experience" });
+
+test("the button says that it is busy until the form is there", async ({ page }) => {
+  await page.goto("/");
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(CHUNKS, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await share(page).click();
+  await expect(share(page)).toHaveAttribute("aria-busy", "true");
+  await share(page).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  release();
+  await expect(page.getByRole("dialog").getByLabel(/your name/i)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page.locator("#testimonials [aria-busy]")).toHaveCount(0);
+});
+
+test("a form that cannot load leads to the page with the same form", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.route(CHUNKS, (route) => route.abort());
+  // The early load starts here and fails.
+  await share(page).focus();
+  await page.waitForTimeout(500);
+  expect(errors).toEqual([]);
+
+  await share(page).click();
+  await expect(page).toHaveURL(/\/testimonials\/new$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/share your experience/i);
+});
+
+for (const way of ["Escape", "the close button"]) {
+  test(`the focus goes back to the button after ${way}`, async ({ page }) => {
+    await page.goto("/");
+    await share(page).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel(/your name/i)).toBeVisible();
+    if (way === "Escape") await page.keyboard.press("Escape");
+    else await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(share(page)).toBeFocused();
+  });
+}
