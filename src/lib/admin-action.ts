@@ -20,6 +20,17 @@ export function read<T extends z.ZodType>(schema: T, input: unknown): z.output<T
   });
 }
 
+/** Parses only what the input has. The schema alone also fills in defaults for missing fields. */
+export function readChanges<T extends z.ZodObject>(
+  schema: T,
+  input: Partial<z.output<T>>,
+): Partial<z.output<T>> {
+  const all = Object.entries(read(schema.partial(), input));
+  return Object.fromEntries(
+    all.filter(([key]) => input[key as keyof typeof input] !== undefined),
+  ) as Partial<z.output<T>>;
+}
+
 const isTaken = (error: unknown) =>
   (error as { cause?: { code?: string; table_name?: string } })?.cause?.code === "23505" &&
   (error as { cause: { table_name?: string } }).cause.table_name === "projects";

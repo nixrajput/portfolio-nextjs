@@ -37,24 +37,25 @@ import {
   type ReorderInput,
 } from "@/lib/schemas";
 import { auth } from "@/auth";
-import { attempt, read } from "@/lib/admin-action";
+import { attempt, read, readChanges } from "@/lib/admin-action";
 import { InvalidError, SignedOutError, type ActionResult } from "@/lib/admin-error";
 import { putBack, takeOut } from "@/lib/undo";
 import { revalidatePortfolio } from "@/lib/revalidate";
 import { revalidatePath } from "next/cache";
 import { isAllowedImageHost } from "@/lib/image-hosts";
-import { mustExist, saveOrder } from "@/lib/orders";
+import { saveChanges, saveOrder } from "@/lib/orders";
 
 async function requireAdmin() {
   const session = await auth();
   if (!session?.user) throw new SignedOutError();
 }
 
+// Every update writes only the fields that its input has, so a change made elsewhere stays.
+
 // ---------- Profile (singleton row) ----------
-export async function updateProfile(input: ProfileInput): Promise<ActionResult> {
+export async function updateProfile(input: Partial<ProfileInput>): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    const data = read(profileInsertSchema, input);
     // Profile is a singleton, but its serial id drifts after a reseed — so target
     // the existing row by its actual id (or insert if the table is empty) rather
     // than assuming id=1.
@@ -62,10 +63,10 @@ export async function updateProfile(input: ProfileInput): Promise<ActionResult> 
     if (existing) {
       await db
         .update(profile)
-        .set({ ...data, updatedAt: new Date() })
+        .set({ ...readChanges(profileInsertSchema, input), updatedAt: new Date() })
         .where(eq(profile.id, existing.id));
     } else {
-      await db.insert(profile).values(data);
+      await db.insert(profile).values(read(profileInsertSchema, input));
     }
     revalidatePortfolio();
   });
@@ -137,20 +138,14 @@ export async function createProject(input: ProjectInput): Promise<ActionResult> 
   });
 }
 
-/** Writes only the fields that the input has, so a change made elsewhere since then stays. */
 export async function updateProject(
   id: number,
   input: Partial<ProjectInput>,
 ): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    const all = Object.entries(read(projectInsertSchema.partial(), input));
-    // The schema also fills in defaults for the fields that are missing.
-    const given = all.filter(([key]) => input[key as keyof ProjectInput] !== undefined);
-    const data = await withCleanArt(Object.fromEntries(given) as Partial<ProjectInput>);
-    mustExist(
-      await db.update(projects).set(data).where(eq(projects.id, id)).returning({ id: projects.id }),
-    );
+    const data = await withCleanArt(readChanges(projectInsertSchema, input));
+    await saveChanges(projects, id, data);
     revalidatePortfolio();
   });
 }
@@ -182,16 +177,13 @@ export async function createExperience(input: ExperienceInput): Promise<ActionRe
   });
 }
 
-export async function updateExperience(id: number, input: ExperienceInput): Promise<ActionResult> {
+export async function updateExperience(
+  id: number,
+  input: Partial<ExperienceInput>,
+): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    mustExist(
-      await db
-        .update(experiences)
-        .set(read(experienceInsertSchema, input))
-        .where(eq(experiences.id, id))
-        .returning({ id: experiences.id }),
-    );
+    await saveChanges(experiences, id, readChanges(experienceInsertSchema, input));
     revalidatePortfolio();
   });
 }
@@ -223,16 +215,10 @@ export async function createSkill(input: SkillInput): Promise<ActionResult> {
   });
 }
 
-export async function updateSkill(id: number, input: SkillInput): Promise<ActionResult> {
+export async function updateSkill(id: number, input: Partial<SkillInput>): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    mustExist(
-      await db
-        .update(skills)
-        .set(read(skillInsertSchema, input))
-        .where(eq(skills.id, id))
-        .returning({ id: skills.id }),
-    );
+    await saveChanges(skills, id, readChanges(skillInsertSchema, input));
     revalidatePortfolio();
   });
 }
@@ -264,16 +250,13 @@ export async function createService(input: ServiceInput): Promise<ActionResult> 
   });
 }
 
-export async function updateService(id: number, input: ServiceInput): Promise<ActionResult> {
+export async function updateService(
+  id: number,
+  input: Partial<ServiceInput>,
+): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    mustExist(
-      await db
-        .update(services)
-        .set(read(serviceInsertSchema, input))
-        .where(eq(services.id, id))
-        .returning({ id: services.id }),
-    );
+    await saveChanges(services, id, readChanges(serviceInsertSchema, input));
     revalidatePortfolio();
   });
 }
@@ -305,16 +288,13 @@ export async function createSocialLink(input: SocialLinkInput): Promise<ActionRe
   });
 }
 
-export async function updateSocialLink(id: number, input: SocialLinkInput): Promise<ActionResult> {
+export async function updateSocialLink(
+  id: number,
+  input: Partial<SocialLinkInput>,
+): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    mustExist(
-      await db
-        .update(socialLinks)
-        .set(read(socialLinkInsertSchema, input))
-        .where(eq(socialLinks.id, id))
-        .returning({ id: socialLinks.id }),
-    );
+    await saveChanges(socialLinks, id, readChanges(socialLinkInsertSchema, input));
     revalidatePortfolio();
   });
 }
@@ -353,20 +333,14 @@ export async function createFundingLink(input: FundingLinkInput): Promise<Action
 
 export async function updateFundingLink(
   id: number,
-  input: FundingLinkInput,
+  input: Partial<FundingLinkInput>,
 ): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    const data = read(fundingLinkInsertSchema, input);
+    const data = readChanges(fundingLinkInsertSchema, input);
     await db.transaction(async (tx) => {
       if (data.primary) await tx.update(fundingLinks).set({ primary: false });
-      mustExist(
-        await tx
-          .update(fundingLinks)
-          .set(data)
-          .where(eq(fundingLinks.id, id))
-          .returning({ id: fundingLinks.id }),
-      );
+      await saveChanges(fundingLinks, id, data, tx);
     });
     revalidatePortfolio();
   });
@@ -399,16 +373,10 @@ export async function createFaq(input: FaqInput): Promise<ActionResult> {
   });
 }
 
-export async function updateFaq(id: number, input: FaqInput): Promise<ActionResult> {
+export async function updateFaq(id: number, input: Partial<FaqInput>): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    mustExist(
-      await db
-        .update(faqs)
-        .set(read(faqInsertSchema, input))
-        .where(eq(faqs.id, id))
-        .returning({ id: faqs.id }),
-    );
+    await saveChanges(faqs, id, readChanges(faqInsertSchema, input));
     revalidatePortfolio();
   });
 }
@@ -440,16 +408,13 @@ export async function createTagline(input: TaglineInput): Promise<ActionResult> 
   });
 }
 
-export async function updateTagline(id: string, input: TaglineInput): Promise<ActionResult> {
+export async function updateTagline(
+  id: string,
+  input: Partial<TaglineInput>,
+): Promise<ActionResult> {
   return attempt(async () => {
     await requireAdmin();
-    mustExist(
-      await db
-        .update(taglines)
-        .set(read(taglineInsertSchema, input))
-        .where(eq(taglines.id, id))
-        .returning({ id: taglines.id }),
-    );
+    await saveChanges(taglines, id, readChanges(taglineInsertSchema, input));
     revalidatePortfolio();
   });
 }

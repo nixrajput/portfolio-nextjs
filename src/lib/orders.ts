@@ -8,6 +8,18 @@ export function mustExist(rows: unknown[]): void {
   if (!rows.length) throw new GoneError();
 }
 
+/** Writes the given fields of one record. */
+export async function saveChanges(
+  table: PgTable & { id: AnyPgColumn },
+  id: number | string,
+  data: object,
+  on: Pick<typeof db, "update"> = db,
+): Promise<void> {
+  // Nothing changed. Drizzle refuses an update without fields.
+  if (!Object.keys(data).length) return;
+  mustExist(await on.update(table).set(data).where(eq(table.id, id)).returning({ id: table.id }));
+}
+
 /** Writes all places or none: one unknown id takes everything back. */
 export async function saveOrder(
   table: PgTable & { id: AnyPgColumn; order: AnyPgColumn },
