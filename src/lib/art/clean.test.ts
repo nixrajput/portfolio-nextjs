@@ -314,6 +314,35 @@ test("keeps the plain forms of a reference, a filter, a dash and an octave", () 
   expect(svg).toContain('stroke-dasharray="1 7"');
 });
 
+const SIZES =
+  "This SVG sets sizes or positions in its styles. Export it with presentation attributes instead of CSS.";
+
+test.each([
+  ["a rectangle", `<style>rect{width:9px;height:9px}</style><rect/>`],
+  ["a circle", `<style>.a{R:4px}</style><circle class="a"/>`],
+  ["a path in a style attribute", `<path style="fill:red;d:path('M0 0h9')"/>`],
+  ["a part with another value in its attribute", `<rect width="4" style="width:9px"/>`],
+  ["a part without the attribute", `<ellipse style="rx:9px;ry:9px"/>`],
+  ["a use", `<use href="#a" style="x:9px"/>`],
+  ["every part", `<style>*{cx:9px}</style>`],
+  ["one of two selectors", `<style>svg,g>#a{y:9px}</style><rect id="a"/>`],
+  ["an inner drawing", `<style>svg{width:9px}</style><svg/>`],
+  ["a rule for wide screens", `<style>@media (min-width:9px){rect{height:9px}}</style><rect/>`],
+  ["a motion", `<style>@keyframes k{to{r:9px}}</style>`],
+])("refuses a size or a position in the style of %s", (_, inside) =>
+  expect(() => cleanSvg(wrap(inside + shape))).toThrow(SIZES),
+);
+
+test("drops a size in a style that changes nothing in the drawing", () => {
+  const svg = cleanSvg(
+    `<svg viewBox="0 0 9 9" id="a" class="b" style="width:100%;height:auto"><style>svg,#a,.b{width:24px;fill:red}.unused{r:9px}text{x:9px}</style>` +
+      `<rect width="4" height="4px" style="width:4px;height:4 !important;x:0;fill:red"/><g style="width:9px"/><text>a</text></svg>`,
+  );
+  expect(plain(svg)).toContain(
+    '<style>svg,#a,.b{fill:red}.unused{}text{}</style><rect width="4" height="4px" style="fill:red"/><g/>',
+  );
+});
+
 test("drops what a drawing does not need or what the count cannot see", () => {
   const svg = cleanSvg(
     wrap(
@@ -437,6 +466,35 @@ test("keeps a large drawing that a program wraps in a clip path", () => {
   expect(svg.match(/<path/g)).toHaveLength(500);
 });
 
+test.each(["head", "body", "title", "images", "location"])(
+  "keeps the id %s, which is also a name of the page",
+  (id) => {
+    const svg = cleanSvg(
+      wrap(
+        `<style>#${id}{opacity:.5}</style><linearGradient id="${id}"/><rect fill="url(#${id})"/><use href="#${id}"/>`,
+      ),
+    );
+    const own = `${markOf(svg)}-${id}`;
+    expect(svg).toContain(` id="${own}"`);
+    expect(svg).toContain(`fill="url(#${own})"`);
+    expect(svg).toContain(`<use href="#${own}"/>`);
+    expect(svg).toContain(`<style>#${own}:where(`);
+  },
+);
+
+test("lets no name and no bare id through, so no part stands in for a part of the page", () => {
+  const names = ["body", "head", "title", "cookie", "getElementById", "s0000000a-body", "x"];
+  const svg = cleanSvg(
+    wrap(
+      `<form name="body" id="head"><input name="attributes"/></form><g NAME="title" x:name="body">${shape}</g>` +
+        names.map((n) => `<g name="${n}" id="${n}"><rect name="${n}"/></g>`).join(""),
+    ),
+  );
+  expect(svg).not.toMatch(/name=|<form|<input/i);
+  const ids = [...inline(svg).querySelectorAll("[id]")].map((el) => el.id);
+  expect(ids).toEqual(names.map((n) => `${markOf(svg)}-${n}`));
+});
+
 test("keeps a link whose prefix has another name than xlink", () => {
   const svg = cleanSvg(
     `<svg viewBox="0 0 9 9" xmlns:x="http://www.w3.org/1999/xlink"><linearGradient id="a"/><linearGradient id="b" x:href="#a"/>${shape}</svg>`,
@@ -520,6 +578,19 @@ test("cleaning twice changes nothing, so a saved drawing keeps its text", () => 
         `<linearGradient id="g"/><g class="a"><rect class="b"/></g><text>a &amp; b &lt; c</text>`,
     ),
   );
+  expect(cleanSvg(once)).toBe(once);
+});
+
+test.each([
+  ["an attribute that is only a comment", `<rect fill="/**/"/>`],
+  ["comments around a value", `<rect fill="/**/red/**/" transform="/**/scale(2)/**/"/>`],
+  ["a line separator at the edge of a value", `<rect style="fill:&#x2028;red&#x2029;"/>`],
+  [
+    "control characters at the edges",
+    `<rect fill="&#1;red&#1;" class="&#1;a"/><style>&#1;.a{fill:&#1;red}</style>`,
+  ],
+])("cleaning twice keeps the text and the prefix: %s", (_, inside) => {
+  const once = cleanSvg(wrap(inside + shape));
   expect(cleanSvg(once)).toBe(once);
 });
 
@@ -607,6 +678,27 @@ test("the text is well-formed XML too, because icons are stored as files", () =>
   expect(file.querySelector("parsererror")).toBeNull();
   expect(file.documentElement.namespaceURI).toBe("http://www.w3.org/2000/svg");
   expect(svg).toContain(` href="#${markOf(svg)}-a"`);
+});
+
+test("takes control characters out, and keeps tabs and line breaks", () => {
+  const svg = cleanSvg(
+    wrap(
+      `<text aria-label="a&#1;b&#x1F;c\u0002d">a&#1;b&#0008c&#x0b;d\u0003e&#127;f&#xFFFE;g\tb\nc&#9;d&#10;e&#100;f<![CDATA[\u0004]]></text>`,
+    ),
+  );
+  expect(svg).toContain('aria-label="a b c d">a b c d e f g\tb\nc\td\nedf </text>');
+  const file = new DOMParser().parseFromString(svg, "image/svg+xml");
+  expect(file.querySelector("parsererror")).toBeNull();
+});
+
+test("a control character hides no reference and no address", () => {
+  for (const one of ["\u0001", "&#1;", "&#x1;", "&#12;"]) {
+    expect(cleanSvg(wrap(`<rect fill="url${one}(//x.test/a)"/>`))).toContain('fill="url (');
+    expect(() => cleanSvg(wrap(`<style>rect{fill:u${one}rl(//x.test/a)}</style>${shape}`))).toThrow(
+      SvgError,
+    );
+    expect(cleanSvg(wrap(`<use href="java${one}script:alert(1)"/>${shape}`))).not.toMatch(/script/);
+  }
 });
 
 test("refuses more than 50 KB, text that is not SVG, and an SVG without viewBox", () => {
