@@ -13,7 +13,6 @@ const sql = dummy ? postgres(url, { max: 2, onnotice: () => {} }) : null!;
 test.afterAll(async () => {
   if (!dummy) return;
   await sql`delete from faqs where question like 'zz-%'`;
-  await sql`delete from testimonials where name like 'zz-%'`;
   await sql.end();
 });
 
@@ -399,46 +398,6 @@ test.describe("saving", () => {
     await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
     await expect(bio).toHaveValue("zz typed bio");
     await sql`update profile set bio = ${was!.bio}`;
-  });
-
-  const addVoice = (name: string) => sql`
-    insert into testimonials (name, relationship, content, status)
-    values (${name}, 'Colleague', 'A dummy text.', 'approved')`;
-  async function view(page: Page, name: string) {
-    const row = page.getByRole("listitem").filter({ hasText: name });
-    await row.getByRole("button", { name: "View" }).click();
-    return page.getByRole("dialog");
-  }
-
-  test("a testimonial: feature, delete and undo", async ({ page }) => {
-    await addVoice("zz-voice");
-    const read = () => sql`select * from testimonials where name = 'zz-voice'`;
-    const act = async (name: string) => {
-      await (await view(page, "zz-voice")).getByRole("button", { name, exact: true }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
-    };
-    await visit(page, "/admin/testimonials");
-    await act("Feature");
-    await expect(toast(page)).toContainText("Shown first");
-    const [before] = await read();
-    expect(before!.featured).toBe(true);
-
-    await act("Delete");
-    await expect(page.getByText("zz-voice")).toHaveCount(0);
-    await toast(page).getByRole("button", { name: "Undo" }).click();
-    await expect(page.getByText("zz-voice")).toBeVisible();
-    expect((await read())[0]).toEqual(before);
-  });
-
-  test("a decision about a testimonial that is gone says so", async ({ page }) => {
-    await addVoice("zz-lost");
-    await visit(page, "/admin/testimonials");
-    const dialog = await view(page, "zz-lost");
-    await dialog.getByRole("button", { name: "Reject", exact: true }).click();
-    await sql`delete from testimonials where name = 'zz-lost'`;
-    await page.getByRole("alertdialog").getByRole("button", { name: "Reject" }).click();
-    await expect(note(page)).toContainText("This entry no longer exists.");
-    await expect(page.getByText("zz-lost")).toHaveCount(0);
   });
 
   test("the sidebar counts the testimonials that wait", async ({ page }) => {

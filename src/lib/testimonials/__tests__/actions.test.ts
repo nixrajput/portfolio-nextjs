@@ -53,6 +53,7 @@ import { revalidatePortfolio } from "@/lib/revalidate";
 import {
   approveTestimonial,
   rejectTestimonial,
+  waitTestimonial,
   deleteTestimonial,
   toggleFeatured,
   reorderTestimonials,
@@ -107,6 +108,17 @@ describe("approveTestimonial", () => {
 
   it("rejects invalid UUID", async () => {
     await expect(approveTestimonial("not-a-uuid")).resolves.toMatchObject({ kind: "invalid" });
+  });
+});
+
+describe("waitTestimonial", () => {
+  it("puts it back to pending, only for an admin", async () => {
+    mockAuth.mockResolvedValue(null);
+    await expect(waitTestimonial(VALID_UUID)).resolves.toMatchObject({ kind: "signed-out" });
+    expect(mockUpdate).not.toHaveBeenCalled();
+    mockAuth.mockResolvedValue(authedSession());
+    await waitTestimonial(VALID_UUID);
+    expect(mockSet).toHaveBeenCalledWith({ status: "pending" });
   });
 });
 

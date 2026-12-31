@@ -96,7 +96,7 @@ export type SubmitTestimonialInput = z.infer<typeof submitTestimonialSchema>;
 
 export const moderateTestimonialSchema = z.object({
   id: z.uuid(),
-  action: z.enum(["approve", "reject", "delete", "feature", "unfeature"]),
+  action: z.enum(["approve", "reject", "wait", "delete", "feature", "unfeature"]),
 });
 
 export const reorderTestimonialsSchema = z.object({

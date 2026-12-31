@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { projects as projectsTable, type Project } from "@/db/schema";
+import { githubCache, projects as projectsTable, type Project } from "@/db/schema";
 import { getCachedRepoData, readCachedRepo, type CachedRepoStats } from "@/lib/github-cache";
 import { projectInsertSchema, type GithubRepo } from "@/lib/schemas";
 import type { Picture } from "@/lib/art/kind";
@@ -128,4 +128,18 @@ export async function getStoredProject(repo: string): Promise<MergedProject | nu
   if (!row) return null;
   const slug = slugOf(row);
   return withStats([row], new Map([[slug, await readCachedRepo(slug)]]))[0]!;
+}
+
+/** For the admin panel: every project, the hidden ones too, with what the database holds. */
+export async function getStoredProjects(): Promise<MergedProject[]> {
+  const [all, stats] = await Promise.all([
+    db.select().from(projectsTable),
+    db.select().from(githubCache),
+  ]);
+  const hidden = new Set(all.filter((p) => p.hidden).map((p) => p.id));
+  // mergeProjects leaves hidden rows out, so the flag comes back after it.
+  return withStats(
+    all.map((p) => ({ ...p, hidden: false })),
+    new Map(stats.map((row) => [`${OWNER}/${row.repo}`, { ...row, htmlUrl: null }])),
+  ).map((p) => ({ ...p, hidden: hidden.has(p.id) }));
 }
