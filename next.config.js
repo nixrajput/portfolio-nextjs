@@ -87,6 +87,9 @@ const nextConfig = {
     ];
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    // 512 fits the About portrait on a desktop, which would else get the 640 file.
+    imageSizes: [32, 48, 64, 96, 128, 256, 384, 512],
     // 90 for the About portrait: it renders large enough that the default 75 shows artefacts.
     qualities: [75, 90],
     remotePatterns: [

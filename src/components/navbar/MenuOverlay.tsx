@@ -254,7 +254,7 @@ export function MenuOverlay({
                     key={s.url}
                     className="link wet"
                     href={s.url}
-                    {...(s.url.startsWith("http")
+                    {...(s.url.startsWith("http") && s.platform.toLowerCase() !== "email"
                       ? { target: "_blank", rel: "noopener noreferrer" }
                       : {})}
                   >

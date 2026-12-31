@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "check:spell": "cspell --no-progress \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\" \"*.md\"",
-    "check:routes": "node scripts/check-routes.mjs",
+    "check:routes": "node scripts/check-art-trace.mjs && node scripts/check-routes.mjs",
     "check:vitals": "node scripts/check-vitals.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
