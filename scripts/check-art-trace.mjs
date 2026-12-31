@@ -2,7 +2,7 @@
 // missing drawing would show in production alone.
 import { readFileSync } from "node:fs";
 
-const ROUTES = ["page", "art/[repo]/route", "admin/projects/page"];
+const ROUTES = ["page", "art/[repo]/route", "admin/projects/page", "admin/projects/[repo]/page"];
 const FILES = ["public/art/siphon.svg", "public/art/kinds/cli.svg"];
 
 const missing = ROUTES.flatMap((route) => {

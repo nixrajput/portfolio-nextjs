@@ -29,12 +29,16 @@ describe("admin pages without a session", () => {
   it("finds the pages", () => {
     expect(pages).toContain("page.tsx");
     expect(pages).toContain("testimonials/page.tsx");
+    expect(pages).toContain("projects/[repo]/page.tsx");
   });
 
   it.each(pages)("%s goes to /login and runs no query", async (file) => {
     auth.mockResolvedValue(null);
     const { default: Page } = await import(join(__dirname, file));
-    const props = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
+    const props = {
+      params: Promise.resolve({ repo: "siphon" }),
+      searchParams: Promise.resolve({}),
+    };
 
     await expect((async () => Page(props))()).rejects.toMatchObject({
       digest: expect.stringMatching(/^NEXT_REDIRECT;\w+;\/login;/),

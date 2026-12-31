@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { Num } from "@/components/motion/Num";
 import { ExternalLink, GitFork, Maximize2, Star } from "lucide-react";
 import ProjectArt from "@/components/art/ProjectArt";
@@ -78,10 +79,19 @@ export function Acts({ project, className }: { project: ProjectView; className: 
 /* The share of the card that the picture takes, in twelfths, from 1080 px on. */
 const ART_SHARE: Record<number, number> = { 4: 4, 5: 5, 7: 3.7, 12: 5.8 };
 
-/** A top pick. width is its share of the row in twelfths, from slots(). */
-export function PickCard({ project, width }: { project: ProjectView; width: number }) {
+/**
+ * A top pick. width is its share of the row in twelfths, from slots(). The admin panel gives its own
+ * tools as children, and its own classes and handlers.
+ */
+export function PickCard({
+  project,
+  width,
+  className = "lit rise",
+  children,
+  ...rest
+}: { project: ProjectView; width: number } & ComponentProps<"article">) {
   return (
-    <article className={`pick lit rise w${width}`} data-card={project.repo}>
+    <article className={`pick ${className} w${width}`} data-card={project.repo} {...rest}>
       <ProjectArt
         picture={project.picture}
         title={project.title}
@@ -93,7 +103,7 @@ export function PickCard({ project, width }: { project: ProjectView; width: numb
         <Counts project={project} />
         {project.description && <p className="soft">{project.description}</p>}
         <Tags project={project} max={5} />
-        <Acts project={project} className="btn sm wet" />
+        {children ?? <Acts project={project} className="btn sm wet" />}
       </div>
     </article>
   );

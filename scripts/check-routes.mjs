@@ -133,6 +133,8 @@ await group("icons and opengraph image serve real bytes of the right type", asyn
 // Next renders a page beside its layout, so a redirect in the layout alone still sends the page's
 // data. Each gate that fires leaves one redirect row in the payload, whatever the page holds.
 const adminDir = new URL("../src/app/admin/", import.meta.url);
+// A folder like [repo] needs a value that has a page in every database. Each new one goes in here.
+const SAMPLES = { "[repo]": "new" };
 const adminPages = readdirSync(adminDir, { recursive: true, encoding: "utf8" })
   .filter((file) => basename(file) === "page.tsx")
   .map((file) => ["admin", ...file.split(sep).slice(0, -1)]);
@@ -144,8 +146,17 @@ await group(
   `all ${adminPages.length} admin pages redirect anonymous requests themselves`,
   async () => {
     if (adminPages.length === 0) fail("found no page.tsx under src/app/admin");
-    for (const segments of adminPages) {
-      const path = `/${segments.join("/")}`;
+    for (const folders of adminPages) {
+      const unknown = folders.find((name) => /[[(@]/.test(name) && !SAMPLES[name]);
+      if (unknown) {
+        fail(`${folders.join("/")}: add a value for ${unknown} to SAMPLES`);
+        continue;
+      }
+      const path = `/${folders.map((name) => SAMPLES[name] ?? name).join("/")}`;
+      // In a router state tree, a folder with a value is [name, value, "d"].
+      const segments = folders.map((name) =>
+        SAMPLES[name] ? [name.slice(1, -1), SAMPLES[name], "d"] : name,
+      );
 
       // A real 307 when no Suspense boundary stands above the layout, else both redirects in a 200.
       const res = await fetch(`${base}${path}`, { redirect: "manual" });

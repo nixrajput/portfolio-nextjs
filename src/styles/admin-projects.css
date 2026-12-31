@@ -1,0 +1,571 @@
+@layer theme, base, components, utilities;
+
+/* The projects pages of the admin panel: the list, the editor and its picker for pictures. */
+@layer components {
+  /* Search and filter */
+  .admin .tools2 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+  .admin .find {
+    position: relative;
+    flex: 1 1 220px;
+    max-width: 340px;
+  }
+  .admin .find .i {
+    position: absolute;
+    left: 15px;
+    top: 15px;
+    font-size: 18px;
+    color: var(--soft);
+    pointer-events: none;
+  }
+  .admin .find .in {
+    padding-left: 42px;
+    border-radius: 99px;
+  }
+  .admin .seg {
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .admin .seg .opt {
+    padding: 0 15px;
+  }
+  .admin .seg .opt small {
+    margin-left: 7px;
+    font: inherit;
+    opacity: 0.8;
+  }
+  .admin .order-hint {
+    margin-bottom: 12px;
+  }
+  .admin .list-part + .list-part {
+    margin-top: 44px;
+  }
+  .admin .list-part > header {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+  .admin .list-part > header p {
+    color: var(--soft);
+  }
+  .admin .sets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    align-items: center;
+  }
+  .admin .ends {
+    display: flex;
+  }
+
+  /* The cards of the site. Only their buttons make room for his switches and tools. */
+  .admin .mine {
+    margin: 0;
+  }
+  .admin .mine > .pick {
+    overflow: hidden;
+  }
+  .admin .mine .acts {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding-top: 16px;
+  }
+  .admin .mine .hand {
+    margin: 0 -10px 0 auto;
+  }
+  .admin .mine .w7 .txt > .soft {
+    -webkit-line-clamp: 3;
+  }
+  @media (min-width: 700px) and (max-width: 1279px) {
+    .admin .mine {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .admin .mine > .pick.pick {
+      grid-column: auto;
+    }
+  }
+
+  /* Plain rows have no box, only lines, as the list of projects on the site. */
+  .admin .rows2 {
+    border-top: 1px solid var(--border-color);
+  }
+  .admin .it {
+    position: relative;
+    display: grid;
+    grid-template:
+      "grip pic main ends" auto "grip pic sets sets" auto / 40px 104px minmax(0, 1fr)
+      auto;
+    align-items: center;
+    gap: 0 16px;
+    padding: 12px 8px 12px 0;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .admin .it .hand {
+    display: contents;
+  }
+  .admin .it .grip {
+    grid-area: grip;
+    width: 40px;
+  }
+  .admin .it .pic {
+    grid-area: pic;
+  }
+  .admin .it .main {
+    grid-area: main;
+    min-width: 0;
+  }
+  .admin .it :is(.sets, .mover) {
+    grid-area: sets;
+  }
+  .admin .it .ends {
+    grid-area: ends;
+  }
+  .admin .it[data-lifted="true"] .sets {
+    display: none;
+  }
+  .admin .it .main b {
+    font: var(--t-name);
+    overflow-wrap: anywhere;
+  }
+  .admin .it .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    align-items: center;
+  }
+  .admin .it .sub {
+    font: var(--t-help);
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+  .admin .it .art {
+    height: 68px;
+    border-radius: var(--r1);
+  }
+  .admin :is(.it, .cell, .look-art) .art > svg {
+    inset: 0;
+    height: 100%;
+  }
+  .admin .it .plain {
+    padding: 6px;
+  }
+  .admin .it .plain strong {
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+  .admin .it .plain span {
+    display: none;
+  }
+  .admin .it.off :is(.pic, .main b) {
+    opacity: 0.62;
+  }
+  @media (hover: hover) {
+    .admin .it:not([data-lifted="true"]):hover {
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--brand-mid) 8%, transparent) 12% 88%,
+        transparent
+      );
+    }
+  }
+  @media (min-width: 900px) and (max-width: 1023px), (min-width: 1180px) {
+    .admin .it {
+      grid-template: "grip pic main sets ends" auto / 40px 104px minmax(0, 1fr) auto auto;
+    }
+  }
+  @media (max-width: 559px) {
+    .admin .it {
+      grid-template:
+        "grip pic main main" auto "grip sets sets sets" auto "grip ends ends ends" auto / 30px 78px minmax(
+          0,
+          1fr
+        )
+        auto;
+      gap: 2px 11px;
+      padding-right: 0;
+    }
+    .admin .it .grip {
+      width: 30px;
+    }
+    .admin .it .art {
+      height: 54px;
+    }
+    .admin .it .sets {
+      gap: 14px;
+    }
+    .admin .it .ends {
+      justify-self: end;
+    }
+  }
+  /* Wide screens: the list stands beside the top picks. */
+  @media (min-width: 1800px) {
+    .admin .halves {
+      display: grid;
+      grid-template-columns: minmax(0, 1.62fr) minmax(560px, 1fr);
+      gap: 0 40px;
+      align-items: start;
+    }
+    .admin .halves > .list-part {
+      margin-top: 0;
+    }
+    .admin .halves .it {
+      grid-template:
+        "grip pic main ends" auto "grip pic sets sets" auto / 40px 104px minmax(0, 1fr)
+        auto;
+    }
+  }
+
+  /* The editor, with the card beside it */
+  .admin .edit {
+    display: grid;
+    gap: 28px 40px;
+    align-items: start;
+  }
+  .admin .edit > form {
+    display: grid;
+    gap: 26px;
+    min-width: 0;
+  }
+  @media (min-width: 1180px) {
+    .admin .edit {
+      grid-template-columns: minmax(0, 1fr) minmax(420px, 0.82fr);
+    }
+    .admin .look-side {
+      position: sticky;
+      top: calc(var(--bar) + 24px);
+    }
+  }
+  .admin .set {
+    display: grid;
+    gap: 18px;
+  }
+  .admin .set + .set {
+    border-top: 1px solid var(--border-color);
+    padding-top: 26px;
+  }
+  .admin .pair {
+    display: grid;
+    gap: 18px;
+  }
+  @media (min-width: 620px) {
+    .admin .pair {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .admin .kinds {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .admin .kinds .opt {
+    padding: 0 14px;
+  }
+  .admin .tagbox {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 8px;
+    align-items: center;
+    cursor: text;
+  }
+  .admin .tagbox:focus-within {
+    outline: 2px solid var(--period);
+    outline-offset: -1px;
+    border-color: transparent;
+  }
+  .admin .tagbox input {
+    flex: 1;
+    min-width: 120px;
+    min-height: 34px;
+    padding: 0 6px;
+    border: 0;
+    outline: none;
+    background: none;
+  }
+  .admin .chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: 34px;
+    padding-left: 12px;
+    border-radius: 99px;
+    background: var(--chip-surface);
+    color: var(--accent-on-chip);
+    font: var(--t-ctl);
+    overflow-wrap: anywhere;
+  }
+  .admin .chip button {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 13px;
+  }
+  @media (hover: hover) {
+    .admin .chip button:hover {
+      background: color-mix(in srgb, var(--brand-mid) 22%, transparent);
+    }
+  }
+  @media (pointer: coarse) {
+    .admin .chip {
+      min-height: 44px;
+    }
+    .admin .chip button {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  /* The picker */
+  .admin .picker {
+    border: 1px solid var(--border-color);
+    border-radius: var(--r3);
+    background: var(--surface);
+    padding: 16px;
+    min-width: 0;
+  }
+  .admin .picker > .hint {
+    margin-top: 14px;
+  }
+  .admin .more-art {
+    margin-top: 16px;
+  }
+  .admin .cells {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 16px 12px;
+    margin-top: 16px;
+  }
+  .admin .cell {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    border-radius: 16px;
+    text-align: left;
+    font: var(--t-help);
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+  .admin .cell small {
+    display: block;
+    font: var(--t-help);
+    color: var(--period);
+  }
+  .admin .cell .art {
+    aspect-ratio: 400 / 260;
+    border-radius: 13px;
+    box-shadow: 0 0 0 1px var(--border-color);
+  }
+  .admin .cell[aria-pressed="true"] {
+    color: var(--fg);
+  }
+  .admin .cell[aria-pressed="true"] .art {
+    outline: 3px solid var(--period);
+    outline-offset: 2px;
+  }
+  .admin .cell[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    right: -12px;
+    top: -12px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--brand-fill)
+      url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 12.5l4 4 8-9%27/%3E%3C/svg%3E")
+      center / 16px no-repeat;
+  }
+  @media (hover: hover) {
+    .admin .cell:hover {
+      color: var(--fg);
+    }
+    .admin .cell:hover .art {
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--period) 60%, transparent);
+    }
+  }
+  .admin .put {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    width: 100%;
+    margin-top: 16px;
+    padding: 24px 18px;
+    border: 1.5px dashed var(--edge-line);
+    border-radius: var(--r2);
+    text-align: center;
+  }
+  .admin .put .i {
+    font-size: 26px;
+    color: var(--period);
+    margin-bottom: 4px;
+  }
+  .admin .put b {
+    font: var(--t-name);
+  }
+  .admin .put small {
+    font: var(--t-help);
+    color: var(--soft);
+    max-width: 46ch;
+  }
+  /* The parts of the button are no target of a drag, so it does not flicker between them. */
+  .admin .put > * {
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    .admin .put:hover {
+      border-color: var(--period);
+      background: color-mix(in srgb, var(--brand-mid) 8%, transparent);
+    }
+  }
+  .admin .put.over {
+    border-color: var(--period);
+    background: color-mix(in srgb, var(--brand-mid) 16%, transparent);
+  }
+  .admin .bad .put {
+    border-color: var(--bad);
+  }
+  .admin .or {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .admin .or .in {
+    flex: 1;
+    min-width: 0;
+  }
+  .admin .wrap-or {
+    flex-wrap: wrap;
+  }
+  .admin .wrap-or .in {
+    min-width: 180px;
+  }
+  .admin .load {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 104px;
+    margin-top: 16px;
+    padding: 0 20px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--r2);
+    font: var(--t-name);
+  }
+  .admin .load span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .admin .load small {
+    display: block;
+    font: var(--t-help);
+    color: var(--soft);
+  }
+  .admin .load b {
+    font: var(--t-part);
+    font-variant-numeric: tabular-nums;
+  }
+  .admin .load::before {
+    content: "";
+    position: absolute;
+    inset: -14px 0 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--brand-mid) 26%, var(--sheet));
+    transform: translateY(calc(100% - var(--p, 0) * 100%));
+    -webkit-mask:
+      var(--ripple) 0 0 / 60px 12px repeat-x,
+      linear-gradient(#000 0 0) 0 11px / 100% 100% no-repeat;
+    mask:
+      var(--ripple) 0 0 / 60px 12px repeat-x,
+      linear-gradient(#000 0 0) 0 11px / 100% 100% no-repeat;
+  }
+  .live .admin .load::before {
+    transition: transform 0.3s var(--out);
+  }
+  .admin .shots2 {
+    display: grid;
+    gap: 8px;
+  }
+  .admin .shots2 li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--r1);
+  }
+  .admin .shots2 img {
+    width: 64px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+  .admin .shots2 span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--t-help);
+  }
+
+  /* The preview */
+  .admin .look-side {
+    min-width: 0;
+  }
+  .admin .look-side > p {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 10px;
+    font: var(--t-help);
+    color: var(--soft);
+  }
+  .admin .look-side > p b {
+    font: var(--t-ctl);
+    color: var(--fg);
+  }
+  .admin .look-side .note {
+    margin-bottom: 12px;
+    padding: 11px 14px;
+  }
+  .admin .look-side .unseen {
+    opacity: 0.45;
+  }
+  .admin .look-side .hint {
+    margin-top: 14px;
+  }
+  .admin .look-art {
+    max-width: 260px;
+    margin-top: 12px;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .admin .look-art .art {
+    aspect-ratio: 400 / 260;
+  }
+  /* The buttons of the card keep the type of the site. */
+  .admin .look-side :is(.pick, .proj) :is(.btn, .link) {
+    font:
+      500 14px/1.5 var(--font-geist-sans),
+      system-ui,
+      sans-serif;
+  }
+  .admin .look-side :is(.pick, .proj) .acts {
+    gap: 8px;
+  }
+}
