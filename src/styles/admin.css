@@ -2,7 +2,7 @@
 
 /* The admin panel. Calm: colours answer in 100 ms, things move for 300 ms at most, and only because
  * the owner did something. "live" on <html> = motion is on. Everything is under ".admin", because
- * this file stays loaded after a step to the site. ".form-note" also stands in a dialog outside it. */
+ * this file stays loaded after a step to the site. */
 @layer components {
   :root {
     /* The only text styles of the admin panel. The previews of the site keep the type of the site. */
