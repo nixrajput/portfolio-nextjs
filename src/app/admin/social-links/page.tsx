@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { socialLinks } from "@/db/schema";
 import { createSocialLink, updateSocialLink, deleteSocialLink } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -29,6 +30,8 @@ function parse(formData: FormData) {
 }
 
 export default async function SocialLinksEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(socialLinks).orderBy(socialLinks.order);
 
   async function create(formData: FormData) {

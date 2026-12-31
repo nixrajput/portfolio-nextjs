@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { faqs } from "@/db/schema";
 import { createFaq, updateFaq, deleteFaq } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -34,6 +35,8 @@ function parse(formData: FormData) {
 }
 
 export default async function FaqsEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(faqs).orderBy(faqs.order);
 
   async function create(formData: FormData) {

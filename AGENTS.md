@@ -1,6 +1,6 @@
 # AI Agent Guidelines
 
-Last updated: 2026-12-29
+Last updated: 2026-12-31
 
 The working-discipline and multi-agent-safety rules that used to live here were a verbatim copy of `~/.claude/CLAUDE.md`, which is already loaded into every session. They were deleted rather than maintained in two places. This file now carries only what is true of **this repo** and cannot be derived from reading it quickly.
 
@@ -62,9 +62,11 @@ scripts/                 check-routes and check-vitals
 
    Iris is the default and is represented by the **absence** of `data-palette`, since it lives in `:root`/`.dark`. Adding a `[data-palette="iris"]` block would be a second definition that could disagree with the first. The theme test asserts that it does not exist. Decorative glows must use the `--brand-*-rgb` channel lists (`rgb(var(--brand-deep-rgb)/0.55)`), not literal `rgba()`. Otherwise they silently keep the old palette. Five of them did exactly that, invisible to a hex search because they were written in decimal.
 
-6. **Do not assert the `/admin` gate with a status code.** `src/app/admin/layout.tsx` calls `redirect("/login")`. With no Suspense boundary above the layout, that is a real 307. With one (a `loading.tsx` at the root, as before), the shell streams first and the same gate answers with a 200 that carries `NEXT_REDIRECT`. `scripts/check-routes.mjs` accepts both and checks the destination and the absence of admin data.
+6. **Every page under `src/app/admin` checks the session itself, with `await requireAdminPage()` as its first line.** The check in `src/app/admin/layout.tsx` is not enough. Next renders a page beside its layout, and a partial request (`RSC: 1` with a router state tree) skips the layout. So a redirect in the layout alone still sends the page's data. Before 2.5.4, this gave every admin page to anyone who asked. A page with its own `<Suspense>` awaits the check outside of it. Treat a `generateMetadata` that reads private data the same way. `src/app/admin/pages.test.ts` finds each `page.tsx` by itself and fails if one runs a query without a session.
 
-   **Never add a `loading.tsx` (or another Suspense boundary) above the public pages.** It puts the whole server HTML in a hidden segment that only a script reveals, so a visitor whose scripts fail sees a spinner. The waiting screen belongs to `src/app/admin/loading.tsx`. `e2e/before-scripts.spec.ts` checks the public pages with JavaScript off.
+   Without a session, a plain visit to an admin page gets a real 307 to `/login`, because no Suspense boundary stands above the admin layout. A partial request gets a 200 that carries `NEXT_REDIRECT`. So a status code alone proves nothing. The 307 also comes when only the layout has the check. `scripts/check-routes.mjs` therefore asks for each page a second time as a partial request, which only the check of the page itself can redirect.
+
+   **Never add a `loading.tsx` (or another Suspense boundary) above the public pages.** It puts the whole server HTML in a hidden segment that only a script reveals, so a visitor whose scripts fail sees a spinner. `src/app/admin/loading.tsx` is gone too, because it stood above every admin page. Each admin folder has its own `loading.tsx`, and the dashboard has a `<Suspense>` in its page. `e2e/before-scripts.spec.ts` checks the public pages with JavaScript off.
 
 7. **Every homepage section is behind a `sectionVisibility` toggle** (`profile.sectionVisibility`, edited in `/admin/settings`). A hidden section runs no query and never loads its chunk. Never write a test or check that asserts on section copy like "Projects" - a legitimate admin action would fail it. Anchor on `SITE` in `src/lib/seo/site.ts` instead.
 

@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { skills } from "@/db/schema";
 import { createSkill, updateSkill, deleteSkill } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -52,6 +53,8 @@ function parse(formData: FormData) {
 }
 
 export default async function SkillsEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(skills).orderBy(skills.order);
 
   async function create(formData: FormData) {

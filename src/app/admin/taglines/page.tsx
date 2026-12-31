@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { taglines } from "@/db/schema";
 import { createTagline, updateTagline, deleteTagline } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -28,6 +29,8 @@ function parse(formData: FormData) {
 }
 
 export default async function TaglinesEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(taglines).orderBy(taglines.order);
 
   async function create(formData: FormData) {

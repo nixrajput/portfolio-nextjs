@@ -20,6 +20,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import {
   profile,
   projects,
@@ -59,6 +60,8 @@ const count = sql<number>`count(*)`;
 // No loading.tsx here: it would also stand above every other admin page. The shell and these shapes
 // go out first, so the first page after the login has something to show while it loads.
 export default async function AdminDashboardPage() {
+  await requireAdminPage();
+
   const welcome = (await cookies()).has(WELCOME_COOKIE);
   return (
     <Suspense
