@@ -276,7 +276,8 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
     addEventListener("resize", turned);
     const off = onMotion(() => {
       if (y > top - innerHeight / 2 && y < top + height - innerHeight / 2)
-        el.scrollIntoView({ behavior: "instant" });
+        // Not scrollIntoView: in the preview it also scrolls the admin page around the frame.
+        scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: "instant" });
       else if (y > top) {
         const moved = content() - el.getBoundingClientRect().top - lead;
         scrollTo({ top: y + moved, behavior: "instant" });

@@ -1,22 +1,8 @@
-import type { ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { HomeData } from "@/lib/home-data";
 import { HomeSections } from "./HomeSections";
 
-// Every section is in the markup at once, as on the server.
-const chunks = vi.hoisted(() => [] as Promise<unknown>[]);
-vi.mock("next/dynamic", () => ({
-  default: (load: () => Promise<unknown>) => {
-    let Loaded: ComponentType<object>;
-    chunks.push(
-      load().then((m) => {
-        Loaded = (m as { default?: typeof Loaded }).default ?? (m as typeof Loaded);
-      }),
-    );
-    return (props: object) => <Loaded {...props} />;
-  },
-}));
 vi.mock("next-themes", () => ({ useTheme: () => ({}) }));
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
 
@@ -60,7 +46,6 @@ const data = (visible: Record<string, boolean>, more: Partial<HomeData> = {}) =>
 
 /** What the page holds: its sections, their numbers, the menu and the button of the hero. */
 async function page(of: HomeData) {
-  await Promise.all(chunks);
   const box = document.createElement("div");
   box.innerHTML = renderToStaticMarkup(<HomeSections data={of} />);
   return {

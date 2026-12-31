@@ -9,6 +9,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { HashScrollFix } from "@/components/util/HashScrollFix";
+import { NotInPreview } from "@/components/util/NotInPreview";
 import { Glow } from "@/components/background/Glow";
 import { MOTION_STORAGE_KEY } from "@/lib/look";
 import { NOTE_MOVES } from "@/lib/place";
@@ -129,10 +130,12 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
           <Glow />
           <main>{children}</main>
         </ThemeProvider>
-        <HashScrollFix />
-        <VercelAnalytics />
-        <SpeedInsights />
-        <GoogleAnalytics />
+        <NotInPreview>
+          <HashScrollFix />
+          <VercelAnalytics />
+          <SpeedInsights />
+          <GoogleAnalytics />
+        </NotInPreview>
       </body>
     </html>
   );

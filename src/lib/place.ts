@@ -3,6 +3,8 @@
  * the way back to the old scroll position.
  */
 
+import { PREVIEW_PATH } from "@/lib/preview-page";
+
 /* In <head> (app/layout.tsx), long before the bundles: who moves while they load stays there. */
 export const NOTE_MOVES =
   "window.moved=false;" +
@@ -16,8 +18,12 @@ declare global {
   }
 }
 
+// The preview stands in a frame of the admin panel and shares the sessionStorage of its tab.
+const inPreview = () => location.pathname === PREVIEW_PATH;
+
 /** True when the browser itself puts the visitor back: on a reload and on a step back. */
 export function returned(): boolean {
+  if (inPreview()) return false;
   const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
   if (entry?.type !== "reload" && entry?.type !== "back_forward") return false;
   // Without keys, only the path tells a later visit inside this document from the return that made it.
@@ -41,6 +47,7 @@ export function kept<T>(name: string): T | null {
 }
 
 export function keep(name: string, value: object) {
+  if (inPreview()) return;
   try {
     sessionStorage.setItem(slot(name), JSON.stringify(value));
   } catch {
