@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, isValidElement, cloneElement, type ReactElement, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import {
   Dialog,
   DialogContent,
@@ -25,21 +25,11 @@ const load = async () => {
 const reach = () => void load().catch(() => {});
 
 /**
- * Controlled rather than `DialogTrigger asChild`: Radix's Slot dropped the trigger Button's
- * gradient className and rendered an invisible button, so the child is cloned instead. Success
- * state lives here, not in the form, so the whole header/body/footer can swap.
+ * The button and its dialog. The trigger is made here: an element handed in by a server component can
+ * arrive as a lazy reference, which takes no props. Success state lives here, not in the form, so the
+ * whole header/body/footer can swap.
  */
-export function SubmitTestimonialModal({
-  children,
-}: {
-  children: ReactElement<{
-    onClick?: (e: MouseEvent) => void;
-    onPointerEnter?: () => void;
-    onPointerDown?: () => void;
-    onFocus?: () => void;
-    "aria-busy"?: boolean;
-  }>;
-}) {
+export function SubmitTestimonialModal() {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -74,25 +64,31 @@ export function SubmitTestimonialModal({
     }
   }
 
-  const trigger = isValidElement(children)
-    ? cloneElement(children, {
-        // Mouse, keyboard and finger: each arrives here before its click.
-        onPointerEnter: reach,
-        onPointerDown: reach,
-        onFocus: reach,
-        "aria-busy": busy || undefined,
-        onClick: (e: MouseEvent) => {
-          if (busy) return;
-          setOpener(e.currentTarget as HTMLElement);
-          children.props.onClick?.(e);
-          void openForm();
-        },
-      })
-    : children;
+  function handleClick(e: MouseEvent<HTMLAnchorElement>) {
+    // With a modifier the visitor asks for a new tab or window.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (busy) return;
+    setOpener(e.currentTarget);
+    void openForm();
+  }
 
   return (
     <>
-      {trigger}
+      {/* A link, so that a click before React runs still reaches the form. */}
+      <a
+        href="/testimonials/new"
+        className="btn lit primary"
+        aria-haspopup="dialog"
+        aria-busy={busy || undefined}
+        // Mouse, keyboard and finger: each arrives here before its click.
+        onPointerEnter={reach}
+        onPointerDown={reach}
+        onFocus={reach}
+        onClick={handleClick}
+      >
+        Share your experience
+      </a>
       <Dialog open={open} onOpenChange={handleOpenChange}>
         {form && (
           <DialogContent

@@ -171,6 +171,9 @@
     }
   }
   @media print {
+    .svc {
+      break-inside: avoid;
+    }
     .svc .flood {
       color: var(--fg);
       background: none;

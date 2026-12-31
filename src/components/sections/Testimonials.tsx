@@ -38,11 +38,7 @@ export function Testimonials({ items, n }: { items: (VoiceView & { id: string })
         )}
 
         <p className="more">
-          <SubmitTestimonialModal>
-            <button type="button" className="btn lit primary">
-              Share your experience
-            </button>
-          </SubmitTestimonialModal>
+          <SubmitTestimonialModal />
         </p>
       </div>
     </section>

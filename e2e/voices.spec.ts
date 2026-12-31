@@ -115,8 +115,8 @@ test("the timer stops behind the open menu and behind a dialog", async ({ page }
 
   // Pressed from the script: a click would scroll to the button, and the voices would leave.
   await section(page)
-    .getByRole("button", { name: "Share your experience" })
-    .evaluate((button: HTMLElement) => button.click());
+    .getByRole("link", { name: "Share your experience" })
+    .evaluate((link: HTMLElement) => link.click());
   await expect(page.getByRole("dialog", { name: "Share your experience" })).toBeVisible();
   await expect.poll(() => stateOfTimer(page)).toBe("paused");
   await expect(voices(page)).toHaveAttribute("data-near");
@@ -193,8 +193,8 @@ for (const [why, use] of [
         await expect(quote.locator(".w").first()).toHaveCSS("opacity", "1");
       }
       await expect(page.locator("#testimonials .who-row")).toHaveCount(0);
-      const share = section(page).getByRole("button", { name: "Share your experience" });
-      // Without a script the button can do nothing, so it does not show.
+      const share = section(page).getByRole("link", { name: "Share your experience" });
+      // Without a script nothing can be sent, so the button does not show.
       if (why === "without JavaScript") await expect(share).toBeHidden();
       else await expect(share).toBeVisible();
     });

@@ -14,7 +14,7 @@
     gap: 12px;
     margin-top: 32px;
   }
-  /* The button opens a dialog, so without a script it can do nothing. */
+  /* Without a script neither the dialog nor the form page can send a testimonial. */
   @media (scripting: none) {
     #testimonials .more {
       display: none;
@@ -338,11 +338,14 @@
 
   /* Every voice prints. !important: the states above are more specific. */
   @media print {
+    /* Block, not grid: Chrome moves a grid of voices whole to the next page, away from the heading. */
     .voices .talk {
-      gap: 44px !important;
+      display: block;
+    }
+    .voices .say + .say {
+      margin-top: 44px;
     }
     .voices .say {
-      grid-area: auto !important;
       visibility: visible !important;
       break-inside: avoid;
     }

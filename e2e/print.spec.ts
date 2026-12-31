@@ -130,39 +130,52 @@ test.describe("on the PDF", () => {
     });
   }
 
-  /** Words of the PDF with a part that has no dark pixel: painted over, pale or not drawn. */
-  function unreadable(pdf: string) {
+  /** The words of each page with their boxes, in points. */
+  function words(pdf: string) {
     const text = execFileSync("pdftotext", ["-bbox", pdf, "-"], { encoding: "utf-8" });
-    const sheets = pages(pdf);
-    const found: string[] = [];
-    let words = 0;
-    text
+    const box = /<word xMin="(.+?)" yMin="(.+?)" xMax="(.+?)" yMax="(.+?)">(.*?)<\/word>/g;
+    return text
       .split("<page ")
       .slice(1)
-      .forEach((page, p) => {
-        const box = /<word xMin="(.+?)" yMin="(.+?)" xMax="(.+?)" yMax="(.+?)">(.*?)<\/word>/g;
-        for (const [, left, top, right, bottom, word] of page.matchAll(box)) {
-          // The marks between roles and between tags are ornaments, drawn light on purpose.
-          if (word === "✦" || word === "/") continue;
-          words++;
-          const [x0, y0, x1, y1] = [left, top, right, bottom].map((v) => (Number(v) * DPI) / 72);
-          // Parts of up to three letters, so that a word that is half covered does not pass.
-          const parts = Math.ceil(word.length / 3);
-          for (let i = 0; i < parts; i++) {
-            let darkest = 255;
-            const end = x0 + ((x1 - x0) * (i + 1)) / parts;
-            for (let x = Math.floor(x0 + ((x1 - x0) * i) / parts); x < end; x++) {
-              for (let y = Math.floor(y0); y < y1; y++)
-                darkest = Math.min(darkest, sheets[p].at(x, y));
-            }
-            if (darkest > INK) {
-              found.push(`page ${p + 1}: ${word} (${darkest})`);
-              break;
-            }
+      .map((page) =>
+        [...page.matchAll(box)].map(([, left, top, right, bottom, word]) => ({
+          word,
+          left: Number(left),
+          top: Number(top),
+          right: Number(right),
+          bottom: Number(bottom),
+        })),
+      );
+  }
+
+  /** Words of the PDF with a part that has no dark pixel: painted over, pale or not drawn. */
+  function unreadable(pdf: string) {
+    const sheets = pages(pdf);
+    const found: string[] = [];
+    let count = 0;
+    words(pdf).forEach((page, p) => {
+      for (const { word, left, top, right, bottom } of page) {
+        // The marks between roles and between tags are ornaments, drawn light on purpose.
+        if (word === "✦" || word === "/") continue;
+        count++;
+        const [x0, y0, x1, y1] = [left, top, right, bottom].map((v) => (v * DPI) / 72);
+        // Parts of up to three letters, so that a word that is half covered does not pass.
+        const parts = Math.ceil(word.length / 3);
+        for (let i = 0; i < parts; i++) {
+          let darkest = 255;
+          const end = x0 + ((x1 - x0) * (i + 1)) / parts;
+          for (let x = Math.floor(x0 + ((x1 - x0) * i) / parts); x < end; x++) {
+            for (let y = Math.floor(y0); y < y1; y++)
+              darkest = Math.min(darkest, sheets[p].at(x, y));
+          }
+          if (darkest > INK) {
+            found.push(`page ${p + 1}: ${word} (${darkest})`);
+            break;
           }
         }
-      });
-    expect(words, "the PDF has text").toBeGreaterThan(20);
+      }
+    });
+    expect(count, "the PDF has text").toBeGreaterThan(20);
     return found;
   }
 
@@ -207,6 +220,28 @@ test.describe("on the PDF", () => {
       }
     }
     expect(alone).toEqual([]);
+  });
+
+  // Text over text is still dark, so the ink check cannot see it.
+  test("no word is printed over another", async ({ page }, info) => {
+    await open(page, "/");
+    const over: string[] = [];
+    for (const format of ["A4", "Letter"]) {
+      const pdf = info.outputPath(`${format}.pdf`);
+      await page.pdf({ path: pdf, format });
+      words(pdf).forEach((sheet, p) => {
+        sheet.forEach((a, i) => {
+          for (const b of sheet.slice(i + 1)) {
+            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            // The boxes of two tight lines of the big name share less than half of their height.
+            if (x > 1 && y > Math.min(a.bottom - a.top, b.bottom - b.top) / 2)
+              over.push(`${format} page ${p + 1}: ${a.word} over ${b.word}`);
+          }
+        });
+      });
+    }
+    expect(over).toEqual([]);
   });
 
   for (const printBackground of [false, true]) {
