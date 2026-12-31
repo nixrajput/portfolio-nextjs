@@ -32,7 +32,7 @@ src/app/art/[repo]/      the drawing of one project, for quick view
 src/app/preview/         the home page for the frames of the admin panel
 src/app/globals.css      the entire design system - read the notes inside before editing
 src/components/home/     homepage sections (Hero, About, Projects, ...)
-src/components/ui/       primitives (Button, dialogs, avatar)
+src/components/ui/       primitives (Button, avatar)
 src/components/admin/    admin shell, its kit and the pages
 src/components/real/     RealSize and SiteFrame: real parts of the site, shown small
 src/lib/liquid/          the motion engine
