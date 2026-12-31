@@ -319,7 +319,7 @@
   }
   /* On paper a card is not cut in two by the end of a page. */
   @media print {
-    .pick {
+    article.pick {
       break-inside: avoid;
     }
   }
