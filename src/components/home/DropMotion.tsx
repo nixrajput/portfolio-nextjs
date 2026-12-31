@@ -245,10 +245,11 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
     let top = 0;
     let height = 0;
     let lead = 0;
-    const note = () => {
-      y = scrollY;
-    };
     let wide = innerWidth;
+    // On a turn WebKit moves the page itself and reports that scroll before the resize.
+    const note = () => {
+      if (innerWidth === wide) y = scrollY;
+    };
     const size = () => {
       // The observer also calls when a navigation takes the page away. On a new width the old place
       // is still needed: turned() takes it, and WebKit can call the observer first.
