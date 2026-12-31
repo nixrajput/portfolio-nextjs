@@ -188,6 +188,27 @@ test.describe("on the PDF", () => {
     }
   }
 
+  test("no heading stands alone at the foot of a page", async ({ page }, info) => {
+    await open(page, "/");
+    const headings = await page
+      .locator("main section h2")
+      .evaluateAll((all) => all.map((h) => h.querySelector(".vh")?.textContent ?? h.textContent!));
+    const alone: string[] = [];
+    for (const format of ["A4", "Letter"]) {
+      const pdf = info.outputPath(`${format}.pdf`);
+      await page.pdf({ path: pdf, format });
+      // In the order of the eye. pdftotext ends each page with a form feed.
+      const sheets = execFileSync("pdftotext", ["-layout", pdf, "-"], { encoding: "utf-8" }).split(
+        "\f",
+      );
+      for (const [i, sheet] of sheets.entries()) {
+        const last = headings.find((h) => bare(sheet).endsWith(bare(h)));
+        if (last) alone.push(`${format} page ${i + 1}: ${last}`);
+      }
+    }
+    expect(alone).toEqual([]);
+  });
+
   for (const printBackground of [false, true]) {
     const paper = printBackground ? "with" : "without";
 

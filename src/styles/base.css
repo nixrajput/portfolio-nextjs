@@ -88,10 +88,11 @@
   .head {
     margin-bottom: clamp(24px, 3vw, 40px);
   }
-  /* On paper a label stays with its heading. "break-after: avoid" too would add a blank page. */
+  /* On paper a label stays with its heading, and the heading with what it heads. */
   @media print {
     .head {
       break-inside: avoid;
+      break-after: avoid;
     }
   }
   .head h2 {
