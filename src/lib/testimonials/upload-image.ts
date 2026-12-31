@@ -1,11 +1,6 @@
 import sharp from "sharp";
-import {
-  BLOB_FOLDERS,
-  MAX_BYTES,
-  optimizeAndUploadImage,
-  PHOTO_TYPES,
-  UnreadableImage,
-} from "@/lib/blob";
+import { BLOB_FOLDERS, optimizeAndUploadImage, PHOTO_TYPES, UnreadableImage } from "@/lib/blob";
+import { PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 
 /** 50 megapixels, as phones count them: 8192 x 6144. A small file can hold far more. */
 const MAX_PIXELS = 8192 * 6144;
@@ -33,7 +28,7 @@ async function looksLikePhoto(file: File): Promise<boolean> {
  * helper so testimonial uploads keep their own folder and sizing.
  */
 export async function optimizeAndUploadAvatar(file: File): Promise<string> {
-  if (file.size > MAX_BYTES) throw new PhotoRefused("Choose a photo up to 5 MB.");
+  if (file.size >= PICTURE_MAX) throw new PhotoRefused(PICTURE_TOO_LARGE);
   if (!PHOTO_TYPES.includes(file.type) || !(await looksLikePhoto(file)))
     throw new PhotoRefused("Choose a JPG, PNG, WebP, AVIF or GIF photo.");
   // This reads the header only.

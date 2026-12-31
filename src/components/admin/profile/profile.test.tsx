@@ -86,17 +86,16 @@ describe("the form", () => {
     expect(draft.profile!.name).toBe("Your name");
   });
 
-  it("saves neither the portrait nor the switches", async () => {
+  it("saves only what he changed since the last save", async () => {
     open();
     type("Name", " Ada ");
+    type("Line above your name", "A line");
     await click("Save changes");
-    expect(updateProfile).toHaveBeenCalledExactlyOnceWith({
-      name: "Ada",
-      bio: "First.\n\nSecond.",
-      roles: ["Admiral", "Engineer"],
-      heroTagline: null,
-      resumeUrl: null,
-    });
+    expect(updateProfile).toHaveBeenLastCalledWith({ name: "Ada", heroTagline: "A line" });
+    type("Line above your name", "");
+    type("Roles", "");
+    await click("Save changes");
+    expect(updateProfile).toHaveBeenLastCalledWith({ heroTagline: null, roles: [] });
   });
 
   it("Discard goes back to what was saved last, not to the start", async () => {
@@ -210,16 +209,24 @@ describe("the portrait", () => {
     expect(setProfileAvatar).not.toHaveBeenCalled();
   });
 
-  it("refuses another type and a file over 5 MB before the upload", async () => {
+  it("refuses another type and a file of 4 MB before the upload", async () => {
     const sent = server();
     open();
     await pick(new File(["x"], "a.svg", { type: "image/svg+xml" }));
     expect(screen.getByText("Choose a JPG, PNG, WebP, AVIF or GIF photo.")).toBeInTheDocument();
     const big = new File(["x"], "a.png", { type: "image/png" });
-    Object.defineProperty(big, "size", { value: 6.25 * 1024 * 1024 });
+    Object.defineProperty(big, "size", { value: 4 * 1024 * 1024 });
     await pick(big);
-    expect(screen.getByText("This photo has 6.3 MB. Choose one up to 5 MB.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a picture under 4 MB.")).toBeInTheDocument();
     expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("refused by the host as too large: says so, without a button that can't work", async () => {
+    server({ status: 413 });
+    open();
+    await pick();
+    expect(screen.getByText("Choose a picture under 4 MB.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("Remove shows the built-in picture at once and has Undo", async () => {

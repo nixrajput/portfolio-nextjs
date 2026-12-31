@@ -5,8 +5,9 @@ import { CircleAlert, CircleCheck, CloudUpload, Trash2 } from "lucide-react";
 import { setProfileAvatar } from "@/app/admin/actions";
 import { skin } from "@/components/home/AboutMotion";
 import { AvatarPortrait } from "@/components/home/AvatarPortrait";
-import { answerOf, errorKind, type ErrorKind } from "@/lib/admin-error";
+import { answerOf, errorKind, type ErrorKind, type Failure } from "@/lib/admin-error";
 import { FALLBACK_AVATAR } from "@/lib/image-hosts";
+import { PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 import { askSignedOut } from "../kit/Ask";
 import { toast } from "../kit/Toasts";
 import { useQuick } from "../useQuick";
@@ -14,8 +15,6 @@ import "@/styles/about.css";
 import "@/styles/admin-profile.css";
 
 const TYPES = "image/jpeg,image/png,image/webp,image/avif,image/gif";
-const MB = 1024 * 1024;
-const MAX_MB = 5;
 /** The width of the picture in admin-profile.css. */
 const SIZE = 232;
 // The same outline as on the site, at rest.
@@ -25,6 +24,8 @@ const SORRY: Partial<Record<ErrorKind, string>> = {
   offline: "You are offline. Your portrait is not saved.",
   "signed-out": "You are signed out. Log in, then try again.",
 };
+
+const tooLarge: Failure = { ok: false, kind: "invalid", message: PICTURE_TOO_LARGE };
 
 /** XMLHttpRequest, because fetch does not tell how much is sent. */
 function upload(file: File, onPart: (part: number) => void): Promise<string> {
@@ -39,6 +40,8 @@ function upload(file: File, onPart: (part: number) => void): Promise<string> {
     call.onload = () => {
       if (call.status === 201) resolve(call.response.url);
       else if (call.status === 401) reject({ ok: false, kind: "signed-out" });
+      // The host refuses a large file before our code runs.
+      else if (call.status === 413) reject(tooLarge);
       else reject(new Error(`The upload answered ${call.status}`));
     };
     call.onerror = () => reject(new TypeError("The upload got no answer"));
@@ -73,12 +76,10 @@ export function PortraitField({
     setError(null);
     if (!TYPES.split(",").includes(file.type))
       return setError({ text: "Choose a JPG, PNG, WebP, AVIF or GIF photo." });
-    if (file.size > MAX_MB * MB) {
-      const size = (file.size / MB).toFixed(1);
-      return setError({ text: `This photo has ${size} MB. Choose one up to ${MAX_MB} MB.` });
-    }
+    if (file.size >= PICTURE_MAX) return setError({ text: PICTURE_TOO_LARGE });
     setPart(0);
     let kind: ErrorKind | null = null;
+    let message = "";
     try {
       const next = await upload(file, setPart);
       const result = await answerOf(() => setProfileAvatar(next));
@@ -87,13 +88,16 @@ export function PortraitField({
         setDone(true);
         // It also takes the place of "Portrait removed", whose Undo would bring the older one back.
         toast("Portrait saved", undefined, "portrait");
-      } else kind = result.kind;
+      } else ({ kind, message } = result);
     } catch (cause) {
       kind = errorKind(cause);
+      message = (cause as Error).message;
     }
     setPart(null);
     if (!kind) return;
     if (kind === "signed-out") await askSignedOut();
+    // The same file would be refused again.
+    if (kind === "invalid") return setError({ text: message });
     setError({
       text: SORRY[kind] ?? "We couldn't save your portrait. Try again.",
       again: () => void take(file),

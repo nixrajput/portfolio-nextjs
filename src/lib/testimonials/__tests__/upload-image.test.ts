@@ -82,8 +82,8 @@ describe("optimizeAndUploadAvatar", () => {
   });
 
   it("rejects oversize files", async () => {
-    await expect(optimizeAndUploadAvatar(fakeFile("image/png", 6 * 1024 * 1024))).rejects.toThrow(
-      "Choose a photo up to 5 MB.",
+    await expect(optimizeAndUploadAvatar(fakeFile("image/png", 4 * 1024 * 1024))).rejects.toThrow(
+      "Choose a picture under 4 MB.",
     );
   });
 });

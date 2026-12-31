@@ -103,9 +103,9 @@ describe("submitTestimonial", () => {
   const PLAIN = "Something went wrong. Try again.";
 
   it("says why a photo is refused, and stores nothing", async () => {
-    uploadMock.mockRejectedValueOnce(new PhotoRefused("Choose a photo up to 5 MB."));
+    uploadMock.mockRejectedValueOnce(new PhotoRefused("Choose a picture under 4 MB."));
     const r = await submitTestimonial(withPhoto(), headers("10.0.1.1"));
-    expect(r).toEqual({ ok: false, status: 400, error: "Choose a photo up to 5 MB." });
+    expect(r).toEqual({ ok: false, status: 400, error: "Choose a picture under 4 MB." });
     expect(insertMock).not.toHaveBeenCalled();
   });
 

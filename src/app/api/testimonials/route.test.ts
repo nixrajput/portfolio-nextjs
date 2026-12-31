@@ -39,12 +39,19 @@ describe("POST /api/testimonials", () => {
     submit.mockReset().mockResolvedValue({ ok: true });
   });
 
-  it("reads a photo at its limit with all the text", async () => {
-    const answer = await post({ body: withPhoto(5 * MB) });
+  it("reads the largest photo with all the text", async () => {
+    const answer = await post({ body: withPhoto(4 * MB - 1) });
     expect(answer.status).toBe(201);
     const [form] = submit.mock.calls[0]!;
     expect(form.get("content")).toBe("é".repeat(1000));
-    expect((form.get("image") as File).size).toBe(5 * MB);
+    expect((form.get("image") as File).size).toBe(4 * MB - 1);
+  });
+
+  it("refuses a larger request before the host does, and says why", async () => {
+    // Vercel answers a body over 4.5 MB itself.
+    const answer = await post({ body: withPhoto(4 * MB + 100 * 1024) });
+    expect(answer.status).toBe(413);
+    expect(await answer.json()).toEqual({ error: "Choose a picture under 4 MB." });
   });
 
   it("refuses a request that says it is too large, and does not read it", async () => {

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { MAX_BYTES } from "@/lib/blob";
+import { PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 import { submitTestimonial } from "@/lib/testimonials/submit";
 
 export const runtime = "nodejs"; // sharp requires the Node runtime
 
 /** The largest photo, and 64 KB for the texts. */
-const MAX_REQUEST = MAX_BYTES + 64 * 1024;
+const MAX_REQUEST = PICTURE_MAX + 64 * 1024;
 
 /** The form of a request, or the status that says why there is none. */
 async function readForm(req: NextRequest): Promise<FormData | 400 | 413> {
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (typeof form === "number") {
     const error =
       form === 413
-        ? "Choose a photo up to 5 MB."
+        ? PICTURE_TOO_LARGE
         : "We couldn't read this form. Reload the page and try again.";
     return NextResponse.json({ error }, { status: form });
   }

@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CloudUpload, Image as ImageIcon } from "lucide-react";
+import { PICTURE_LIMIT, PICTURE_MAX, PICTURE_TOO_LARGE } from "@/lib/limits";
 
 const TYPES = "image/svg+xml,image/png,image/jpeg,image/webp,image/avif,image/gif";
-const MB = 1024 * 1024;
 
 /** Why the upload did not work. The server names the rule that a file breaks with 400. */
 function reason(status: number, answer: { error?: string } | null): string {
   if (status === 0) return "You are offline. Connect again, then choose the file once more.";
   if (status === 401) return "You are signed out. Log in in a new tab, then choose the file again.";
-  if (status === 413) return "This file is too large. Choose a smaller one.";
+  if (status === 413) return PICTURE_TOO_LARGE;
   return (status === 400 && answer?.error) || "We couldn't upload this file. Try again.";
 }
 
@@ -46,8 +46,7 @@ export function IconField({
     onError("");
     if (!TYPES.split(",").includes(chosen.type))
       return onError("Choose an SVG, PNG, JPG, WebP, AVIF or GIF.");
-    if (chosen.size > 5 * MB)
-      return onError(`This file has ${(chosen.size / MB).toFixed(1)} MB. Choose one up to 5 MB.`);
+    if (chosen.size >= PICTURE_MAX) return onError(PICTURE_TOO_LARGE);
     const body = new FormData();
     body.append("file", chosen);
     body.append("folder", "skills");
@@ -105,7 +104,7 @@ export function IconField({
           {value ? "Change" : "Upload"}
         </button>
         <p className="hint" id={`${id}-h`}>
-          SVG stays sharp, up to 50 KB. PNG, JPG, WebP, AVIF and GIF work too, up to 5 MB.
+          SVG stays sharp, up to 50 KB. PNG, JPG, WebP, AVIF and GIF work too, {PICTURE_LIMIT}.
         </p>
       </div>
       <input
