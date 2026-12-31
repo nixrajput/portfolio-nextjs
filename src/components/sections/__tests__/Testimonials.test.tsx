@@ -25,6 +25,9 @@ const two = [voice("one"), voice("two")];
 let watchers: { cb: IntersectionObserverCallback; on: boolean }[] = [];
 const place = (top: number, seen = 0) =>
   act(() => {
+    // The card reaches 26px above and below the words that the observer watches.
+    for (const card of document.querySelectorAll(".voices"))
+      card.getBoundingClientRect = () => ({ top: top - 26, bottom: top + 426 }) as DOMRect;
     const entry = {
       boundingClientRect: { top, bottom: top + 400, height: 400 },
       intersectionRect: { height: seen },
@@ -193,12 +196,25 @@ describe("Testimonials", () => {
   test("of several entries in one call of the observer, the last one counts", () => {
     live();
     const { container } = render(<Testimonials items={two} />);
-    const entry = (top: number) => ({
-      boundingClientRect: { top, bottom: top + 400, height: 400 },
-      intersectionRect: { height: 0 },
+    place(BELOW);
+    const entry = (seen: number) => ({
+      boundingClientRect: { height: 400 },
+      intersectionRect: { height: seen },
     });
-    const entries = [entry(100), entry(BELOW)] as unknown as IntersectionObserverEntry[];
+    const entries = [entry(0), entry(400)] as unknown as IntersectionObserverEntry[];
     act(() => watchers.forEach((w) => w.cb(entries, {} as IntersectionObserver)));
+    expect(box(container)).toHaveAttribute("data-say", "said");
+  });
+
+  test("voices stay while a rim of the card is on the screen", () => {
+    live();
+    const { container } = render(<Testimonials items={two} />);
+    // The words are above the screen, the rim of the card is not yet.
+    place(-410);
+    expect(inert(container)).toEqual([false, false]);
+    place(window.innerHeight + 10);
+    expect(inert(container)).toEqual([false, false]);
+    place(-426);
     expect(inert(container)).toEqual([false, true]);
   });
 
@@ -284,15 +300,6 @@ describe("Testimonials", () => {
     hide(false);
     expect(box(container)).toHaveAttribute("data-near");
     vi.restoreAllMocks();
-  });
-
-  test("voices fold on the screen while the second one is below it", () => {
-    live();
-    const { container } = render(<Testimonials items={two} />);
-    const second = container.querySelectorAll(".say")[1];
-    vi.spyOn(second, "getBoundingClientRect").mockReturnValue({ top: 5000 } as DOMRect);
-    place(100, 400);
-    expect(inert(container)).toEqual([false, true]);
   });
 
   test("the voice that holds the focus is the one that stays", () => {

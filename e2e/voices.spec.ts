@@ -233,12 +233,13 @@ async function slow(page: Page) {
 }
 
 /** The visitor stands at the section before its script is there, so no voice folds. */
-async function arriveEarly(page: Page) {
+async function arriveEarly(page: Page, early = async () => {}) {
   const release = await slow(page);
   await page.goto("/", { waitUntil: "commit" });
   await page
     .locator("#testimonials h2")
     .evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+  await early();
   release();
   // The observer has spoken when the button of the bar works.
   await page.getByRole("button", { name: /open menu/i }).click();
@@ -264,6 +265,58 @@ test("voices that are on the screen at the start stay until they are off it", as
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect(voices(page)).toHaveAttribute("data-folded");
 });
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`the page stands while a rim of the card shows at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await arriveEarly(page);
+    const next = () => page.locator("#contact h2").evaluate((el) => el.getBoundingClientRect().top);
+    /** Scrolls until the lower edge of the card stands there, and says where the next heading is. */
+    const rest = (bottom: number) =>
+      voices(page).evaluate((el, bottom) => {
+        scrollBy({ top: el.getBoundingClientRect().bottom - bottom, behavior: "instant" });
+        return document.querySelector("#contact h2")!.getBoundingClientRect().top;
+      }, bottom);
+    const atRim = await rest(10);
+    // Longer than the time after which a scroll counts as at rest.
+    await page.waitForTimeout(500);
+    expect(Math.abs((await next()) - atRim)).toBeLessThan(2);
+    await expect(voices(page)).not.toHaveAttribute("data-folded");
+    // Off the screen they fold, and the visitor keeps their place.
+    const past = await rest(-10);
+    await expect(voices(page)).toHaveAttribute("data-folded");
+    await expect.poll(async () => Math.abs((await next()) - past)).toBeLessThan(2);
+  });
+}
+
+for (const size of [
+  { width: 320, height: 568 },
+  { width: 1440, height: 700 },
+]) {
+  test(`late scripts move no words on the screen at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const words = page.locator("#testimonials .say blockquote").first();
+    const top = async () => (await words.boundingBox())!.y;
+    let before = 0;
+    await arriveEarly(page, async () => {
+      // A long testimonial in the second voice. A style, so that the markup still hydrates.
+      await page.addStyleTag({
+        content: "#testimonials .say:nth-child(2) blockquote { min-height: 900px }",
+      });
+      // Low on the screen, so that the second voice starts below it.
+      await words.evaluate((el) =>
+        scrollBy({ top: el.getBoundingClientRect().top - innerHeight + 200, behavior: "instant" }),
+      );
+      await expect(words).toBeInViewport();
+      before = await top();
+    });
+    await page.waitForTimeout(500);
+    expect(Math.abs((await top()) - before)).toBeLessThan(2);
+  });
+}
 
 for (const size of [
   { width: 1440, height: 900 },
