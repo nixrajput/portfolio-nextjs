@@ -170,7 +170,7 @@ for (const how of ["the system asks for less motion", "Animations is off"])
     expect(await liquid(page)).toEqual(await place(page, "Skills"));
     await page.getByRole("button", { name: "Collapse the menu" }).click();
     expect(await sideWidth(page)).toBe(70);
-    await page.getByRole("button", { name: "Add new" }).focus();
+    await page.getByRole("button", { name: "Add question" }).focus();
     expect(await moving()).toBe(0);
     await context.clearCookies();
     await page.goto("/login");
