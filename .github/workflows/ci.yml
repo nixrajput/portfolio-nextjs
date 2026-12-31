@@ -148,6 +148,11 @@ jobs:
           DATABASE_URL: postgres://e2e:e2e@localhost:5432/zz_dummy_portfolio_e2e
           NEXT_PUBLIC_SITE_URL: https://nixrajput.com
 
+      - name: Add the data of the browser tests
+        run: psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -1 -f e2e/data.sql
+        env:
+          DATABASE_URL: postgres://e2e:e2e@localhost:5432/zz_dummy_portfolio_e2e
+
       - name: Build
         run: pnpm build
         env:

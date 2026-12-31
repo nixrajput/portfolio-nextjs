@@ -136,6 +136,8 @@ pnpm check:routes    # drawings in the build trace, and every route serves the r
 pnpm check:vitals    # per-route JS payload and TTFB budgets
 ```
 
+The browser tests run in CI on the production build, as `playwright.config.ts` says. They need the seed plus `e2e/data.sql`, on a database whose name starts with `zz_dummy`. Without that name the admin specs skip themselves, and without that data the project specs fail.
+
 `check:vitals` refuses to measure a dev server or a different site on the port. Both produce believable-but-wrong numbers - a dev server serves unminified bundles. Point `BASE_URL` at a production build. `pnpm build` is deliberately **not** in the pre-push hook. It is a webpack build that also needs a live seeded database, and a minute-plus gate teaches people to reach for `--no-verify`.
 
 ## Conventions
