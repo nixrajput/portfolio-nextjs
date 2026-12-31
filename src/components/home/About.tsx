@@ -15,7 +15,7 @@ export type AboutProfile = {
   avatarUrl?: string;
 };
 
-export function About({ profile }: { profile: AboutProfile }) {
+export function About({ profile, n }: { profile: AboutProfile; n?: string }) {
   const { years, repos, stars, followers } = profile.stats;
   const stats = [
     { value: years, label: "Years of experience" },
@@ -38,7 +38,7 @@ export function About({ profile }: { profile: AboutProfile }) {
         <header className="head rise">
           <p className="label">
             <span>
-              <b>02</b>About
+              <b>{n}</b>About
             </span>
             <i />
           </p>

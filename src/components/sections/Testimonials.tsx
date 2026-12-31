@@ -1,3 +1,4 @@
+import { TextEffect } from "@/components/motion/TextEffect";
 import { SubmitTestimonialModal } from "@/components/testimonials/SubmitTestimonialModal";
 import { readingTime, Voice, type VoiceView } from "@/components/testimonials/Voice";
 import { VoicesMotion } from "./VoicesMotion";
@@ -10,7 +11,7 @@ const NOTE_MOVES =
   "addEventListener(t,function(){window.voicesMoved=true},{capture:true,passive:true,once:true})})";
 
 /** The testimonials, one voice at a time, and the button that opens the form. */
-export function Testimonials({ items }: { items: (VoiceView & { id: string })[] }) {
+export function Testimonials({ items, n }: { items: (VoiceView & { id: string })[]; n?: string }) {
   return (
     <section id="testimonials">
       <script dangerouslySetInnerHTML={{ __html: NOTE_MOVES }} />
@@ -18,11 +19,13 @@ export function Testimonials({ items }: { items: (VoiceView & { id: string })[] 
         <header className="head rise">
           <p className="label">
             <span>
-              <b>07</b>Testimonials
+              <b>{n}</b>Testimonials
             </span>
             <i />
           </p>
-          <h2>What people say</h2>
+          <h2>
+            <TextEffect kind="level">What people say</TextEffect>
+          </h2>
         </header>
 
         {items.length > 0 ? (

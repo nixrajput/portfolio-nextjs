@@ -1,4 +1,5 @@
 import { Mail } from "lucide-react";
+import { TextEffect } from "@/components/motion/TextEffect";
 import ContactMotion from "./ContactMotion";
 import { SocialButtons } from "./SocialButtons";
 
@@ -12,21 +13,35 @@ export type SocialRow = {
 };
 
 /** `email` is empty when the owner has set no address. */
-export function Contact({ socials, email }: { socials: SocialRow[]; email: string }) {
+export function Contact({
+  socials,
+  email,
+  n,
+}: {
+  socials: SocialRow[];
+  email: string;
+  n?: string;
+}) {
   return (
     <ContactMotion>
       <div className="wrap">
         <header className="head mid rise">
           <p className="label">
             <span>
-              <b>08</b>Contact
+              <b>{n}</b>Contact
             </span>
           </p>
-          <h2>Let&apos;s build something</h2>
+          <h2>
+            <TextEffect kind="letters">Let&apos;s build something</TextEffect>
+          </h2>
         </header>
         <p className="rise">
-          Have a project, role, or idea in mind?
-          {email && " The fastest way to reach me is email."}
+          {/* One string, so that it can ink in word by word. */}
+          <TextEffect kind="flow">
+            {email
+              ? "Have a project, role, or idea in mind? The fastest way to reach me is email."
+              : "Have a project, role, or idea in mind?"}
+          </TextEffect>
         </p>
         {email && (
           <div className="reach rise">

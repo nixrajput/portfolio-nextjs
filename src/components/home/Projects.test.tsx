@@ -341,16 +341,6 @@ describe("a return to the page", () => {
   });
 });
 
-test("a count on the screen is painted already: it does not drop to 0", () => {
-  document.documentElement.className = "live";
-  vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
-  render(<Projects projects={[project({ stars: 154 })]} />);
-  const stars = row("siphon").querySelector(".num")!;
-  expect(stars).not.toHaveClass("run");
-  expect(stars).not.toHaveAttribute("data-now");
-});
-
 test("a script before the bundles notes that the visitor has moved", () => {
   const { container } = render(<Projects projects={[project()]} />);
   // React does not run a script it renders: the test runs it as the parser would.
@@ -371,16 +361,6 @@ test("the client part gets no drawing text", () => {
   const sent = find(section)!.projects;
   expect(sent.map((p) => p.picture.type)).toEqual(["later", "later"]);
   expect(JSON.stringify(sent)).not.toContain("<svg");
-});
-
-test("a count from 10 runs up once it is seen, and its text stays true", () => {
-  document.documentElement.className = "live";
-  render(<Projects projects={[project({ stars: 154, forks: 9 })]} />);
-  const [stars, forks] = [...row("siphon").querySelectorAll(".num")];
-  expect(stars).toHaveClass("run");
-  expect(stars).toHaveAttribute("data-now", "0");
-  expect(stars).toHaveTextContent("154");
-  expect(forks).not.toHaveClass("run");
 });
 
 describe("quick view", () => {

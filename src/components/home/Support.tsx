@@ -1,3 +1,4 @@
+import { TextEffect } from "@/components/motion/TextEffect";
 import { FundingCard } from "./FundingCard";
 import type { FundingRow } from "@/lib/queries";
 
@@ -14,11 +15,15 @@ export function Support({ funding }: { funding: FundingRow[] }) {
           <p className="label">
             <span>Support</span>
           </p>
-          <h2>Support my open-source work</h2>
+          <h2>
+            <TextEffect kind="letters">Support my open-source work</TextEffect>
+          </h2>
         </header>
         <p className="rise">
-          Most of what I build is free and open source. If it helps you, supporting its continued
-          development is genuinely appreciated.
+          <TextEffect kind="flow">
+            Most of what I build is free and open source. If it helps you, supporting its continued
+            development is genuinely appreciated.
+          </TextEffect>
         </p>
         {/* The first vessel stands out and is filled higher (styles/art.css). */}
         <div className="vessels rise">

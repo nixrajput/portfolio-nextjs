@@ -4,7 +4,6 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { ReactNode } from "react";
 import { Metadata } from "next";
-import dynamic from "next/dynamic";
 import { Analytics as VercelAnalytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
@@ -75,8 +74,6 @@ export const metadata: Metadata = {
     : {}),
 };
 
-const ScrollToTop = dynamic(() => import("@/components/common/ScrollToTop"));
-
 const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
   return (
     <html
@@ -129,7 +126,6 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
         >
           <Glow />
           <main>{children}</main>
-          <ScrollToTop />
         </ThemeProvider>
         <HashScrollFix />
         <VercelAnalytics />

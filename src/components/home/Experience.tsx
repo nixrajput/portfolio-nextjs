@@ -4,7 +4,7 @@ import { ExperienceCard } from "./ExperienceCard";
 import { ExperienceMotion } from "./ExperienceMotion";
 import "@/styles/experience.css";
 
-export function Experience({ experiences }: { experiences: ExperienceRow[] }) {
+export function Experience({ experiences, n }: { experiences: ExperienceRow[]; n?: string }) {
   const sorted = [...experiences].sort((a, b) => a.order - b.order);
 
   return (
@@ -14,7 +14,7 @@ export function Experience({ experiences }: { experiences: ExperienceRow[] }) {
           <header className="head rise">
             <p className="label">
               <span>
-                <b>04</b>Experience
+                <b>{n}</b>Experience
               </span>
               <i />
             </p>

@@ -290,13 +290,17 @@ test("after a reload, a later visit inside the site starts at the top", async ({
   expect(await page.evaluate(() => Math.round(scrollY))).toBeLessThan(10);
 });
 
-test("a count that waits below the screen prints its number", async ({ page }) => {
+test("a count that is running prints its number", async ({ page }) => {
   await page.goto("/");
-  await expect(all(page)).toBeVisible();
-  const number = page.locator("#projects .num.run > span").first();
-  await expect(number).toHaveCSS("opacity", "0");
+  const number = page.locator("#projects .counts .num").first();
+  // As Num leaves it mid-run: the true number unseen below the running one.
+  await number.evaluate((el: HTMLElement) => {
+    el.classList.add("run");
+    el.dataset.now = "0";
+  });
+  await expect(number.locator("> span")).toHaveCSS("opacity", "0");
   await page.emulateMedia({ media: "print" });
-  await expect(number).toHaveCSS("opacity", "1");
+  await expect(number.locator("> span")).toHaveCSS("opacity", "1");
 });
 
 test.describe("without scripts", () => {

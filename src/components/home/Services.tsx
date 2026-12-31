@@ -1,10 +1,11 @@
 import ArtMotion from "@/components/art/ArtMotion";
+import { TextEffect } from "@/components/motion/TextEffect";
 import { ServiceCard } from "./ServiceCard";
 import type { Service } from "@/db/schema";
 
 export type ServiceRow = Service;
 
-export function Services({ services }: { services: ServiceRow[] }) {
+export function Services({ services, n }: { services: ServiceRow[]; n?: string }) {
   const sorted = [...services].sort((a, b) => a.order - b.order);
 
   return (
@@ -13,11 +14,13 @@ export function Services({ services }: { services: ServiceRow[] }) {
         <header className="head rise">
           <p className="label">
             <span>
-              <b>06</b>Services
+              <b>{n}</b>Services
             </span>
             <i />
           </p>
-          <h2>What I do</h2>
+          <h2>
+            <TextEffect kind="letters">What I do</TextEffect>
+          </h2>
         </header>
 
         {sorted.length === 0 ? (

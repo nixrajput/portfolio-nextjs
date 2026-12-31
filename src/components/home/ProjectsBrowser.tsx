@@ -20,7 +20,7 @@ import { pluralize } from "@/utils/plural";
 import { EXTERNAL } from "./PickCard";
 import { ProjectQuickView, type QuickView } from "./ProjectQuickView";
 import { ProjectRow } from "./ProjectRow";
-import { glide, watchCounts } from "./ProjectsMotion";
+import { glide } from "./ProjectsMotion";
 
 const ALL = "All";
 const GITHUB_PROFILE = "https://github.com/nixrajput";
@@ -175,8 +175,6 @@ export function ProjectsBrowser({
       made.off();
     };
   }, [options]);
-
-  useEffect(() => watchCounts(root.current!), [projects]);
 
   /** The list glides to its new shape, and everything after it moves along. */
   function arrange(update: () => void, settle?: () => void) {

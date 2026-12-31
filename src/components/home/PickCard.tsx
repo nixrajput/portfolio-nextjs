@@ -1,3 +1,4 @@
+import { Num } from "@/components/motion/Num";
 import { ExternalLink, GitFork, Maximize2, Star } from "lucide-react";
 import ProjectArt from "@/components/art/ProjectArt";
 import { GithubIcon } from "@/components/brand/BrandIcons";
@@ -23,9 +24,7 @@ export function Counts({ project: { stars, forks } }: { project: ProjectView }) 
       ).map(([Icon, n, noun]) => (
         <span key={noun} role="img" aria-label={pluralize(n, noun)}>
           <Icon className="i" aria-hidden />
-          <span className="num" data-n={n}>
-            <span>{n}</span>
-          </span>
+          <Num value={n} />
         </span>
       ))}
     </span>

@@ -32,28 +32,6 @@
     align-items: center;
     gap: 5px;
   }
-  .counts .num {
-    position: relative;
-    display: inline-block;
-  }
-  /* While it counts, the true number stays in the text, unseen. */
-  .counts .num.run > span {
-    opacity: 0;
-  }
-  .counts .num.run::after {
-    content: attr(data-now);
-    position: absolute;
-    inset: 0;
-    text-align: right;
-  }
-  @media print {
-    .counts .num.run > span {
-      opacity: 1;
-    }
-    .counts .num.run::after {
-      content: none;
-    }
-  }
   :is(.pick, .quick) .tags {
     display: flex;
     flex-wrap: wrap;
@@ -423,10 +401,7 @@
     margin-top: 32px;
   }
 
-  /* Quick view: the card opens into the dialog from its own place. */
-  html.locked {
-    overflow: hidden;
-  }
+  /* Quick view: the card opens into the dialog from its own place. html.locked is in bar.css. */
   .quick {
     position: fixed;
     inset: 0;

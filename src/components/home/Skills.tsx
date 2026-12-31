@@ -20,7 +20,7 @@ function groupByCategory(skills: SkillRow[]) {
   return [...map.entries()];
 }
 
-export function Skills({ skills }: { skills: SkillRow[] }) {
+export function Skills({ skills, n }: { skills: SkillRow[]; n?: string }) {
   const groups = groupByCategory(skills);
 
   return (
@@ -29,7 +29,7 @@ export function Skills({ skills }: { skills: SkillRow[] }) {
         <header className="head rise">
           <p className="label">
             <span>
-              <b>03</b>Skills
+              <b>{n}</b>Skills
             </span>
             <i />
           </p>
