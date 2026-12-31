@@ -18,7 +18,7 @@
 [![PRs](https://img.shields.io/github/issues-pr/nixrajput/portfolio-nextjs?label=PRs)][pulls]
 
 <strong>Every section DB-driven &middot; GitHub OAuth admin &middot; light / dark / system &middot; five brand palettes &middot; ISR with on-demand revalidation</strong><br>
-<sub>There is no benchmark here, and a portfolio site does not deserve one. What is checkable instead: <strong>283 unit tests</strong> across 44 files plus <strong>10 Playwright end-to-end tests</strong>; a route check that asserts every page serves the <em>right content</em> rather than a 200, which is the only way to test an <a href="https://github.com/nixrajput/portfolio-nextjs/blob/master/scripts/check-routes.mjs">admin route that is protected <em>and</em> returns 200</a>; per-route JS payload and TTFB budgets measured against a production build, which <a href="https://github.com/nixrajput/portfolio-nextjs/blob/master/scripts/check-vitals.mjs">refuse to measure a dev server</a> because unminified bundles read several times heavier; and Lighthouse gating <strong>accessibility, best practices and SEO at &ge; 0.90</strong> on every pull request. <a href="https://github.com/nixrajput/portfolio-nextjs/actions/workflows/ci.yml">See the runs</a>.</sub>
+<sub>There is no benchmark here, and a portfolio site does not deserve one. What is checkable instead: <strong>unit tests</strong> with Vitest and <strong>browser tests</strong> with Playwright, which include the public pages with JavaScript off; a route check that asserts every page serves the <em>right content</em> rather than a 200, which is the only way to test an <a href="https://github.com/nixrajput/portfolio-nextjs/blob/master/scripts/check-routes.mjs">admin route that is protected <em>and</em> returns 200</a>; per-route JS payload and TTFB budgets measured against a production build, which <a href="https://github.com/nixrajput/portfolio-nextjs/blob/master/scripts/check-vitals.mjs">refuse to measure a dev server</a> because unminified bundles read several times heavier; and Lighthouse gating <strong>accessibility, best practices and SEO at &ge; 0.90</strong> on every pull request. <a href="https://github.com/nixrajput/portfolio-nextjs/actions/workflows/ci.yml">See the runs</a>.</sub>
 
 <br />
 
@@ -36,6 +36,7 @@
   - [Table of Contents](#table-of-contents)
   - [Stack](#stack)
   - [Architecture overview](#architecture-overview)
+    - [Structure](#structure)
   - [Prerequisites](#prerequisites)
   - [Local setup](#local-setup)
     - [1. Clone and install](#1-clone-and-install)
@@ -58,17 +59,18 @@
 
 | Layer           | Technology                                                          |
 | --------------- | ------------------------------------------------------------------- |
-| Framework       | [Next.js 16](https://nextjs.org/) (App Router, Turbopack)           |
+| Framework       | [Next.js 16](https://nextjs.org/) (App Router, webpack build)       |
 | UI library      | [React 19](https://react.dev/)                                      |
 | Language        | TypeScript                                                          |
 | Styling         | [Tailwind CSS v4](https://tailwindcss.com/), Geist font             |
-| Animation       | [Framer Motion](https://motion.dev/)                                |
+| Animation       | CSS and a small engine of our own in `src/lib/liquid/`              |
 | Icons           | [Lucide React](https://lucide.dev/)                                 |
 | Database        | PostgreSQL via [postgres-js](https://github.com/porsager/postgres)  |
 | ORM             | [Drizzle ORM](https://orm.drizzle.team/)                            |
 | Auth            | [Auth.js v5](https://authjs.dev/) - GitHub OAuth                    |
 | File storage    | [Vercel Blob](https://vercel.com/docs/storage/vercel-blob)          |
 | Email           | [Resend](https://resend.com/)                                       |
+| SVG cleaning    | [DOMPurify](https://github.com/cure53/DOMPurify) with jsdom         |
 | Analytics       | [Vercel Analytics](https://vercel.com/analytics) + Google Analytics |
 | Package manager | [pnpm](https://pnpm.io/)                                            |
 | Unit tests      | [Vitest](https://vitest.dev/) + Testing Library                     |
@@ -79,13 +81,29 @@
 
 ## Architecture overview
 
-- **DB-driven content** - profile, projects, experiences, skills, services, social links, taglines, and FAQs are stored in PostgreSQL and seeded via `pnpm db:seed`. The admin panel allows live CRUD editing. The profile drives the hero (name, editable role marquee, "Currently" tagline, avatar) and the About section.
-- **Image uploads** - the profile avatar, skill icons and project media (cover image plus up to six quick-view screenshots) are uploaded from the admin panel to Vercel Blob and served from the CDN. Icons fit inside a 128px box with SVG stored raw; project media fits inside 1600×1000, since a screenshot squeezed into an icon box is unreadable. Every field also accepts a plain URL, and existing static asset paths keep working.
+- **DB-driven content** - profile, projects, experiences, skills, services, social links, funding links, taglines, FAQs and testimonials are stored in PostgreSQL. `pnpm db:seed` fills an empty database, and the admin panel edits it. The profile drives the first screen (name, role marquee, the "Currently" line) and the About section (bio, portrait). One active tagline shows in the bar and as section 2 in big letters. Without an active tagline there is neither.
+- **Liquid design** - the sections move like liquid, without an animation library. Motion runs only while `<html>` has the class `live`: it is on unless the system asks for reduced motion, and the switch "Animations" in the appearance menu saves the visitor's choice. Each page reads completely without JavaScript and with motion off.
+- **Projects** - the featured projects are the top picks. The others are a list with a filter by language. Quick view shows the README excerpt, numbers, tags and screenshots of a project.
+- **Project art** - each project has one picture: its cover image, else an uploaded SVG, else a drawing from `public/art/`, else a drawing of its kind, else a plain tile. The rules for a drawing are in [`public/art/README.md`](public/art/README.md).
+- **Uploads** - the portrait, skill icons and project media (a cover image and up to six screenshots) are uploaded from the admin panel to Vercel Blob. Icons fit inside a 128px box, and project media fits inside 1600×1000. Every SVG is cleaned before it is stored. The database holds the cleaned text of an uploaded project drawing, up to 50 KB.
 - **GitHub cache** - stars, forks, languages, descriptions and a README excerpt per repo, plus account-level followers/stars/repo counts, are cached in Postgres with a **24-hour TTL** and served from the last-known-good row so they never flash blank. A GitHub outage or rate limit falls back to the stale row rather than erroring. Only repos listed in the database are enriched.
 - **Theming and brand palette** - light/dark/system plus five selectable brand palettes (Iris by default), chosen from the appearance menu in the nav and remembered in `localStorage`. `src/lib/brand.ts` is the build-time source of truth for the default; `globals.css` mirrors it as CSS variables and `src/app/globals.theme.test.ts` fails if the two drift. Server-rendered artifacts that cannot be per-visitor (Open Graph image, PWA manifest, notification emails) always use the default.
-- **Testimonials** - visitors submit testimonials through a validated form (inline per-field errors) with an optional cropped avatar uploaded to Vercel Blob. Submissions land in a moderation queue; the admin approves or rejects them before they appear publicly. Resend emails the admin on new submissions.
-- **Admin panel** - protected by GitHub OAuth (`AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET`). Access is restricted to the GitHub user id set in `ADMIN_GITHUB_ID` (`10887215` for `nixrajput`). The panel exposes CRUD tabs for all content types plus the testimonial moderation queue.
+- **Testimonials** - visitors send a testimonial on `/testimonials/new` or in a dialog on the home page, with inline errors and an optional photo that they can crop. Nothing shows on the site before the admin approves it. Resend emails the admin about each new one.
+- **Admin panel** - protected by GitHub OAuth (`AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET`), for the one GitHub user id in `ADMIN_GITHUB_ID` (`10887215` for `nixrajput`). Its cards and previews are those of the site.
 - **SEO / GEO** - structured metadata, Open Graph, Twitter cards, Google verification, and `robots.txt` are generated from the database profile row and site config.
+
+### Structure
+
+```
+src/app/          routes: the home page, the testimonial form, /login, /admin, /preview, /art, /api
+src/components/   home/ and sections/ (the page), admin/, testimonials/, real/ (real parts, small)
+src/lib/          data reads, GitHub cache, SVG cleaning (art/), motion engine (liquid/)
+src/styles/       one CSS file for each component that needs its own
+src/db/           Drizzle schema and seed
+public/art/       the drawings of the projects
+e2e/              Playwright tests
+scripts/          checks that run against a build
+```
 
 ---
 
@@ -146,13 +164,13 @@ pnpm db:seed
 
 ### 4. Git hooks
 
-Enable the pre-push lint + format gate once per clone:
+Enable the pre-push gate once per clone:
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-This runs `pnpm lint` and `pnpm format:check` before every push. Bypass in an emergency with `git push --no-verify`.
+This runs lint, the format check, the spell check, the typecheck and the unit tests before every push. Bypass in an emergency with `git push --no-verify`.
 
 ### 5. Run the dev server
 
@@ -180,13 +198,15 @@ The site is available at [http://localhost:4000](http://localhost:4000).
 | `pnpm test`            | Run Vitest unit tests                                            |
 | `pnpm test:watch`      | Run Vitest in watch mode                                         |
 | `pnpm test:e2e`        | Run Playwright end-to-end tests                                  |
-| `pnpm check:routes`    | Assert every route serves the right **content** (needs a server) |
+| `pnpm check:routes`    | Assert every route serves the right **content** (needs a build) |
 | `pnpm check:vitals`    | Per-route JS payload and TTFB budgets (needs a server)           |
 | `pnpm db:generate`     | Generate a new Drizzle migration                                 |
 | `pnpm db:migrate`      | Apply pending migrations                                         |
 | `pnpm db:push`         | Push schema changes directly (dev only)                          |
 | `pnpm db:studio`       | Open Drizzle Studio                                              |
 | `pnpm db:seed`         | Seed the database with initial data                              |
+
+`check:routes` first reads the build output, to make sure that the server functions have the drawings.
 
 > **The production build uses webpack, not Turbopack, on purpose.** `sharp` is a native addon used server-side for image optimization, and Turbopack rewrites it into a hashed external module that Vercel cannot load at runtime. `pnpm dev` still uses Turbopack.
 
@@ -205,13 +225,14 @@ pnpm check:vitals    # refuses a dev server: unminified bundles give meaningless
 The admin panel is at `/admin` and requires authentication via GitHub OAuth.
 
 - Only the GitHub account whose numeric user id is set in `ADMIN_GITHUB_ID` (`10887215` for `nixrajput`) can sign in. The id is checked, not the login, because a renamed login can be claimed by someone else.
-- After signing in you have access to CRUD tabs for profile, projects, experiences, skills, services, social links, taglines, FAQs, and funding links.
-- The profile editor manages your name, bio, hero role marquee, "Currently" tagline, resume link, and avatar (upload or URL). Skill icons are uploaded or URL-pasted per skill.
-- The projects editor curates which repos appear and how: title, blurb, tags, order, featured/hidden flags, a cover image, and up to six screenshots for the quick view. `order` doubles as the showcase ranking - the leading featured rows get the large cells above the grid, and the rest keep a "Featured" badge inside it.
-- Settings controls per-section visibility. A hidden section runs no query and sends no content, so hiding one also makes the page lighter.
-- Testimonial submissions appear in a moderation queue. Approve a testimonial to make it visible on the site; reject to discard it.
+- The dashboard shows the testimonial that waits first, the projects without a picture and the top picks.
+- Testimonials: each one looks as on the site, with the sender's links beside it. Approve, reject, take off the site, show first, or delete with Undo.
+- Projects: choose which repos show and how, with title, blurb, tags, order, top pick and hidden. Pick a drawing or a kind, or upload an SVG or a cover image, and add up to six screenshots. A living preview shows the card.
+- Services, skills, experiences, FAQs, social links, funding links and taglines: each entry shows as its card on the site. Add, change, move, or delete with a question.
+- Profile and Settings show the real home page in a frame, with what is not saved yet. A new portrait saves at once. Settings turns each section on and off: a hidden section runs no query and sends no content.
+- A page with unsaved changes asks before you leave it.
 
-Image uploads (avatar, skill icons, project cover and screenshots) require `BLOB_READ_WRITE_TOKEN` to be set.
+Uploads of images (portrait, skill icons, project cover and screenshots) require `BLOB_READ_WRITE_TOKEN` to be set.
 
 Years of experience is derived from the experience rows' start years, not from GitHub - so it increments on its own each January and counts professional work rather than how long the GitHub account has existed.
 

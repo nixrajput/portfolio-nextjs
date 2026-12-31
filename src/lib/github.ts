@@ -7,7 +7,8 @@ import {
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_GRAPHQL = "https://api.github.com/graphql";
-const REVALIDATE_SECONDS = 3600;
+// Not under the 12h of the home page: Next gives a page the shortest time of its fetches.
+const REVALIDATE_SECONDS = 43200;
 
 function authHeaders(): HeadersInit {
   // Server-only token (NOT NEXT_PUBLIC_*) — this code never runs on the client,

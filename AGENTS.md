@@ -28,17 +28,24 @@ Personal portfolio and site for Nikhil Rajput, deployed at https://nixrajput.com
 src/app/                 App Router routes
 src/app/admin/           authenticated CRUD for every content type
 src/app/api/             route handlers (upload, revalidate, testimonials, auth)
+src/app/art/[repo]/      the drawing of one project, for quick view
+src/app/preview/         the home page for the frames of the admin panel
 src/app/globals.css      the entire design system - read the notes inside before editing
 src/components/home/     homepage sections (Hero, About, Projects, ...)
-src/components/ui/       primitives (Button, Card, Section, dialog, avatar)
-src/components/admin/    admin shell + the generic CRUD page/form machinery
+src/components/ui/       primitives (Button, dialogs, avatar)
+src/components/admin/    admin shell, its kit and the pages
+src/components/real/     RealSize and SiteFrame: real parts of the site, shown small
+src/lib/liquid/          the motion engine
+src/lib/art/             picture of a project, and the SVG cleaner
+src/styles/              component CSS, imported by its component
+public/art/              the drawings of the projects (rules in its README.md)
 src/db/schema.ts         Drizzle schema, single source of truth for content types
 src/db/seed.ts           `pnpm db:seed`
 src/lib/queries.ts       the homepage's data reads
 src/lib/projects.ts      merges DB curation rows with cached GitHub stats
 src/lib/github-cache.ts  24h-TTL GitHub cache, never throws
 src/lib/seo/site.ts      SITE constants (canonical URL, title, description)
-scripts/                 check-routes and check-vitals
+scripts/                 check-art-trace, check-routes and check-vitals
 ```
 
 ## Things that will bite you
@@ -55,10 +62,10 @@ scripts/                 check-routes and check-vitals
 
    The default palette lives in **`src/lib/brand.ts`**, the build-time source of truth. `globals.css` mirrors it by hand, because CSS cannot import TypeScript. `src/app/globals.theme.test.ts` derives its expectations from `brand.ts` to assert that the mirror still holds. So a colour change fails the suite until you update both. Token names are hue-neutral (`deep`/`mid`/`bright`). The old `violet`/`cyan`/`pink` names stopped being true at the Glacier rebrand, and would be wrong again on any future palette.
 
-5. **There are two colour sources, and which one to use is a real decision.** Visitors can pick a brand palette at runtime (`src/hooks/usePalette.ts`, applied as `data-palette` on `<html>`, with `[data-palette]` blocks in `globals.css`). That splits colour consumers in two:
+5. **There are two colour sources, and which one to use is a real decision.** Visitors can pick a brand palette at runtime (`src/hooks/usePalette.ts`, chosen in `AppearanceMenu`, applied as `data-palette` on `<html>`, with `[data-palette]` blocks in `globals.css`). That splits colour consumers in two:
 
    - **`brand.ts` constants** for anything server-rendered and shared, which a per-visitor choice cannot reach. They are `opengraph-image.tsx` (Satori at the edge), `manifest.ts` (JSON) and `notify.ts` (email HTML, where custom properties are unsupported). These always show the default, correctly.
-   - **CSS variables** for DOM chrome that must follow the choice: Tailwind classes, `Logo.tsx` (SVG `stop-color` resolves `var()`), `CustomCursor.tsx`. `AmbientBackground.tsx` is the awkward one. A canvas cannot inherit a variable, so it reads the ramp with `getComputedStyle`, and re-reads it when the palette or theme changes.
+   - **CSS variables** for DOM chrome that must follow the choice: Tailwind classes, the CSS in `src/styles`, the drawings, and `Logo.tsx` (SVG `stop-color` resolves `var()`).
 
    Iris is the default and is represented by the **absence** of `data-palette`, since it lives in `:root`/`.dark`. Adding a `[data-palette="iris"]` block would be a second definition that could disagree with the first. The theme test asserts that it does not exist. Decorative glows must use the `--brand-*-rgb` channel lists (`rgb(var(--brand-deep-rgb)/0.55)`), not literal `rgba()`. Otherwise they silently keep the old palette. Five of them did exactly that, invisible to a hex search because they were written in decimal.
 
@@ -74,7 +81,7 @@ scripts/                 check-routes and check-vitals
 
 9. **`next dev --turbopack` does not hot-reload `globals.css`. Restart the dev server after editing it.** HMR silently keeps serving the previously compiled stylesheet. So a token change appears to do nothing, and the obvious conclusion (that the CSS is wrong) is wrong. A diff of the served `/_next/static/chunks/*.css` against the source showed this: it still carried the old custom-property names minutes after the edit. To check that a CSS change is actually live, grep the served stylesheet rather than trusting the page. For CSS, "server responds 200" is not a readiness signal.
 
-10. **Every public route ships roughly the same ~1041KB of JS** (decompressed, measured 2026-12-26), because the *root layout* dominates. `ThemeProvider`, `AmbientBackground`, `CustomCursor`, `HashScrollFix` and three analytics scripts are client components on every route, `/login` included. Below-the-fold homepage sections are already split with `next/dynamic`. So a jump in `check:vitals` means that something escaped that split, not that a section grew.
+10. **The root layout decides most of the JavaScript of every public route.** `ThemeProvider`, `Glow`, `HashScrollFix` and three analytics scripts are client components on every route, `/login` included. `pnpm check:vitals` holds a budget for each route, a ceiling that only goes down. A jump means that something new reached the client, so find it before you raise a budget. `artSvg` is large: never put it into the props of a client component.
 
 11. **Upload size is chosen per folder, and getting it wrong is invisible until someone looks.** `src/lib/blob.ts` has three entry points: `uploadIcon` fits inside **128px** (skill icons), `uploadAvatar` **1024px at quality 90**, `uploadProjectMedia` **1600x1000**. For a while, the profile portrait went through `uploadIcon`. So it was stored at 128px, and About upscaled it roughly 5x. It looked "dull and blurry", with nothing failing anywhere. `src/lib/__tests__/blob-avatar.test.ts` pins the boxes. Note also that a quality other than 75 must be listed in `images.qualities` in `next.config.js`. Next 16 allowlists it and rejects anything else with a 400 from the optimiser.
 
@@ -82,7 +89,13 @@ scripts/                 check-routes and check-vitals
 
 12. **Admin forms gate Save on being dirty, and the portrait does not wait for Save at all.** `useDirtyForm` with `SaveBar` does this for a whole page. In the older forms, `src/components/admin/SubmitButton.tsx` finds its own form through the button's `form` property. It compares a serialised `FormData` snapshot, so any form gets this behaviour by using that button. There is no provider. Fields that write a hidden input from React state change the DOM value with **no native event**. So the uploaders dispatch a bubbling `input` via `src/hooks/useAnnounceValue.ts`. Otherwise an image-only edit leaves Save disabled. `PortraitField` (`src/components/admin/profile/`) stands outside the profile form and submits no field. It is the sole writer of `profile.avatarUrl`, and commits through `setProfileAvatar` on upload. The profile form omits the key entirely, and also `stats` and `sectionVisibility`, which other pages write. The schema has no default for them, so zod drops the absent optional and Drizzle leaves the column alone. That is what stops a Save fired mid-upload from writing back the previous URL. The action also rejects hosts that `next/image` cannot serve (`src/lib/image-hosts.ts`, pinned to `next.config.js` by its own test), because the public page would show nothing. The limits of the profile texts stand in `src/lib/limits.ts`, one place for the form, the server and the preview.
 
-13. **`/preview` is the real home page for the frames in the admin panel, and the only page that may stand in a frame.** `src/components/real/SiteFrame.tsx` shows it and sends it a draft, `src/lib/preview.ts` checks and merges the draft. The page loads the hidden sections too, so it checks the session itself before it reads anything. In `next.config.js` its headers stand after the general entry, because the last one wins. Everything in the root layout that counts a visit or keeps the place of a visitor must stay off there (`NotInPreview`, `src/lib/place.ts`). Never use `scrollIntoView` in a home section without a click: it also scrolls the admin page around the frame. Do not use `next/dynamic` in `HomeSections`: with the preview, the public page would load 53 KB more.
+13. **`/preview` is the real home page for the frames in the admin panel, and the only page that may stand in a frame.** `src/components/real/SiteFrame.tsx` shows it and sends it a draft, `src/lib/preview.ts` checks and merges the draft. The page loads the hidden sections too, so it checks the session itself before it reads anything. In `next.config.js` its headers stand after the general entry, because the last one wins. Everything in the root layout that counts a visit or keeps the place of a visitor must stay off there (`NotInPreview`, `src/lib/place.ts`). Never use `scrollIntoView` in a home section without a click: it also scrolls the admin page around the frame. Do not use `next/dynamic` in `HomeSections`: with the preview, the public page would load 53 KB more. `RealSize` is the other way to show a real part: it lays the part out as wide as on the site, zooms it into its box and makes it `inert`, so what a person must use stands beside it.
+
+14. **Motion belongs to the class `live` on `<html>`, and nothing may be hidden by it alone.** An inline script in the layout sets the class before the first paint: the saved choice, else not reduced motion (`src/lib/look.ts`). It is also set when the bundles never load. So a script hides an element only after it runs, and only if the element is still below the screen. The server renders each section completely, and `e2e/before-scripts.spec.ts` checks that. Start motion with `useLiquid` (`src/hooks/useLiquid.ts`) and a stable `start`: it starts and stops with the switch. The engine is `src/lib/liquid/`, with one frame loop in `clock.ts`. Animate only `transform`, `opacity`, `clip-path` and `stroke-dashoffset`, read no layout after a style write in one frame, and keep React state out of the frame loop. Every section must also print completely.
+
+15. **Component CSS is in `src/styles/<name>.css`, in the components layer.** Its first line is `@layer theme, base, components, utilities;`, and every rule is inside `@layer components`, so a Tailwind utility on the same element wins. Only the component that needs a file imports it. The minifier of the production build changes CSS: it breaks `initial-value: 0%` of an `@property` (use `<length-percentage>`) and an `animation` shorthand without a name (write longhands). Check animations against a production build too.
+
+16. **The drawings of the projects are inline SVG.** `src/lib/art/read.ts` picks one on the server, and `apart` puts a mark before every id, so that two drawings on one page do not disturb each other. Only a top pick carries its drawing in the page. Quick view loads any other from `/art/<repo>`, which asks GitHub nothing and sends a sandboxing CSP. The files are read at run time, so `next.config.js` adds them to the build trace and `scripts/check-art-trace.mjs` checks it. The rules for a drawing are in `public/art/README.md`.
 
 ## Adding a brand palette
 
@@ -115,7 +128,7 @@ Plus, in CI only, `pnpm build` and two checks that need a running server:
 
 ```bash
 pnpm build && pnpm start
-pnpm check:routes    # asserts every route serves the right CONTENT, not a 200
+pnpm check:routes    # drawings in the build trace, and every route serves the right CONTENT
 pnpm check:vitals    # per-route JS payload and TTFB budgets
 ```
 

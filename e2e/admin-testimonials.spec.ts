@@ -170,13 +170,15 @@ test("the dashboard shows the next one after a decision", async ({ page }) => {
 for (const path of ["/admin", "/admin/testimonials"])
   test(`${path} has no accessibility fault that axe finds`, async ({ page }) => {
     await add("zz words A");
+    await sql`update testimonials set linkedin_url = 'https://www.linkedin.com/in/zz-words',
+      website_url = 'https://example.test' where name = 'zz words A'`;
     // Without motion everything stands still, so axe reads the colours that the admin reads.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await visit(page, path);
     await page.evaluate(AXE);
     const faults = await page.evaluate(async () => {
       const axe = (window as unknown as { axe: typeof import("axe-core") }).axe;
-      const { violations } = await axe.run("#main");
+      const { violations } = await axe.run(document);
       return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join()}`);
     });
     expect(faults).toEqual([]);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getRepo, getUserStats, listUserRepos } from "./github";
+import { getReadme, getRepo, getUserStats, listUserRepos } from "./github";
 
 const repoFixture = {
   name: "siphon",
@@ -99,5 +99,21 @@ describe("getUserStats", () => {
       vi.fn(async () => new Response("nope", { status: 401 })),
     );
     await expect(getUserStats("nixrajput")).rejects.toThrow();
+  });
+});
+
+describe("how long Next may keep an answer", () => {
+  it("is never shorter than the 12 hours of the home page", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("", { status: 500 }));
+    vi.stubGlobal("fetch", fetch);
+    await Promise.allSettled([
+      getRepo("a/b"),
+      getReadme("a/b"),
+      getUserStats("a"),
+      listUserRepos("a"),
+    ]);
+    expect(fetch.mock.calls.map(([, init]) => init?.next?.revalidate)).toEqual(
+      Array(4).fill(43200),
+    );
   });
 });

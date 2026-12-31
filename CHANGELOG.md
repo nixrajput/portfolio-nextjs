@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [3.0.0]
+
+- New design of the home page, the testimonial form, the sign-in page and the admin panel.
+- The page moves like liquid. The switch "Animations" turns it off, and reduced motion is respected.
+- Every section reads completely without JavaScript, and it prints.
+- The active tagline fills a section of its own after the first screen.
+- Each project has a living drawing: picked, uploaded or by its kind. Uploaded SVG files are cleaned.
+- The testimonial form shows the card while you write, and crops the photo without a library.
+- The admin panel shows real cards, and the real home page before you save.
+- You can open the links of a testimonial before you approve it.
+- Less JavaScript: Framer Motion and two more packages are gone, and so is the canvas background.
+- The custom cursor is gone. A light follows the mouse.
+- The home page is renewed every 12 hours, also after a build with old GitHub data.
+
 ## [Unreleased]
 
 ### Added
