@@ -211,31 +211,44 @@ describe("the page note", () => {
 });
 
 describe("the liquid after the login", () => {
-  beforeEach(() => vi.useFakeTimers());
-  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(performance, "now").mockReturnValue(0);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
   const liquid = () => document.querySelector(".flood");
-  const page = (waiting: boolean) => (
+  const page = (loading: boolean, key: string) => (
     <>
-      {waiting ? <Waiting /> : null}
-      <Flood />
+      {loading ? <Waiting /> : null}
+      <Flood key={key} />
     </>
   );
 
-  it("shows only on the first load after the login, if it takes longer than 400 ms", () => {
-    const view = render(page(true));
-    wait(1000);
+  it("shows only on the first load after the login, if it takes longer than 400 ms", async () => {
+    // Not after a login: no liquid, however long it takes.
+    const view = render(page(true, "a"));
+    await wait(1000);
     expect(liquid()).toBeNull();
 
-    view.rerender(page(false));
     document.cookie = `${WELCOME_COOKIE}=1`;
-    view.rerender(page(true));
-    wait(390);
+    view.rerender(page(true, "b"));
+    await wait(390);
     expect(liquid()).toBeNull();
-    wait(20);
+    await wait(20);
     expect(liquid()).not.toBeNull();
-    view.rerender(page(false));
-    wait(1100);
+    view.rerender(page(false, "b"));
+    await wait(1100);
     expect(liquid()).toBeNull();
     expect(document.cookie).not.toContain(WELCOME_COOKIE);
+  });
+
+  it("stays away when the page comes sooner", async () => {
+    document.cookie = `${WELCOME_COOKIE}=1`;
+    const view = render(page(true, "c"));
+    await wait(200);
+    view.rerender(page(false, "c"));
+    await wait(1000);
+    expect(liquid()).toBeNull();
   });
 });

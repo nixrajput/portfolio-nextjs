@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { db } from "@/db/client";
 import { testimonials } from "@/db/schema";
-import { SIDE_SCRIPT } from "@/components/admin/side";
+import { SIDE_SCRIPT } from "@/components/admin/side-script";
 import "@/styles/bar.css";
 import "@/styles/admin.css";
 

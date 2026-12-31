@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { Waiting } from "@/components/admin/Flood";
+import { PageBones } from "@/components/admin/kit/Bones";
 import { sql } from "drizzle-orm";
 import {
   FolderGit2,
@@ -51,7 +54,28 @@ const cards = [
 
 const count = sql<number>`count(*)`;
 
-export default async function AdminDashboard() {
+// No loading.tsx here: it would also stand above every other admin page. The shell and these shapes
+// go out first, so the first page after the login has something to show while it loads.
+export default function AdminDashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <>
+          <Waiting />
+          <PageBones
+            title="Dashboard"
+            text="What needs you, and what is on your site."
+            shape="dashboard"
+          />
+        </>
+      }
+    >
+      <AdminDashboard />
+    </Suspense>
+  );
+}
+
+async function AdminDashboard() {
   // One round-trip: a count per table, plus the testimonial status breakdown
   // resolved in a single scan via FILTER.
   const [

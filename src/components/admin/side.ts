@@ -1,8 +1,5 @@
 import { useSyncExternalStore } from "react";
-
-const KEY = "admin:sidebar-collapsed";
-
-export const SIDE_SCRIPT = `try{if(localStorage.getItem('${KEY}')==='1')document.documentElement.dataset.side='slim'}catch(e){}`;
+import { SIDE_KEY } from "./side-script";
 
 const listeners = new Set<() => void>();
 
@@ -21,7 +18,7 @@ export function setSlim(slim: boolean): void {
   if (slim) document.documentElement.dataset.side = "slim";
   else delete document.documentElement.dataset.side;
   try {
-    localStorage.setItem(KEY, slim ? "1" : "0");
+    localStorage.setItem(SIDE_KEY, slim ? "1" : "0");
   } catch {
     // The choice holds until the next load.
   }

@@ -298,7 +298,11 @@ export function AdminShell({
           className="opt"
           aria-haspopup="dialog"
           aria-current={elsewhere ? "true" : undefined}
-          onClick={() => setSheet(true)}
+          onClick={(e) => {
+            // Safari does not focus a clicked button, and the focus must come back here.
+            e.currentTarget.focus();
+            setSheet(true);
+          }}
         >
           <Menu className="i" aria-hidden />
           <span>Menu</span>
