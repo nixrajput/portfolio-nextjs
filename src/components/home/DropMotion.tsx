@@ -238,7 +238,8 @@ function useKeepPlace(ref: RefObject<HTMLElement | null>) {
     if (!el) return;
     // What the visitor reads after the drop. styles/about.css also lifts the next section with motion,
     // so the height of the drop alone does not tell how far this moves.
-    const content = () => el.nextElementSibling!.querySelector(".wrap")!.getBoundingClientRect().top;
+    const content = () =>
+      el.nextElementSibling!.querySelector(".wrap")!.getBoundingClientRect().top;
     // The place before the change: it cannot be read after it.
     let y = 0;
     let top = 0;
