@@ -58,7 +58,7 @@ function TagBox({ tags, onChange }: { tags: string[]; onChange: (tags: string[])
   };
   return (
     <div
-      className="in tagbox"
+      className="in tag-box"
       onClick={(e) =>
         e.target === e.currentTarget && e.currentTarget.querySelector("input")!.focus()
       }
@@ -70,7 +70,7 @@ function TagBox({ tags, onChange }: { tags: string[]; onChange: (tags: string[])
             type="button"
             aria-label={`Remove ${tag}`}
             onClick={(e) => {
-              e.currentTarget.closest(".tagbox")!.querySelector("input")!.focus();
+              e.currentTarget.closest(".tag-box")!.querySelector("input")!.focus();
               onChange(tags.filter((_, k) => k !== i));
             }}
           >

@@ -153,9 +153,9 @@ await group(
         continue;
       }
       const path = `/${folders.map((name) => SAMPLES[name] ?? name).join("/")}`;
-      // In a router state tree, a folder with a value is [name, value, "d"].
+      // In a router state tree, a folder with a value is [name, value, "d", null].
       const segments = folders.map((name) =>
-        SAMPLES[name] ? [name.slice(1, -1), SAMPLES[name], "d"] : name,
+        SAMPLES[name] ? [name.slice(1, -1), SAMPLES[name], "d", null] : name,
       );
 
       // A real 307 when no Suspense boundary stands above the layout, else both redirects in a 200.

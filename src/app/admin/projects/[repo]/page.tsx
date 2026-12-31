@@ -34,6 +34,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ repo: 
         <ArrowLeft className="i" aria-hidden />
         Projects
       </Link>
+      <p className="label">
+        <span>Projects{project ? ` / ${project.repo}` : ""}</span>
+        <i />
+      </p>
       <header className="top-line">
         <h1>{project ? `Edit ${project.title}` : "Add project"}</h1>
       </header>

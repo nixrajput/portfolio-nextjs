@@ -268,7 +268,7 @@
   .admin .kinds .opt {
     padding: 0 14px;
   }
-  .admin .tagbox {
+  .admin .tag-box {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -276,12 +276,12 @@
     align-items: center;
     cursor: text;
   }
-  .admin .tagbox:focus-within {
+  .admin .tag-box:focus-within {
     outline: 2px solid var(--period);
     outline-offset: -1px;
     border-color: transparent;
   }
-  .admin .tagbox input {
+  .admin .tag-box input {
     flex: 1;
     min-width: 120px;
     min-height: 34px;
@@ -557,6 +557,9 @@
   }
   .admin .look-art .art {
     aspect-ratio: 400 / 260;
+  }
+  .admin .look-side .pick {
+    overflow: hidden;
   }
   /* The buttons of the card keep the type of the site. */
   .admin .look-side :is(.pick, .proj) :is(.btn, .link) {

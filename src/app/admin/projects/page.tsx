@@ -17,6 +17,7 @@ export default async function ProjectsPage() {
         <span>
           <b>{projects.length}</b>projects, {projects.filter((p) => p.hidden).length} hidden
         </span>
+        <i />
       </p>
       <header className="top-line">
         <div>

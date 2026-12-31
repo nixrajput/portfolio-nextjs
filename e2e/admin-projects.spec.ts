@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { signInAsAdmin } from "./admin-session";
@@ -9,6 +10,7 @@ test.skip(!dummy, "needs a throwaway database (zz_dummy_...)");
 // One after the other: all of them use one dummy project.
 test.describe.configure({ mode: "default" });
 
+const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf-8");
 const REPO = "zz-dummy-project";
 const sql = dummy ? postgres(url, { max: 2, onnotice: () => {} }) : null!;
 const clear = () => sql`delete from projects where repo like 'zz-dummy-%'`;
@@ -208,3 +210,29 @@ test("wide screens: the list stands beside the top picks, and nothing is too wid
     expect(over, `${width}`).toBe(0);
   }
 });
+
+for (const colorScheme of ["light", "dark"] as const)
+  test(`axe finds nothing in the list, the editor and its picker, ${colorScheme}`, async ({
+    page,
+  }) => {
+    // Without motion everything stands still, so axe reads the colours that he reads.
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const check = async (where: string) => {
+      const found = await page.evaluate(async () => {
+        const axe = (window as unknown as { axe: typeof import("axe-core") }).axe;
+        const { violations } = await axe.run("#main");
+        return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join()}`);
+      });
+      expect(found, where).toEqual([]);
+    };
+    await visit(page, "/admin/projects");
+    await page.evaluate(AXE);
+    await check("list");
+    await visit(page, "/admin/projects/siphon");
+    await page.evaluate(AXE);
+    await check("editor");
+    for (const tab of ["Drawing by kind", "Upload your own"]) {
+      await page.getByRole("button", { name: tab }).click();
+      await check(tab);
+    }
+  });
