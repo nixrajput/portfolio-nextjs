@@ -441,6 +441,46 @@ test("state 18, the text is kept after closing, without the email and the photo"
   expect(await page.evaluate(() => sessionStorage.getItem("testimonial-draft"))).toBeNull();
 });
 
+// A second testimonial must not go out while the first one is on its way.
+for (const [ends, status] of [
+  ["is accepted", 201],
+  ["fails", 500],
+] as const) {
+  test(`closed and opened while it sends: one request, which ${ends}`, async ({ page }) => {
+    let posts = 0;
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route(API, async (route) => {
+      posts += 1;
+      await held;
+      await route.fulfill({ status, json: { ok: status === 201 } });
+    });
+    await home(page);
+    let dialog = await opened(page);
+    await fill(dialog);
+    await submitOf(dialog).click();
+    await expect.poll(() => posts).toBe(1);
+    await close(page);
+
+    await share(page).click();
+    dialog = page.getByRole("dialog");
+    const button = dialog.locator("button[type=submit]");
+    await expect(button).toHaveText(/submitting/i);
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(dialog.getByLabel("Your testimonial")).toHaveValue(WORDS);
+    await button.click({ force: true });
+    release();
+
+    if (status === 201) {
+      await expect(page.getByRole("heading", { name: "Thank you - truly" })).toBeFocused();
+    } else {
+      await expect(problem(page)).toContainText("Something went wrong. Try again.");
+      await expect(button).toHaveText("Try again");
+    }
+    expect(posts).toBe(1);
+  });
+}
+
 // The preview is the real card.
 
 const stylesOf = (card: Locator) =>

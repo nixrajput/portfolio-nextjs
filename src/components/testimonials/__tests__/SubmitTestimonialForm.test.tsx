@@ -87,14 +87,53 @@ describe("SubmitTestimonialForm", () => {
     expect(screen.getByRole("link", { name: "Your email" })).toHaveAttribute("href", "#t-email");
   });
 
+  /** A request that answers when the test says so. No test may leave one open. */
+  function held() {
+    let answer: (reply: object) => void = () => {};
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    return (reply: object) => act(async () => answer(reply));
+  }
+
   it("sends once while a request is on its way", async () => {
-    fetchMock.mockReturnValue(new Promise(() => {}));
+    const reply = held();
     const { container } = render(<SubmitTestimonialForm />);
     fill();
     await send(container);
     await send(container);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(container.querySelector("form")).toHaveAttribute("aria-busy", "true");
+    await reply({ ok: true, status: 201 });
+  });
+
+  // A closed dialog takes its form away. The request is still on its way.
+  it.each([
+    ["is accepted", { ok: true, status: 201 }],
+    ["fails", { ok: false, status: 500 }],
+  ])("a form that comes anew knows the running send, which %s", async (name, answer) => {
+    const reply = held();
+    const onSent = vi.fn();
+    const first = render(<SubmitTestimonialForm />);
+    fill();
+    await send(first.container);
+    first.unmount();
+
+    const { container } = render(<SubmitTestimonialForm onSent={onSent} />);
+    expect(container.querySelector("form")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Submitting" })).toHaveAttribute("aria-disabled");
+    fill();
+    await send(container);
+    expect(fetchMock).toHaveBeenCalledOnce();
+
+    await reply(answer);
+    if (name === "is accepted") {
+      expect(screen.getByRole("heading", { name: "Thank you - truly" })).toBeInTheDocument();
+      expect(onSent).toHaveBeenCalledOnce();
+      expect(sessionStorage.getItem("testimonial-draft")).toBeNull();
+    } else {
+      expect(problem()).toHaveTextContent("Something went wrong. Try again.");
+      expect(container.querySelector("form")).toHaveAttribute("aria-busy", "false");
+      expect(sessionStorage.getItem("testimonial-draft")).not.toBeNull();
+    }
   });
 
   it.each([

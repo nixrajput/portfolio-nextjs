@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowRight, CircleAlert, Clock, Lock, Undo2, WifiOff, X } from "lucide-react";
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ChangeEvent,
@@ -82,6 +83,12 @@ async function post(data: FormData, photo: Photo | null): Promise<"sent" | Probl
   return "server";
 }
 
+/**
+ * The send that is on its way. It outlives its form: a closed dialog takes the form away, and the
+ * form of the next opening must not send a second time.
+ */
+let onItsWay: Promise<"sent" | Problem> | null = null;
+
 /** The answers that stand in the form. */
 const read = (form: HTMLFormElement): Values =>
   Object.fromEntries(
@@ -131,9 +138,9 @@ function Answers({
   const [open, setOpen] = useState<LinkName[]>([]);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [kept, setKept] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(() => !!onItsWay);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const busy = useRef(false);
+  const busy = useRef(sending);
   const touched = useRef(new Set<string>());
   const form = useRef<HTMLFormElement>(null);
   const answers = useRef<HTMLDivElement>(null);
@@ -249,7 +256,11 @@ function Answers({
     busy.current = true;
     const data = new FormData(el);
     setSending(true);
-    const outcome = await post(data, photo);
+    onItsWay = post(data, photo).finally(() => (onItsWay = null));
+    end(await onItsWay);
+  }
+
+  function end(outcome: "sent" | Problem) {
     if (outcome === "sent") {
       forgetDraft();
       // Also when the dialog is closed by now, and the elements are gone.
@@ -265,6 +276,16 @@ function Answers({
     button.current?.scrollIntoView({ block: "nearest" });
     alert.current?.scrollIntoView({ block: "nearest" });
   }
+
+  // The answer to a send of an earlier form belongs to this one.
+  const answered = useEffectEvent(end);
+  useEffect(() => {
+    let here = true;
+    void onItsWay?.then((outcome) => here && answered(outcome));
+    return () => {
+      here = false;
+    };
+  }, []);
 
   const voice: VoiceView = {
     name: text("name"),
