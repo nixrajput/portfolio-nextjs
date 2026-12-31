@@ -62,7 +62,11 @@ export function SiteFrame({ draft, title }: { draft: PreviewDraft; title: string
   return (
     <div ref={box} className="site-frame">
       {!ready && (
-        <p>{late ? "We couldn't load the preview. Reload the page." : "Loading the preview."}</p>
+        <p>
+          {late
+            ? "We couldn't load the preview. Save your changes, then reload the page."
+            : "Loading the preview."}
+        </p>
       )}
       {/* Only in the browser: in the server HTML it could be ready before this page listens. */}
       {mounted && <iframe ref={frame} src={PREVIEW_PATH} title={title} tabIndex={-1} inert />}

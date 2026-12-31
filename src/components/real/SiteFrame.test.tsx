@@ -70,7 +70,9 @@ it("says that the preview loads, and what to do when it does not come", () => {
   open();
   expect(screen.getByText("Loading the preview.")).toBeInTheDocument();
   act(() => void vi.advanceTimersByTime(15_000));
-  expect(screen.getByText("We couldn't load the preview. Reload the page.")).toBeInTheDocument();
+  expect(
+    screen.getByText("We couldn't load the preview. Save your changes, then reload the page."),
+  ).toBeInTheDocument();
   hear();
   expect(screen.queryByText(/preview/)).toBeNull();
 });
