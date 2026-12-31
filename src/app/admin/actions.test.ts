@@ -391,7 +391,7 @@ describe("the switches of the sections", () => {
     });
   });
 
-  it.each([{ zzodd: true }, { hero: false }, { faq: "no" }, { faq: null }, "faq", null])(
+  it.each([{ weather: true }, { hero: false }, { faq: "no" }, { faq: null }, "faq", null])(
     "take known sections and true or false only: %j",
     async (map) => {
       await expect(setSectionVisibility(map as never)).resolves.toMatchObject({ kind: "invalid" });
