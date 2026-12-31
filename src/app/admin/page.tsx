@@ -15,6 +15,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import {
   profile,
   projects,
@@ -52,6 +53,8 @@ const cards = [
 const count = sql<number>`count(*)`;
 
 export default async function AdminDashboard() {
+  await requireAdminPage();
+
   // One round-trip: a count per table, plus the testimonial status breakdown
   // resolved in a single scan via FILTER.
   const [

@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { fundingLinks } from "@/db/schema";
 import { createFundingLink, updateFundingLink, deleteFundingLink } from "../actions";
 import { AdminCrudPage } from "@/components/admin/AdminCrudPage";
@@ -30,6 +31,8 @@ function parse(formData: FormData) {
 }
 
 export default async function FundingLinksEditor() {
+  await requireAdminPage();
+
   const rows = await db.select().from(fundingLinks).orderBy(fundingLinks.order);
 
   async function create(formData: FormData) {

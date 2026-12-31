@@ -1,6 +1,6 @@
 # AI Agent Guidelines
 
-Last updated: 2026-12-26
+Last updated: 2026-12-31
 
 The working-discipline and multi-agent-safety rules that used to live here were a verbatim copy of `~/.claude/CLAUDE.md`, which is already loaded into every session. They were deleted rather than maintained in two places. This file now carries only what is true of **this repo** and cannot be derived from reading it quickly.
 
@@ -62,7 +62,9 @@ scripts/                 check-routes and check-vitals
 
    Iris is the default and is represented by the **absence** of `data-palette`, since it lives in `:root`/`.dark`. Adding a `[data-palette="iris"]` block would be a second definition that could disagree with the first. The theme test asserts that it does not exist. Decorative glows must use the `--brand-*-rgb` channel lists (`rgb(var(--brand-deep-rgb)/0.55)`), not literal `rgba()`. Otherwise they silently keep the old palette. Five of them did exactly that, invisible to a hex search because they were written in decimal.
 
-6. **`/admin` serves HTTP 200 while being correctly protected.** `src/app/admin/layout.tsx` calls `redirect("/login")` after the shell streams. So Next cannot send a 3xx. Instead, it embeds `NEXT_REDIRECT` plus a meta-refresh in a 200 response. Never assert the admin gate with a status code in either direction. A status check reads it as "page works", and a naive security check reads it as "unprotected". `scripts/check-routes.mjs` asserts on content, which is the only way to get this right.
+6. **Every page under `src/app/admin` checks the session itself, with `await requireAdminPage()` as its first line.** The check in `src/app/admin/layout.tsx` is not enough. Next renders a page beside its layout, so a redirect in the layout alone still sends the page's data in the same response. Until 2.5.4, this gave every admin page to anyone who asked. Treat a `generateMetadata` that reads private data the same way. `src/app/admin/pages.test.ts` finds each `page.tsx` by itself and fails if one runs a query without a session.
+
+   A protected admin page still answers HTTP 200. The redirect fires after the shell streams, so Next embeds `NEXT_REDIRECT` plus a meta-refresh in the body. Never assert the admin gate with a status code in either direction. `scripts/check-routes.mjs` counts the redirects in the content: one from the layout and one from the page.
 
 7. **Every homepage section is behind a `sectionVisibility` toggle** (`profile.sectionVisibility`, edited in `/admin/settings`). A hidden section runs no query and never loads its chunk. Never write a test or check that asserts on section copy like "Projects" - a legitimate admin action would fail it. Anchor on `SITE` in `src/lib/seo/site.ts` instead.
 

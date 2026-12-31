@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { requireAdminPage } from "@/lib/admin-page";
 import { testimonials } from "@/db/schema";
 import { asc } from "drizzle-orm";
 import type { Testimonial } from "@/db/schema";
@@ -16,6 +17,8 @@ const STATUS_ORDER: Record<Testimonial["status"], number> = {
 };
 
 export default async function TestimonialsPage() {
+  await requireAdminPage();
+
   const rows = await db.select().from(testimonials).orderBy(asc(testimonials.createdAt));
 
   const sorted = [...rows].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
