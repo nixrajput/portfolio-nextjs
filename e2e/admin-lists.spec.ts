@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { signInAsAdmin } from "./admin-session";
+
+const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf-8");
 
 // These tests write. They need a throwaway database, and they remove what they add. The names
 // start with "yy-", because admin-shell.spec.ts removes every "zz-" and can run at the same time.
@@ -382,3 +385,31 @@ test("no list is wider than a phone, and a service card starts folded", async ({
     page.locator(".admin .svc:not([data-folded])").filter({ has: page.locator(".svc-turn") }),
   ).toHaveCount(0);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`axe finds nothing in the lists and the dialog, ${colorScheme}`, async ({ page }) => {
+    test.slow();
+    // Without motion everything stands still, so axe reads the colours that he reads.
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const check = (box: string) =>
+      page.evaluate(async (selector) => {
+        const axe = (window as unknown as { axe: typeof import("axe-core") }).axe;
+        const { violations } = await axe.run(selector);
+        return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`);
+      }, box);
+    for (const { path, one } of LISTS) {
+      await visit(page, path);
+      await page.evaluate(AXE);
+      expect(await check("#main"), path).toEqual([]);
+      await page
+        .locator(".top-line")
+        .getByRole("button", { name: `Add ${one}` })
+        .click();
+      await dialog(page)
+        .getByRole("button", { name: `Add ${one}` })
+        .click();
+      await expect(dialog(page).getByRole("alert").first()).toBeVisible();
+      expect(await check("dialog"), `${path}, dialog`).toEqual([]);
+    }
+  });
+}

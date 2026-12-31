@@ -205,6 +205,7 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
     group("", rows)
   );
 
+  const plain = title.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
   const row = open?.row;
   return (
     <>
@@ -238,11 +239,7 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
         </div>
       ) : null}
       {!rows.length ? (
-        <EmptyState
-          icon={page.icon}
-          title={`No ${title.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())} yet`}
-          text={text}
-        >
+        <EmptyState icon={page.icon} title={`No ${plain} yet`} text={text}>
           {addButton}
         </EmptyState>
       ) : site ? (
@@ -255,7 +252,11 @@ export function ListPage<T extends Row>(page: ListPageProps<T>) {
           </aside>
         </div>
       ) : (
-        list
+        <>
+          {/* The cards bring the <h3> of the site. */}
+          <h2 className="vh">Your {plain}</h2>
+          {list}
+        </>
       )}
       {open ? (
         <RecordDialog
