@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { vi } from "vitest";
 
-// jsdom has no IntersectionObserver; framer-motion's useInView needs one.
+// jsdom has no IntersectionObserver.
 // Stub reports "in view" immediately so scroll-triggered content renders.
 if (!("IntersectionObserver" in globalThis)) {
   class MockIntersectionObserver {
