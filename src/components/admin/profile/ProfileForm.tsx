@@ -68,7 +68,7 @@ export function ProfileForm({
   saved: ProfileText;
   avatarUrl: string | null;
 }) {
-  // What the server holds. "Discard" goes back to it, because it is the default of the fields.
+  // What the server holds. "Discard" goes back to it.
   const [base, setBase] = useState(saved);
   const [now, setNow] = useState(saved);
   const [avatar, setAvatar] = useState(avatarUrl);
@@ -99,6 +99,10 @@ export function ProfileForm({
 
   const { attach, ready, ...form } = useDirtyForm({
     what: "your profile",
+    id: "profile",
+    now,
+    base,
+    restore: (typed) => setNow({ ...base, ...typed }),
     save,
     discard() {
       setNow(base);
@@ -110,9 +114,7 @@ export function ProfileForm({
     id: `f-${name}`,
     name,
     className: "in",
-    // Not "value": useDirtyForm hears the key first and draws the form again, and React would then
-    // put the old text back before onChange.
-    defaultValue: base[name],
+    value: now[name],
     "aria-invalid": wrong[name] ? true : undefined,
     "aria-describedby": `${hint ? `h-${name} ` : ""}e-${name}`,
     onFocus: () => setAt(name === "bio" ? "about" : "hero"),

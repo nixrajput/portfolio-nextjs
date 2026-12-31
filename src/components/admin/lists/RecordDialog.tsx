@@ -7,6 +7,7 @@ import { answerOf, type ActionResult, type Failure } from "@/lib/admin-error";
 import { ask, Modal } from "../kit/Ask";
 import { Note } from "../kit/Note";
 import { toast } from "../kit/Toasts";
+import { kept, useKeep } from "../kept";
 import { DrawingPicker } from "./DrawingPicker";
 import { errorsOf, inputOf, valuesOf, type Field, type Input, type Values } from "./fields";
 import { IconField } from "./IconField";
@@ -22,6 +23,7 @@ function textOf({ kind, message }: Failure): string {
 
 /** The dialog of every list: add a record, or change "row". It closes only when it is saved. */
 export function RecordDialog({
+  id: record,
   one,
   fields,
   row,
@@ -32,6 +34,8 @@ export function RecordDialog({
   onDelete,
   onClose,
 }: {
+  /** Names the record. Its unsaved text is kept under this name. */
+  id: string;
   /** Like "question". */
   one: string;
   fields: Field[];
@@ -45,8 +49,11 @@ export function RecordDialog({
   onDelete?(): void;
   onClose(): void;
 }) {
-  const [first] = useState<Values>(() => ({ ...valuesOf(fields, row, order), ...start }));
-  const [values, setValues] = useState(first);
+  const [plain] = useState<Values>(() => valuesOf(fields, row, order));
+  const [first] = useState<Values>(() => ({ ...plain, ...start }));
+  // What he typed before he left with the back button.
+  const [back] = useState(() => kept(record, first) as Values | null);
+  const [values, setValues] = useState<Values>({ ...first, ...back });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [saving, setSaving] = useState(false);
@@ -54,7 +61,9 @@ export function RecordDialog({
   const button = useRef<HTMLButtonElement>(null);
   const router = useRouter();
 
-  const dirty = uploading || Object.keys(first).some((key) => first[key] !== values[key]);
+  const typed = Object.keys(first).some((key) => first[key] !== values[key]);
+  useKeep(record, typed ? values : plain, plain);
+  const dirty = uploading || typed;
   useEffect(() => {
     if (!dirty) return;
     const stop = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -103,8 +112,10 @@ export function RecordDialog({
       toast(row ? "Changes saved" : `${one[0]!.toUpperCase()}${one.slice(1)} added`);
       return onClose();
     }
+    if (!button.current)
+      return toast(`We couldn't save this ${one}. Open the page again to find your changes.`);
     setFailure(result);
-    button.current?.focus();
+    button.current.focus();
     // The list behind takes its row away.
     if (result.kind === "gone") router.refresh();
   }
@@ -292,6 +303,10 @@ export function RecordDialog({
                 ) : null
               }
             />
+          </div>
+        ) : back ? (
+          <div className="form-note">
+            <Note tone="info" text="Your unsaved changes are back." />
           </div>
         ) : null}
         <footer>

@@ -240,6 +240,74 @@ test("what is typed or pasted while the bar says Saved stays", async ({ page }) 
   await expect.poll(async () => (await row())?.custom_blurb).toBe("A pasted text and more");
 });
 
+test("back and forward keep the typed text, for this project only", async ({ page }) => {
+  await add();
+  await sql`insert into projects (repo, title, "order", art) values ('zz-dummy-b', 'zz other', 901, 'siphon')`;
+  await visit(page, "/admin/projects");
+  await page.getByRole("link", { name: "Edit zz dummy" }).click();
+  await blurb(page).fill("Ten minutes of work");
+  await page.getByLabel("Link of a screenshot").fill("https://nixrajput.com/images/wait");
+  await page.goBack();
+  await expect(page).toHaveURL("/admin/projects");
+
+  await page.getByRole("link", { name: "Edit zz other" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("zz other");
+  await expect(blurb(page)).toHaveValue("");
+  await expect(bar(page)).toHaveCount(0);
+  await page.goBack();
+  await page.getByRole("link", { name: "Add project" }).click();
+  await expect(blurb(page)).toHaveValue("");
+  await expect(bar(page)).toHaveCount(0);
+  await page.goBack();
+
+  // Another tab changes another field meanwhile.
+  await sql`update projects set "order" = 950 where repo = ${REPO}`;
+  await page.getByRole("link", { name: "Edit zz dummy" }).click();
+  await expect(blurb(page)).toHaveValue("Ten minutes of work");
+  await expect(page.getByLabel("Link of a screenshot")).toHaveValue(
+    "https://nixrajput.com/images/wait",
+  );
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await page.getByLabel("Link of a screenshot").fill("");
+  await save(page);
+  await saved(page);
+  expect(await row()).toMatchObject({ custom_blurb: "Ten minutes of work", order: 950 });
+
+  // Saved, thrown away or left on purpose: nothing comes back.
+  await visit(page, `/admin/projects/${REPO}`);
+  await expect(blurb(page)).toHaveValue("Ten minutes of work");
+  await expect(bar(page)).toHaveCount(0);
+  await blurb(page).fill("thrown away");
+  await page.getByRole("button", { name: "Discard" }).click();
+  await visit(page, `/admin/projects/${REPO}`);
+  await expect(blurb(page)).toHaveValue("Ten minutes of work");
+  await blurb(page).fill("left");
+  await page.locator(".back").click();
+  await question(page).getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page).toHaveURL("/admin/projects");
+  await page.getByRole("link", { name: "Edit zz dummy" }).click();
+  await expect(blurb(page)).toHaveValue("Ten minutes of work");
+  await expect(bar(page)).toHaveCount(0);
+});
+
+test("a pasted link counts without a click on Add or Use", async ({ page }) => {
+  await visit(page, "/admin/projects/new");
+  await page.getByLabel("GitHub repository").fill(REPO);
+  await page.getByLabel("Title", { exact: true }).fill("zz dummy");
+  const shot = page.getByLabel("Link of a screenshot");
+  await shot.fill("nixrajput.com/one.png");
+  await save(page);
+  await expect(shot).toBeFocused();
+  await expect(shot).toHaveAccessibleDescription(/Enter a full link/);
+  expect(await row()).toBeUndefined();
+  await shot.fill(PIC);
+  await page.getByRole("button", { name: "Upload your own" }).click();
+  await page.getByLabel("Link of a cover image").fill(`${PIC}?cover`);
+  await page.locator(".savebar .primary").click();
+  await expect(page).toHaveURL(`/admin/projects/${REPO}`);
+  expect(await row()).toMatchObject({ screenshots: [PIC], cover_image: `${PIC}?cover` });
+});
+
 test("leaving while it saves waits, and asks when something is not saved", async ({ page }) => {
   await add();
   const path = `/admin/projects/${REPO}`;
@@ -281,6 +349,24 @@ test("leaving while it saves waits, and asks when something is not saved", async
   held.go();
   await expect(page).toHaveURL("/admin/skills");
   expect((await row())?.title).toBe("zz three");
+});
+
+test("back while a save runs that fails: the page says so, and the text is still there", async ({
+  page,
+}) => {
+  await add();
+  const path = `/admin/projects/${REPO}`;
+  await visit(page, "/admin/projects");
+  await page.getByRole("link", { name: "Edit zz dummy" }).click();
+  const held = await holdSave(page, path);
+  await blurb(page).fill("not saved");
+  await save(page);
+  await page.goBack();
+  await expect(page).toHaveURL("/admin/projects");
+  held.cut();
+  await expect(page.locator("#toasts")).toContainText("We couldn't save zz dummy.");
+  await page.getByRole("link", { name: "Edit zz dummy" }).click();
+  await expect(blurb(page)).toHaveValue("not saved");
 });
 
 test("nothing can be typed that React would not hear", async ({ page }) => {

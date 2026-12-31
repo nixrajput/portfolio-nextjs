@@ -303,6 +303,63 @@ test("an icon that is uploading is neither lost nor saved half", async ({ page }
   expect(await icon()).toBe("/skills/react.svg");
 });
 
+test("back and forward keep the text of a dialog, for its record only", async ({ page }) => {
+  await sql`insert into faqs (question, answer, "order")
+    values ('yy-a', 'first answer', 900), ('yy-b', 'second answer', 901)`;
+  const answer = dialog(page).getByLabel("Answer");
+  const forth = async () => {
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("FAQs");
+    await expect(dialog(page)).toHaveCount(0);
+    await page.goForward();
+    await expect(page.getByRole("heading", { level: 1, name: "FAQs" })).toBeAttached();
+  };
+  await visit(page, "");
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  await page.getByRole("button", { name: "Edit yy-a" }).click();
+  await answer.fill("A long answer");
+  await forth();
+  await expect(dialog(page).getByRole("heading")).toHaveText("Edit question");
+  await expect(dialog(page).getByLabel("Question", { exact: true })).toHaveValue("yy-a");
+  await expect(answer).toHaveValue("A long answer");
+  await expect(dialog(page)).toContainText("Your unsaved changes are back.");
+
+  // Discarded: gone, and never in another record.
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("button", { name: "Edit yy-b" }).click();
+  await expect(answer).toHaveValue("second answer");
+  await answer.fill("Another long answer");
+  await forth();
+  await expect(answer).toHaveValue("Another long answer");
+  await dialog(page).getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect((await sql`select answer from faqs where question = 'yy-b'`)[0]!.answer).toBe(
+    "Another long answer",
+  );
+  await forth();
+  await expect(page.getByRole("button", { name: "Edit yy-a" })).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+
+  // A new record too.
+  await page.locator(".top-line").getByRole("button", { name: "Add question" }).click();
+  await answer.fill("An answer without a question");
+  await forth();
+  await expect(dialog(page).getByRole("heading")).toHaveText("Add question");
+  await expect(answer).toHaveValue("An answer without a question");
+
+  // The text of a record that was deleted elsewhere goes nowhere else.
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("button", { name: "Edit yy-a" }).click();
+  await answer.fill("For a record that goes");
+  await page.goBack();
+  await sql`delete from faqs where question = 'yy-a'`;
+  await page.locator('.side a[href="/admin/faqs"]').click();
+  await expect(page.getByRole("button", { name: "Edit yy-b" })).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+});
+
 test("the preview shows a saved social link", async ({ page }) => {
   await sql`insert into social_links (platform, url, "order") values ('yy-net', 'https://example.com/n', 900)`;
   await visit(page, "social-links");

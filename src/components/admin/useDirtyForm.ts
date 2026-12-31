@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useRouter } from "next/navigation";
 import { answerOf, type ActionResult, type Failure } from "@/lib/admin-error";
 import { ask, askSignedOut } from "./kit/Ask";
+import { toast } from "./kit/Toasts";
+import { forget, kept, useKeep } from "./kept";
 import { serialize } from "./serialize";
 
 export type DirtyState = "clean" | "dirty" | "saving" | "saved" | "failed";
@@ -13,13 +15,14 @@ type Guard = {
   save(): Promise<boolean>;
   /** Waits for a save that runs. True: nothing is left to save. */
   settled(): Promise<boolean>;
+  lose(): void;
 };
 let guard: Guard | null = null;
 
 /** Unsaved changes: save, throw away or stay. False means: stay on the page. */
 export async function mayLeave(): Promise<boolean> {
   if (!guard) return true;
-  const { what, save, settled } = guard;
+  const { what, save, settled, lose } = guard;
   if (await settled()) return true;
   const answer = await ask({
     title: "Leave without saving?",
@@ -33,6 +36,7 @@ export async function mayLeave(): Promise<boolean> {
   if (answer === "save") return save();
   if (answer !== "lose") return false;
   guard = null;
+  lose();
   return true;
 }
 
@@ -44,8 +48,15 @@ const never = () => () => {};
  * bubbling "input" event (useAnnounceValue), and "discard" has to set back its state. Keep the form
  * "inert" until "ready", because React does not hear what is typed before it starts.
  */
-export function useDirtyForm(options: {
+export function useDirtyForm<T extends object>(options: {
   what: string;
+  /** Names the record. Its unsaved text is kept under this name. */
+  id: string;
+  now: T;
+  /** What the server has. */
+  base: T;
+  /** Puts text back that he typed before he left with the back button. */
+  restore(typed: Partial<T>): void;
   save(): Promise<ActionResult | void>;
   discard?(): void;
 }) {
@@ -65,6 +76,7 @@ export function useDirtyForm(options: {
     () => true,
     () => false,
   );
+  useKeep(options.id, options.now, options.base);
 
   const differs = () => !!form.current && serialize(form.current) !== clean.current;
 
@@ -73,18 +85,24 @@ export function useDirtyForm(options: {
       busy.current = true;
       setState("saving");
       const answer = answerOf(() => latest.current.save());
+      // Not before: "save" can still put a waiting text in its place.
       const sent = form.current ? serialize(form.current) : "";
       const result = await answer;
       busy.current = false;
       if (result.ok) {
         // What he typed while it saved stays unsaved.
         clean.current = sent;
-        setState(differs() ? "dirty" : "saved");
+        const newer = differs();
+        setState(newer ? "dirty" : "saved");
+        // The form can be gone by now, and then useKeep does not do it.
+        if (!newer) forget(latest.current.id);
         return true;
       }
       setFailure(result);
       setState("failed");
-      if (result.kind === "signed-out") await askSignedOut();
+      if (!form.current?.isConnected)
+        toast(`We couldn't save ${latest.current.what}. Open it again to find your changes.`);
+      else if (result.kind === "signed-out") await askSignedOut();
       return false;
     };
     running.current ??= run().finally(() => {
@@ -100,6 +118,12 @@ export function useDirtyForm(options: {
       // Some browsers put old text back into the fields, and React does not know it.
       element.reset();
       clean.current = serialize(element);
+      const { id, base, restore } = latest.current;
+      const typed = kept(id, base);
+      if (typed) {
+        restore(typed);
+        setState("dirty");
+      }
       const check = (e: Event) => {
         if (busy.current || !element.contains(e.target as Node)) return;
         setState((was) => (differs() ? (was === "failed" ? was : "dirty") : "clean"));
@@ -147,12 +171,13 @@ export function useDirtyForm(options: {
         await running.current;
         return !form.current?.isConnected || !differs();
       },
+      lose: () => forget(latest.current.id),
     };
     guard = mine;
     const unload = (e: BeforeUnloadEvent) => e.preventDefault();
     // In the capture phase, so that next/link does not move first.
-    // shortcut: the back button of the browser leaves without the question. The App Router has no
-    // event that can stop it.
+    // The back button leaves without the question, because the App Router has no event that can
+    // stop it. The text comes back with the form (useKeep).
     const click = (e: MouseEvent) => {
       const link = (e.target as Element).closest?.<HTMLAnchorElement>("a[href]");
       if (!link || link.target === "_blank" || e.defaultPrevented || e.button) return;

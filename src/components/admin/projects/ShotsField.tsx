@@ -9,20 +9,28 @@ import { linkError, PICTURE_TYPES, refusal, send } from "./upload";
 
 const MAX = 6;
 
+/** Why this link can't join the gallery, or undefined. */
+export const shotError = (link: string, shots: string[]) =>
+  linkError(link) ?? (shots.length < MAX ? undefined : `Only ${MAX} fit. Remove one first.`);
+
 /** The gallery of the quick view, in order. "onChange" gets a step, because uploads end later. */
 export function ShotsField({
   shots,
   error,
+  link,
+  onLink,
   onError,
   onChange,
 }: {
   shots: string[];
   error?: string;
+  /** The text that waits in the field for a link. */
+  link: string;
+  onLink: (link: string) => void;
   onError: (message?: string) => void;
   onChange: (step: (shots: string[]) => string[]) => void;
 }) {
   const [busy, setBusy] = useState("");
-  const [link, setLink] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
 
@@ -52,11 +60,11 @@ export function ShotsField({
   }
 
   function addLink() {
-    const no = linkError(link);
+    const no = shotError(link, shots);
     onError(no);
     if (no) return;
     add(link.trim());
-    setLink("");
+    onLink("");
   }
 
   /** Moves a picture, or takes it away with 0. The focus stays on it, or goes to what is left. */
@@ -128,7 +136,7 @@ export function ShotsField({
             ))}
           </ul>
         )}
-        {shots.length < MAX && (
+        {(shots.length < MAX || link) && (
           <div className="or wrap-or">
             <button
               type="button"
@@ -146,7 +154,7 @@ export function ShotsField({
               placeholder="Or paste the link of an image"
               aria-label="Link of a screenshot"
               value={link}
-              onChange={(e) => setLink(e.target.value)}
+              onChange={(e) => onLink(e.target.value)}
               onKeyDown={(e) => {
                 // Enter would save the whole form.
                 if (e.key !== "Enter") return;

@@ -115,6 +115,28 @@ test("the portrait saves at once, and Save never puts an older value back", asyn
   });
 });
 
+test("back and forward keep the typed profile until it is saved or discarded", async ({ page }) => {
+  await visit(page, "/admin", { frame: false });
+  await page.locator('.side a[href="/admin/profile"]').click();
+  const bio = page.getByLabel("Bio");
+  await bio.fill("zz a bio that took an hour");
+  await page.goBack();
+  await expect(page).toHaveURL("/admin");
+  await page.goForward();
+  await expect(bio).toHaveValue("zz a bio that took an hour");
+  await expect(state(page)).toContainText("Unsaved changes");
+  await expect(page.frameLocator(".site-frame iframe").locator("#about .bio")).toContainText(
+    "zz a bio that took an hour",
+  );
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(bio).toHaveValue(before.bio);
+  await page.goBack();
+  await expect(page).toHaveURL("/admin");
+  await page.goForward();
+  await expect(bio).toHaveValue(before.bio);
+  await expect(page.locator(".savebar")).toHaveCount(0);
+});
+
 test("a save that fails after a click on another page asks first", async ({ page }) => {
   await visit(page, "/admin/profile");
   let cut = () => {};
