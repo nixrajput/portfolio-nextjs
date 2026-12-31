@@ -60,7 +60,7 @@ export function LinkFields({
                 focus(idOf(name));
               }}
             >
-              <Icon className="i" aria-hidden />
+              <Icon aria-hidden />
               {label}
             </button>
           ))}

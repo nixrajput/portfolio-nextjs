@@ -448,6 +448,12 @@
   .share-form .add .btn {
     padding: 0 14px;
   }
+  /* Some of the brand marks are filled shapes, so they do not take the stroke of ".i". */
+  .share-form .add svg,
+  .share-form .ahead .who-drop b svg {
+    width: 1em;
+    height: 1em;
+  }
 
   /* Notes */
   .share-form .note {
