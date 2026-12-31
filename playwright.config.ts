@@ -11,6 +11,8 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:4000",
     trace: "on-first-retry",
+    // Linux: the scrollbar is hidden, but scrollbar-gutter still keeps 15px. This one takes no space.
+    launchOptions: { args: ["--enable-features=OverlayScrollbar"] },
   },
   // The admin specs change rows that other specs read, so they run last and one after the other.
   projects: [
