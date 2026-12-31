@@ -611,7 +611,10 @@ export function SubmitTestimonialForm({
           <X className="i" aria-hidden />
         </Dialog.Close>
       </header>
-      <div className="share-scroll">{body}</div>
+      {/* Firefox makes a scrolling area a stop of the Tab key, without a name and with a cut ring. */}
+      <div className="share-scroll" tabIndex={-1}>
+        {body}
+      </div>
     </>
   );
 }
