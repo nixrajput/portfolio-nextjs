@@ -35,7 +35,10 @@ export function HomeSections({ data }: { data: HomeData }) {
   const { visible, profile, funding, socials, tagline } = data;
   // A section without content renders nothing: it has no link in the menu and takes no number.
   const empty: Record<string, boolean> = {
+    skills: !data.skills.length,
+    experience: !data.experiences.length,
     projects: !data.projects.length,
+    services: !data.services.length,
     faq: !data.faqs.length,
   };
   const off = [...new Set([...Object.keys(visible), ...Object.keys(empty)])].filter(
@@ -54,6 +57,7 @@ export function HomeSections({ data }: { data: HomeData }) {
         roles={profile.roles}
         line={profile.heroTagline}
         sponsorUrl={funding.find((f) => f.primary)?.url}
+        work={show("projects")}
       />
 
       {/* Directly before About: styles/about.css lifts the section that follows the drop. */}

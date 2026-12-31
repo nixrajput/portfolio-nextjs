@@ -12,11 +12,13 @@ export function Hero({
   roles,
   line,
   sponsorUrl,
+  work,
 }: {
   name: string;
   roles: string[];
   line: string | null;
   sponsorUrl?: string;
+  work: boolean;
 }) {
   const words = name.trim().split(/\s+/);
   const last = words.length > 1 ? words.pop()! : "";
@@ -47,36 +49,42 @@ export function Hero({
           )}
         </h1>
         <hr />
-        <div className="roles" data-testid="hero-marquee">
-          <span className="track">
-            {COPIES.map((copy) => (
-              <span key={copy} aria-hidden={copy ? true : undefined}>
-                {roles.map((role, i) => (
-                  <Fragment key={i}>
-                    <span>{role}</span>
-                    <i aria-hidden="true">✦</i>
-                  </Fragment>
-                ))}
-              </span>
-            ))}
-          </span>
-        </div>
-        <div className="cta">
-          <a className="btn lit primary lg" href="#projects">
-            View work <ArrowRight className="i" aria-hidden="true" />
-          </a>
-          {sponsorUrl && (
-            <a
-              className="btn wet secondary lg"
-              href={sponsorUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Heart className="i" aria-hidden="true" />
-              Sponsor
-            </a>
-          )}
-        </div>
+        {roles.length > 0 && (
+          <div className="roles" data-testid="hero-marquee">
+            <span className="track">
+              {COPIES.map((copy) => (
+                <span key={copy} aria-hidden={copy ? true : undefined}>
+                  {roles.map((role, i) => (
+                    <Fragment key={i}>
+                      <span>{role}</span>
+                      <i aria-hidden="true">✦</i>
+                    </Fragment>
+                  ))}
+                </span>
+              ))}
+            </span>
+          </div>
+        )}
+        {(work || sponsorUrl) && (
+          <div className="cta">
+            {work && (
+              <a className="btn lit primary lg" href="#projects">
+                View work <ArrowRight className="i" aria-hidden="true" />
+              </a>
+            )}
+            {sponsorUrl && (
+              <a
+                className="btn wet secondary lg"
+                href={sponsorUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Heart className="i" aria-hidden="true" />
+                Sponsor
+              </a>
+            )}
+          </div>
+        )}
       </div>
     </HeroMotion>
   );

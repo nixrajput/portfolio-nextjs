@@ -10,6 +10,7 @@ const profile = {
   name: "Nikhil Rajput",
   roles: ["Full Stack Developer", "Flutter Developer"],
   line: null,
+  work: true,
 };
 
 describe("Hero", () => {
@@ -48,12 +49,20 @@ describe("Hero", () => {
     for (const copy of copies) expect(copy).toHaveTextContent("Full Stack Developer");
   });
 
-  it("renders View work always and Sponsor only with sponsorUrl", () => {
+  it("renders View work and Sponsor, each only when it has a target", () => {
     const { rerender } = render(<Hero {...profile} />);
     expect(screen.getByRole("link", { name: /view work/i })).toHaveAttribute("href", "#projects");
     expect(screen.queryByRole("link", { name: /sponsor/i })).not.toBeInTheDocument();
     rerender(<Hero {...profile} sponsorUrl="https://github.com/sponsors/nixrajput" />);
     expect(screen.getByRole("link", { name: /sponsor/i })).toBeInTheDocument();
+    rerender(<Hero {...profile} work={false} />);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("leaves no empty strip without roles or buttons", () => {
+    const { container } = render(<Hero {...profile} roles={[]} work={false} />);
+    expect(screen.queryByTestId("hero-marquee")).not.toBeInTheDocument();
+    expect(container.querySelector(".cta")).toBeNull();
   });
 
   it("renders no avatar image and no scroll chevron", () => {
