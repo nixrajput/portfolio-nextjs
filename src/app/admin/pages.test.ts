@@ -22,6 +22,9 @@ vi.mock("@/db/client", () => ({
 const pages = readdirSync(__dirname, { recursive: true, encoding: "utf8" }).filter((file) =>
   /(^|\/)page\.tsx$/.test(file),
 );
+// Loaded before the tests: the first page brings much code, and its test would count that as its own time.
+const loaded = new Map<string, { default: (props: object) => Promise<unknown> }>();
+for (const file of pages) loaded.set(file, await import(join(__dirname, file)));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -36,7 +39,7 @@ describe("admin pages without a session", () => {
 
   it.each(pages)("%s goes to /login and runs no query", async (file) => {
     auth.mockResolvedValue(null);
-    const { default: Page } = await import(join(__dirname, file));
+    const { default: Page } = loaded.get(file)!;
     const props = {
       params: Promise.resolve({ repo: "siphon" }),
       searchParams: Promise.resolve({}),
