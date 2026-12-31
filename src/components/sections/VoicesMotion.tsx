@@ -90,20 +90,19 @@ export function VoicesMotion({
         // WebKit and Firefox can still call after disconnect().
         if (over) return;
         const entry = entries[entries.length - 1];
-        const { top, bottom, height } = entry.boundingClientRect;
         if (one.current) {
+          const { height } = entry.boundingClientRect;
           const part = entry.intersectionRect.height / Math.min(height, window.innerHeight);
           inView = part >= 0.5;
           setNear(inView && !document.hidden);
           if (part >= 0.3) setHeard((h) => (h === null ? h : true));
           return;
         }
-        // Fold only when no voice that the visitor sees goes away. Until then, all stay.
+        // Fold only while the whole card is off the screen: nothing that shows moves.
+        const { top, bottom } = el.getBoundingClientRect();
         const above = bottom <= 0;
         const below = top >= window.innerHeight;
-        const second = talk.children[1];
-        if (!above && !below && second && second.getBoundingClientRect().top < window.innerHeight)
-          return;
+        if (!above && !below) return;
         // Keeping the place above the screen ends a smooth scroll, for example of the End key.
         if (above && moving) return;
         one.current = true;
@@ -126,7 +125,7 @@ export function VoicesMotion({
     const rest = () => {
       moving = undefined;
       if (one.current) return;
-      // A new call, now that the page stands.
+      // A new call: the page stands, and a rim of the card can leave the screen without one.
       eye.unobserve(talk);
       eye.observe(talk);
     };
