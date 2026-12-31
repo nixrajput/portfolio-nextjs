@@ -33,6 +33,8 @@ const UNREADABLE = "We couldn't read this SVG. Choose another file.";
 const TOO_COMPLEX = "This SVG has too many parts. Choose a simpler one.";
 const BAD_STYLE =
   "This SVG has a style that loads a file or that we can't check. Export it with plain styles.";
+const BAD_SIZE =
+  "This SVG sets sizes or positions in its styles. Export it with presentation attributes instead of CSS.";
 
 const { window } = new JSDOM("");
 const purify = DOMPurify(window);
@@ -46,7 +48,9 @@ const RULES = {
   ADD_FORBID_CONTENTS: ["metadata"],
   ADD_TAGS: ["use"],
   // "marker-mid" draws its marker at every point of a path.
-  FORBID_ATTR: ["tabindex", "xml:id", "xlink:title", "marker-mid"],
+  FORBID_ATTR: ["name", "tabindex", "xml:id", "xlink:title", "marker-mid"],
+  // It drops ids such as "body". No id can stand in for a part of the page: "rename" marks each one.
+  SANITIZE_DOM: false,
   ALLOW_DATA_ATTR: false,
   // The other aria attributes can name elements of the page.
   ALLOW_ARIA_ATTR: false,
@@ -113,6 +117,10 @@ const write = (root: Element) =>
     .replace(/(<\/?)fedropshadow\b/g, "$1feDropShadow")
     .replace(/[\r\u2028\u2029]/g, " ");
 
+// The control characters that XML does not accept, as a character or as its number.
+const CONTROL =
+  /[^\P{Cc}\t\n\r]|[\ufffe\uffff]|&#(?:0*(?:[0-8]|1[124-9]|2\d|3[01]|127|6553[45])(?!\d)|x0*(?:[0-8bcef]|1[\da-f]|7f|fff[ef])(?![\da-f]));?/giu;
+
 const NAME = "[\\w\\u0080-\\u{10ffff}-]+";
 const WHOLE_NAME = new RegExp(`^${NAME}$`, "u");
 const LOCAL_LINK = new RegExp(`^#(${NAME})$`, "u");
@@ -139,6 +147,8 @@ const PROPERTIES = new RegExp(
     "(?:dominant|alignment)-baseline|baseline-shift)$",
   "i",
 );
+const SIZE = /^(?:d|c?[xy]|r[xy]?|width|height)$/i;
+const SIZED = /^(?:svg|use|rect|circle|ellipse|path)$/;
 const CHECKED =
   /^(?:fill|stroke|mask|clip-path|filter|marker-start|marker-end|stroke-dasharray|numoctaves)$/i;
 const REFERS = /^(?:mask|clip-path|filter|marker-start|marker-end)$/;
@@ -203,6 +213,7 @@ class Names {
     private from: string,
     private to: string,
     private hasPlay: boolean,
+    private sized: Set<string>,
   ) {}
 
   own(name: string): string {
@@ -221,7 +232,8 @@ class Names {
         if (/[{}]/.test(all)) throw new SvgError(BAD_STYLE);
         return `"${this.strings.push(all) - 1}"`;
       })
-      .replace(/[ \t\r\n\f]+/g, " ");
+      .replace(/[ \t\r\n\f\u2028\u2029]+/g, " ")
+      .trim();
     if (/["'[\]]|\/\*/.test(text.replace(/"\d+"/g, ""))) throw new SvgError(BAD_STYLE);
     if (/url\(/i.test(text.replace(LOCAL_URL, ""))) throw new SvgError(BAD_STYLE);
     for (const [, name] of text.matchAll(CALL))
@@ -238,12 +250,19 @@ class Names {
     return text.replace(/"(\d+)"/g, (_, i) => this.strings[i]!);
   }
 
-  declarations(text: string, inFrames = false): string {
+  /** "changes" tells if the drawing looks different without a size or a position. */
+  declarations(
+    text: string,
+    changes: (property: string, value: string) => boolean,
+    inFrames = false,
+  ): string {
     const kept: string[] = [];
     for (const part of text.split(";").map((p) => p.trim())) {
       if (!part) continue;
       const [, property, value] = DECLARATION.exec(part) ?? [];
       if (!property || !value || !balanced(part)) throw new SvgError(BAD_STYLE);
+      if (SIZE.test(property) && changes(property.toLowerCase(), value))
+        throw new SvgError(BAD_SIZE);
       if (!PROPERTIES.test(property) || !usable(property, value, inFrames)) continue;
       const animates = /^(-webkit-)?animation(-name)?$/i.test(property);
       const named = animates
@@ -295,12 +314,18 @@ class Names {
       const frames = /^(@(?:-webkit-)?keyframes) (\S+)$/i.exec(head);
       if (inFrames) {
         if (!STEP.test(head) || body.includes("url(")) throw new SvgError(BAD_STYLE);
-        out += `${head}{${this.declarations(body, true)}}`;
+        out += `${head}{${this.declarations(body, () => true, true)}}`;
       } else if (frames && WHOLE_NAME.test(frames[2]!)) {
         out += `${frames[1]} ${this.own(frames[2]!)}{${this.rules(body, level + 1, true)}}`;
       } else if (/^@(media|supports)[ (][^@;}]*$/i.test(head) && balanced(head)) {
         out += `${head}{${this.rules(body, level + 1)}}`;
-      } else out += `${this.selectors(head)}{${this.declarations(body)}}`;
+      } else {
+        const selectors = this.selectors(head);
+        let sized: boolean | undefined;
+        const changes = () =>
+          (sized ??= splitCommas(head).some((one) => this.sized.has(lastName(one))));
+        out += `${selectors}{${this.declarations(body, changes)}}`;
+      }
     }
   }
 }
@@ -328,6 +353,13 @@ function splitCommas(text: string): string[] {
   return parts.map((p) => p.trim());
 }
 
+/** True if the attribute of the element already says the same as its style. */
+function sameSize(el: Element, property: string, value: string): boolean {
+  const bare = (text: string) => text.replace(/ ?! ?important$/i, "").replace(/px$/i, "");
+  const attribute = el.getAttribute(property) ?? (/^c?[xy]$/.test(property) ? "0" : null);
+  return attribute !== null && bare(attribute) === bare(value);
+}
+
 /** Not "classList", because jsdom needs time by the square of the count for it. */
 const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/[ \t\r\n\f]+/);
 
@@ -336,7 +368,12 @@ function rename(root: Element, from: string, to: string): Element {
   const hasPlay = all.some((el) =>
     classes(el).some((c) => c === "play" || (from && c === `${from}-play`)),
   );
-  const names = new Names(from, to, hasPlay);
+  const sized = new Set(
+    all
+      .filter((el) => el !== root && SIZED.test(el.localName))
+      .flatMap((el) => ["*", el.localName, `#${el.id}`, ...classes(el).map((c) => `.${c}`)]),
+  );
+  const names = new Names(from, to, hasPlay, sized);
   const styles = [...root.querySelectorAll("style")].map(
     (style) => [style, names.lex(style.textContent ?? "")] as const,
   );
@@ -359,7 +396,13 @@ function rename(root: Element, from: string, to: string): Element {
         el.removeAttribute(name);
         if (id) el.setAttribute("href", `#${names.own(id)}`);
       } else if (name === "style") {
-        const css = names.words(names.declarations(names.lex(value)));
+        const css = names.words(
+          names.declarations(
+            names.lex(value),
+            (property, size) =>
+              el !== root && SIZED.test(el.localName) && !sameSize(el, property, size),
+          ),
+        );
         if (css) el.setAttribute(name, css);
         else el.removeAttribute(name);
       } else if (CHECKED.test(name) || (!name.startsWith("aria-") && /[\\(*]/.test(value))) {
@@ -551,7 +594,7 @@ export function cleanSvg(text: string): string {
   if (size > MAX_KB * 1024)
     throw new SvgError(`This SVG has ${Math.ceil(size / 1024)} KB. Choose one up to ${MAX_KB} KB.`);
 
-  const root = read(text.replace(/^\uFEFF/, ""));
+  const root = read(text.replace(/^\uFEFF/, "").replace(CONTROL, " "));
   const box = (root.getAttribute("viewBox") ?? "")
     .trim()
     .split(/[\s,]+/)
