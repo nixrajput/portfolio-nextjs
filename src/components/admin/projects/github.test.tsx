@@ -92,6 +92,15 @@ it("says how many, in the button and for those that were there already", async (
   ).toBeInTheDocument();
 });
 
+it("a repository with the name of something in JavaScript is added like any other", async () => {
+  give({ repos: [offer("constructor", { drawn: true })] });
+  await open();
+  await userEvent.click(await screen.findByRole("button", { name: "Add 1 project" }));
+  expect(actions.addProjects).toHaveBeenCalledWith({
+    projects: [{ repo: "constructor", title: "Title constructor", tags: ["CLI"] }],
+  });
+});
+
 it("an empty title stops the save and gets the focus", async () => {
   give({ repos: THREE });
   await open();
@@ -135,6 +144,7 @@ it.each([
   expect(screen.queryByText("Nothing left to add")).toBeNull();
   give({ repos: THREE });
   await click("Try again");
+  expect(screen.getByRole("heading", { name: "Add from GitHub" })).toHaveFocus();
   expect(await screen.findByRole("checkbox", { name: "a" })).toBeChecked();
 });
 

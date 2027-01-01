@@ -177,6 +177,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const stop = new AbortController();
@@ -190,7 +191,8 @@ function Dialog({ onClose }: { onClose: () => void }) {
   }, [turn]);
 
   const offers = answer && "repos" in answer ? answer : null;
-  const titleOf = (r: Offer) => titles[r.repo] ?? r.title;
+  // A repository can have the name of something that every object has, like "constructor".
+  const titleOf = (r: Offer) => (Object.hasOwn(titles, r.repo) ? titles[r.repo]! : r.title);
   const chosen = offers?.repos.filter((r) => picked[r.repo]) ?? [];
   const errorOf = (r: Offer) =>
     tried && picked[r.repo] && !titleOf(r).trim() ? "Enter a title." : undefined;
@@ -245,7 +247,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
     <Modal onCancel={() => void close()} aria-labelledby="github-heading">
       <form className="win rec" noValidate onSubmit={submit}>
         <header>
-          <h2 id="github-heading" tabIndex={-1} data-first>
+          <h2 ref={heading} id="github-heading" tabIndex={-1} data-first>
             Add from GitHub
           </h2>
           <button type="button" className="x wet" aria-label="Close" onClick={() => void close()}>
@@ -260,6 +262,8 @@ function Dialog({ onClose }: { onClose: () => void }) {
               text={(answer as Failure).message}
               action={login(answer as Failure)}
               again={() => {
+                // The button goes away, and the focus would fall to the page.
+                heading.current?.focus();
                 setAnswer(null);
                 setTurn(turn + 1);
               }}
