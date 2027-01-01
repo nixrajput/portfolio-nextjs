@@ -82,7 +82,9 @@ describe("artMarkup", () => {
     const same = { repo: "siphon", description: "A package for Dart" };
     expect(await artMarkup(project(same))).toContain('class="siphon-art"');
     expect(await artMarkup(project({ ...same, art: "gone" }))).toContain('class="siphon-art"');
-    expect(await artMarkup(project({ ...same, art: "keepwake" }))).toContain('class="keepwake-art"');
+    expect(await artMarkup(project({ ...same, art: "mcp-vitest" }))).toContain(
+      'class="mcp-vitest-art"',
+    );
     expect(await artMarkup(project({ ...same, kind: "web" }))).toContain('class="kind-web-art"');
     expect(await artMarkup(project({ ...same, artSvg: uploaded }), "")).toBe(uploaded);
     expect(await artMarkup(project({ ...same, coverImage: "https://x/y.png" }))).toBeNull();

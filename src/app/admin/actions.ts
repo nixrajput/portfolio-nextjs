@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   profile,
@@ -16,6 +16,8 @@ import {
 import {
   profileInsertSchema,
   projectInsertSchema,
+  addProjectsSchema,
+  fillTagsSchema,
   experienceInsertSchema,
   skillInsertSchema,
   serviceInsertSchema,
@@ -28,6 +30,8 @@ import {
   sectionVisibilitySchema,
   type ProfileInput,
   type ProjectInput,
+  type AddProjectsInput,
+  type FillTagsInput,
   type ExperienceInput,
   type SkillInput,
   type ServiceInput,
@@ -134,6 +138,56 @@ export async function createProject(input: ProjectInput): Promise<ActionResult> 
     await db.insert(projects).values(data);
     revalidatePortfolio();
   });
+}
+
+/** "count" says how many records were written. */
+type CountResult = ActionResult & { count?: number };
+
+/** Adds repositories from GitHub, all or none. One that is a project already is skipped. */
+export async function addProjects(input: AddProjectsInput): Promise<CountResult> {
+  let count = 0;
+  const result = await attempt(async () => {
+    await requireAdmin();
+    const { projects: wanted } = read(addProjectsSchema, input);
+    await db.transaction(async (tx) => {
+      const rows = await tx.select({ repo: projects.repo, order: projects.order }).from(projects);
+      const taken = new Set(rows.map((p) => p.repo.toLowerCase()));
+      const first = Math.max(-1, ...rows.map((p) => p.order)) + 1;
+      const fresh = wanted
+        .filter((p) => !taken.has(p.repo.toLowerCase()))
+        .map((p, i) => ({ ...p, hidden: true, featured: false, order: first + i }));
+      if (!fresh.length) return;
+      const added = await tx
+        .insert(projects)
+        .values(fresh)
+        .onConflictDoNothing({ target: projects.repo })
+        .returning({ id: projects.id });
+      count = added.length;
+    });
+    revalidatePortfolio();
+  });
+  return result.ok ? { ...result, count } : result;
+}
+
+/** Gives tags to projects that have none at the moment of the write. */
+export async function fillEmptyTags(input: FillTagsInput): Promise<CountResult> {
+  let count = 0;
+  const result = await attempt(async () => {
+    await requireAdmin();
+    const { projects: wanted } = read(fillTagsSchema, input);
+    await db.transaction(async (tx) => {
+      for (const { repo, tags } of wanted) {
+        const written = await tx
+          .update(projects)
+          .set({ tags })
+          .where(and(eq(projects.repo, repo), sql`${projects.tags} = '[]'::jsonb`))
+          .returning({ id: projects.id });
+        count += written.length;
+      }
+    });
+    revalidatePortfolio();
+  });
+  return result.ok ? { ...result, count } : result;
 }
 
 export async function updateProject(

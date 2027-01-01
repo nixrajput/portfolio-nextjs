@@ -1,7 +1,16 @@
 // Server only: it reads the drawings in public/art. next.config.js ships them with the functions.
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ART_KINDS, apart, artOf, fillIn, kindOf, nameIn, type ArtKind, type ArtSource } from "./kind";
+import {
+  ART_KINDS,
+  apart,
+  artOf,
+  fillIn,
+  kindOf,
+  nameIn,
+  type ArtKind,
+  type ArtSource,
+} from "./kind";
 
 const ART = join(process.cwd(), "public", "art");
 

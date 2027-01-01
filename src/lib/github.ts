@@ -90,13 +90,17 @@ export async function getReadme(slug: string): Promise<string | null> {
   return res.text();
 }
 
-/** List a user's public repos (paginated, 100/page, sorted by pushed). */
+/**
+ * List a user's repos, the last pushed first. Fresh each time: the admin panel asks for it by hand.
+ * shortcut: only the first 100, read more pages when the account has more.
+ */
 export async function listUserRepos(username: string): Promise<GithubRepo[]> {
   const res = await fetch(
     `${GITHUB_API}/users/${username}/repos?per_page=100&sort=pushed&type=owner`,
     {
       headers: authHeaders(),
-      next: { revalidate: REVALIDATE_SECONDS, tags: ["github"] },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     },
   );
   if (!res.ok) throw new Error(`GitHub listUserRepos ${username} failed: ${res.status}`);

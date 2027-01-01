@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ART_KINDS } from "@/lib/art/kind";
 import { isAllowedImageHost, isShownImage } from "@/lib/image-hosts";
-import { BIO_MAX, LINE_MAX, REPO_NAME, ROLES_MAX, TAGLINE_MAX } from "@/lib/limits";
+import { BIO_MAX, LINE_MAX, REPO_NAME, ROLES_MAX, TAGLINE_MAX, TAGS_MAX } from "@/lib/limits";
 import { PLACES } from "@/lib/preview";
 
 export { ART_KINDS };
@@ -146,6 +146,22 @@ export const reorderTaglinesSchema = z
   .min(1)
   .refine(allDiffer, ONE_PLACE);
 
+// ---------- Projects from GitHub ----------
+// Only these fields come from the browser. The server sets the others.
+const fromGithub = z.object({
+  repo: projectInsertSchema.shape.repo,
+  tags: z.array(z.string().trim().min(1).max(100)).max(TAGS_MAX),
+});
+const AT_ONCE = 100;
+
+export const addProjectsSchema = z.object({
+  projects: z
+    .array(fromGithub.extend({ title: z.string().trim().min(1).max(LINE_MAX) }))
+    .min(1)
+    .max(AT_ONCE),
+});
+export const fillTagsSchema = z.object({ projects: z.array(fromGithub).min(1).max(AT_ONCE) });
+
 // ---------- GitHub REST API response ----------
 // https://docs.github.com/en/rest/repos/repos#get-a-repository
 export const githubRepoSchema = z.object({
@@ -161,6 +177,7 @@ export const githubRepoSchema = z.object({
   topics: z.array(z.string()).default([]),
   fork: z.boolean(),
   archived: z.boolean(),
+  private: z.boolean().optional(),
   pushed_at: z.string(),
 });
 
@@ -195,6 +212,8 @@ export type SocialLinkInput = z.infer<typeof socialLinkInsertSchema>;
 export type FundingLinkInput = z.infer<typeof fundingLinkInsertSchema>;
 export type TaglineInput = z.infer<typeof taglineInsertSchema>;
 export type FaqInput = z.infer<typeof faqInsertSchema>;
+export type AddProjectsInput = z.infer<typeof addProjectsSchema>;
+export type FillTagsInput = z.infer<typeof fillTagsSchema>;
 export type ReorderInput = z.infer<typeof reorderSchema>;
 export type GithubRepo = z.infer<typeof githubRepoSchema>;
 export type GithubUserStatsResponse = z.infer<typeof githubUserStatsSchema>;

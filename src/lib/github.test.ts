@@ -57,6 +57,13 @@ describe("listUserRepos", () => {
   });
 });
 
+it("the list for the admin panel is fresh each time, and no page may use it", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("[]"));
+  vi.stubGlobal("fetch", fetch);
+  await listUserRepos("a");
+  expect(fetch.mock.calls[0]![1]).toMatchObject({ cache: "no-store" });
+});
+
 describe("getUserStats", () => {
   const statsResponse = {
     data: {
@@ -106,14 +113,9 @@ describe("how long Next may keep an answer", () => {
   it("is never shorter than the 12 hours of the home page", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("", { status: 500 }));
     vi.stubGlobal("fetch", fetch);
-    await Promise.allSettled([
-      getRepo("a/b"),
-      getReadme("a/b"),
-      getUserStats("a"),
-      listUserRepos("a"),
-    ]);
+    await Promise.allSettled([getRepo("a/b"), getReadme("a/b"), getUserStats("a")]);
     expect(fetch.mock.calls.map(([, init]) => init?.next?.revalidate)).toEqual(
-      Array(4).fill(43200),
+      Array(3).fill(43200),
     );
   });
 });

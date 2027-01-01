@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [3.1.0] - 2027-01-01
+
+- "Add from GitHub" in the admin panel adds many repositories at once, with a title and tags. They are hidden at first.
+- "Fill empty tags" gives the topics of GitHub to projects without tags.
+- A project shows the drawing with the name of its repository, without a choice in the admin panel.
+
 ## [3.0.0] - 2027-01-01
 
 - New design of the home page, the testimonial form, the sign-in page and the admin panel.
