@@ -224,6 +224,39 @@
     }
   }
 
+  /* The dialog "Add from GitHub" */
+  .admin .offers > li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px 0;
+    border-top: 1px solid var(--border-color);
+  }
+  .admin .offers > li > div {
+    display: grid;
+    gap: 8px;
+  }
+  .admin .offers input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    margin: 1px 0;
+    accent-color: var(--brand-fill);
+  }
+  .admin .offers .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    align-items: center;
+  }
+  .admin .offers label[for^="gh-"] {
+    font: var(--t-name);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .admin .rec > footer .btn:disabled {
+    opacity: 0.55;
+  }
+
   /* The editor, with the card beside it */
   .admin .edit {
     display: grid;

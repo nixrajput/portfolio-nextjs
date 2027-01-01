@@ -68,7 +68,7 @@ export function mergeProjects(
   });
 }
 
-const OWNER = "nixrajput";
+export const OWNER = "nixrajput";
 const slugOf = (c: Project) => `${OWNER}/${c.repo}`;
 
 /** Puts the cached GitHub data on the curation rows. */

@@ -213,6 +213,17 @@ describe("getCachedRepoData", () => {
     expect(result.get("nixrajput/new-repo")?.stars).toBe(99);
   });
 
+  it("a row that addProjects wrote gets its numbers and its README at the first look", async () => {
+    mockDbSelect([{ ...cacheRow("my-repo", 5, 0, null), fetchedAt: new Date(0) }]);
+    mockGetRepo.mockResolvedValue(githubRepo("my-repo", 9));
+    mockGetReadme.mockResolvedValue("The README text.");
+    const data = await getCachedRepoData(["nixrajput/my-repo"]);
+    expect(data.get("nixrajput/my-repo")).toMatchObject({
+      stars: 9,
+      readmeExcerpt: "The README text.",
+    });
+  });
+
   it("falls back to stale cache when GitHub fetch throws (resilience)", async () => {
     const staleRow = cacheRow("my-repo", 77, TWENTY_FIVE_HOURS);
     mockDbSelect([staleRow]);

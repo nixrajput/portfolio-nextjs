@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getReadme, getRepo, getUserStats, listUserRepos } from "./github";
+import { getReadme, getRepo, getUserStats, listPublicRepos } from "./github";
 
 const repoFixture = {
   name: "siphon",
@@ -46,15 +46,32 @@ describe("getRepo", () => {
   });
 });
 
-describe("listUserRepos", () => {
-  it("returns a validated array", async () => {
+describe("listPublicRepos", () => {
+  it("returns only what is marked as public", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify([repoFixture]), { status: 200 })),
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify([
+              { ...repoFixture, private: false },
+              { ...repoFixture, private: true },
+              repoFixture,
+            ]),
+            { status: 200 },
+          ),
+      ),
     );
-    const repos = await listUserRepos("nixrajput");
+    const repos = await listPublicRepos("nixrajput");
     expect(repos).toHaveLength(1);
   });
+});
+
+it("the list for the admin panel is fresh each time, and no page may use it", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("[]"));
+  vi.stubGlobal("fetch", fetch);
+  await listPublicRepos("a");
+  expect(fetch.mock.calls[0]![1]).toMatchObject({ cache: "no-store" });
 });
 
 describe("getUserStats", () => {
@@ -106,14 +123,9 @@ describe("how long Next may keep an answer", () => {
   it("is never shorter than the 12 hours of the home page", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("", { status: 500 }));
     vi.stubGlobal("fetch", fetch);
-    await Promise.allSettled([
-      getRepo("a/b"),
-      getReadme("a/b"),
-      getUserStats("a"),
-      listUserRepos("a"),
-    ]);
+    await Promise.allSettled([getRepo("a/b"), getReadme("a/b"), getUserStats("a")]);
     expect(fetch.mock.calls.map(([, init]) => init?.next?.revalidate)).toEqual(
-      Array(4).fill(43200),
+      Array(3).fill(43200),
     );
   });
 });

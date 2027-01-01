@@ -5,6 +5,8 @@ export const LINE_MAX = 200;
 export const BIO_MAX = 20_000;
 export const ROLES_MAX = 50;
 export const TAGLINE_MAX = 40;
+/** The tags that come from the topics of GitHub. He can add more in the editor. */
+export const TAGS_MAX = 5;
 /** The name of a repository on GitHub. "." and ".." would lead to another address. */
 export const REPO_NAME = /^(?!\.{1,2}$)[\w.-]+$/;
 

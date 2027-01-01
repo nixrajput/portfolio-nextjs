@@ -32,6 +32,18 @@ test("hidden projects come too, and the text of an upload only as the picture", 
   expect(one!.picture).toMatchObject({ type: "svg", svg: expect.stringContaining('id="p7-a"') });
 });
 
+test("the drawing named after the repository counts as an own picture, a guessed kind does not", async () => {
+  const bare = { ...project, artSvg: null };
+  rows.mockResolvedValue([
+    { projects: bare, github_cache: null },
+    { projects: { ...bare, repo: "zz-cli" }, github_cache: null },
+  ]);
+  const [same, guessed] = await getAdminProjects();
+  expect(same).toMatchObject({ own: true, art: null });
+  expect(same!.picture).toMatchObject({ svg: expect.stringContaining("siphon-art") });
+  expect(guessed).toMatchObject({ own: false, picture: { type: "svg" } });
+});
+
 test("a cover wins, and his own text wins over the one of GitHub", async () => {
   const cache = { stars: 3, forks: 1, language: "Rust", description: "From GitHub", homepage: "" };
   const own = { ...project, coverImage: "https://nixrajput.com/a.png", customBlurb: "Mine" };

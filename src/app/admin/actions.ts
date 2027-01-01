@@ -1,10 +1,11 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   profile,
   projects,
+  githubCache,
   experiences,
   skills,
   services,
@@ -16,6 +17,8 @@ import {
 import {
   profileInsertSchema,
   projectInsertSchema,
+  addProjectsSchema,
+  fillTagsSchema,
   experienceInsertSchema,
   skillInsertSchema,
   serviceInsertSchema,
@@ -28,6 +31,8 @@ import {
   sectionVisibilitySchema,
   type ProfileInput,
   type ProjectInput,
+  type AddProjectsInput,
+  type FillTagsInput,
   type ExperienceInput,
   type SkillInput,
   type ServiceInput,
@@ -40,6 +45,8 @@ import {
 import { auth } from "@/auth";
 import { attempt, read, readChanges } from "@/lib/admin-action";
 import { InvalidError, SignedOutError, type ActionResult } from "@/lib/admin-error";
+import { listPublicRepos } from "@/lib/github";
+import { OWNER } from "@/lib/projects";
 import { putBack, takeOut } from "@/lib/undo";
 import { revalidatePortfolio } from "@/lib/revalidate";
 import { revalidatePath } from "next/cache";
@@ -134,6 +141,92 @@ export async function createProject(input: ProjectInput): Promise<ActionResult> 
     await db.insert(projects).values(data);
     revalidatePortfolio();
   });
+}
+
+/** "count" says how many records were written. */
+type CountResult = ActionResult & { count?: number };
+
+/**
+ * Adds repositories from GitHub, all or none. One that is a project already is skipped. Nobody asks
+ * GitHub for a hidden project, so its numbers and texts are stored here. They count as old and have
+ * no README, so the first visit after it is switched on fetches everything (getCachedRepoData).
+ */
+export async function addProjects(input: AddProjectsInput): Promise<CountResult> {
+  let count = 0;
+  const result = await attempt(async () => {
+    await requireAdmin();
+    const { projects: wanted } = read(addProjectsSchema, input);
+    const live = await listPublicRepos(OWNER).catch((error) => {
+      console.error("Added without the data of GitHub:", error);
+      return [];
+    });
+    await db.transaction(async (tx) => {
+      const rows = await tx.select({ repo: projects.repo, order: projects.order }).from(projects);
+      const taken = new Set(rows.map((p) => p.repo.toLowerCase()));
+      const first = Math.max(-1, ...rows.map((p) => p.order)) + 1;
+      const fresh = wanted
+        .filter((p) => !taken.has(p.repo.toLowerCase()))
+        .map((p, i) => ({ ...p, hidden: true, featured: false, order: first + i }));
+      if (!fresh.length) return;
+      const added = await tx
+        .insert(projects)
+        .values(fresh)
+        .onConflictDoNothing({ target: projects.repo })
+        .returning({ repo: projects.repo });
+      count = added.length;
+      const known = live
+        .filter((r) => added.some((p) => p.repo === r.name))
+        .map((r) => ({
+          repo: r.name,
+          stars: r.stargazers_count,
+          forks: r.forks_count,
+          language: r.language,
+          description: r.description,
+          homepage: r.homepage,
+          readmeExcerpt: null,
+          fetchedAt: new Date(0),
+        }));
+      if (!known.length) return;
+      // A project that he deleted once still has its row. Its README stays until the next refresh.
+      await tx
+        .insert(githubCache)
+        .values(known)
+        .onConflictDoUpdate({
+          target: githubCache.repo,
+          set: {
+            stars: sql`excluded.stars`,
+            forks: sql`excluded.forks`,
+            language: sql`excluded.language`,
+            description: sql`excluded.description`,
+            homepage: sql`excluded.homepage`,
+            fetchedAt: sql`excluded.fetched_at`,
+          },
+        });
+    });
+    revalidatePortfolio();
+  });
+  return result.ok ? { ...result, count } : result;
+}
+
+/** Gives tags to projects that have none at the moment of the write. */
+export async function fillEmptyTags(input: FillTagsInput): Promise<CountResult> {
+  let count = 0;
+  const result = await attempt(async () => {
+    await requireAdmin();
+    const { projects: wanted } = read(fillTagsSchema, input);
+    await db.transaction(async (tx) => {
+      for (const { repo, tags } of wanted) {
+        const written = await tx
+          .update(projects)
+          .set({ tags })
+          .where(and(eq(projects.repo, repo), sql`${projects.tags} = '[]'::jsonb`))
+          .returning({ id: projects.id });
+        count += written.length;
+      }
+    });
+    revalidatePortfolio();
+  });
+  return result.ok ? { ...result, count } : result;
 }
 
 export async function updateProject(

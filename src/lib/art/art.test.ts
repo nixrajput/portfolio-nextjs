@@ -78,6 +78,20 @@ describe("artMarkup", () => {
     expect(await artMarkup(project({ kind: "zz", homepage: "https://x.example" }))).toBeNull();
   });
 
+  test("the drawing named after the repository comes after a picked kind and before a guess", async () => {
+    const same = { repo: "siphon", description: "A package for Dart" };
+    expect(await artMarkup(project(same))).toContain('class="siphon-art"');
+    expect(await artMarkup(project({ ...same, art: "gone" }))).toContain('class="siphon-art"');
+    expect(await artMarkup(project({ ...same, art: "mcp-vitest" }))).toContain(
+      'class="mcp-vitest-art"',
+    );
+    expect(await artMarkup(project({ ...same, kind: "web" }))).toContain('class="kind-web-art"');
+    expect(await artMarkup(project({ ...same, artSvg: uploaded }), "")).toBe(uploaded);
+    expect(await artMarkup(project({ ...same, coverImage: "https://x/y.png" }))).toBeNull();
+    for (const repo of ["kinds", "README", "constructor"])
+      expect(await artMarkup(project({ ...same, repo }))).toContain('class="kind-package-art"');
+  });
+
   test("an art name that is no file falls back to the kind", async () => {
     for (const art of ["gone", "../skills/x", "kinds/web"])
       expect(await artMarkup(project({ art, kind: "web" }))).toContain('class="kind-web-art"');

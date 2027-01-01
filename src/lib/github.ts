@@ -90,15 +90,20 @@ export async function getReadme(slug: string): Promise<string | null> {
   return res.text();
 }
 
-/** List a user's public repos (paginated, 100/page, sorted by pushed). */
-export async function listUserRepos(username: string): Promise<GithubRepo[]> {
+/**
+ * List a user's public repos, the last pushed first. A token of the owner may see private ones, so
+ * only the mark "private: false" counts. Fresh each time: the admin panel asks for it by hand.
+ * shortcut: only the first 100, read more pages when the account has more.
+ */
+export async function listPublicRepos(username: string): Promise<GithubRepo[]> {
   const res = await fetch(
     `${GITHUB_API}/users/${username}/repos?per_page=100&sort=pushed&type=owner`,
     {
       headers: authHeaders(),
-      next: { revalidate: REVALIDATE_SECONDS, tags: ["github"] },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     },
   );
-  if (!res.ok) throw new Error(`GitHub listUserRepos ${username} failed: ${res.status}`);
-  return githubRepoListSchema.parse(await res.json());
+  if (!res.ok) throw new Error(`GitHub listPublicRepos ${username} failed: ${res.status}`);
+  return githubRepoListSchema.parse(await res.json()).filter((r) => r.private === false);
 }

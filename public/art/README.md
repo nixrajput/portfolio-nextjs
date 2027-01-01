@@ -7,8 +7,10 @@ Each project on the page has one living picture. A drawing is one SVG file, for 
 1. A cover image (photo or screenshot).
 2. Else the drawing that was uploaded for it.
 3. Else the file from this folder that was picked for it.
-4. Else the drawing of its kind from `kinds/`. The kind is the picked one, or the server guesses it from the words of the project.
-5. Else, if the kind is not known, a plain tile with the name and the language.
+4. Else, if a kind was picked, the drawing of that kind from `kinds/`.
+5. Else the file from this folder with the name of its repository. So a new `<repo>.svg` shows by itself, and nothing has to be picked.
+6. Else the drawing of the kind that the server guesses from the words of the project.
+7. Else, if the kind is not known, a plain tile with the name and the language.
 
 ## Rules for every art file
 

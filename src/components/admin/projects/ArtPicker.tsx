@@ -11,7 +11,7 @@ import {
 } from "react";
 import { CloudUpload } from "lucide-react";
 import ProjectArt from "@/components/art/ProjectArt";
-import { apart, ART_KINDS, type ArtKind, type Picture } from "@/lib/art/kind";
+import { apart, ART_KINDS, artOf, type ArtKind, type Picture } from "@/lib/art/kind";
 import type { Drawings } from "@/lib/art/read";
 import { PICTURE_LIMIT } from "@/lib/limits";
 import { say } from "../kit/Toasts";
@@ -63,7 +63,7 @@ function Cell({
 /**
  * The picture of a project: one of our arts, a drawing by kind, or his own file. A choice clears
  * the fields that would win over it: a cover wins over an upload, an upload over an art, an art
- * over the kind.
+ * over the kind. Without a choice, the art named after the repository shows.
  */
 export function ArtPicker({
   draft,
@@ -94,8 +94,9 @@ export function ArtPicker({
   onPick: (choice: Choice) => void;
 }) {
   const uploaded = draft.artSvg !== null;
+  const art = artOf({ ...draft, repo: draft.repo.trim() }, Object.keys(drawings.arts));
   const [tab, setTab] = useState<(typeof TABS)[number][0]>(
-    draft.coverImage || uploaded || link ? "own" : draft.art ? "art" : "kind",
+    draft.coverImage || uploaded || link ? "own" : art ? "art" : "kind",
   );
   const [all, setAll] = useState(false);
   const [up, setUp] = useState<{ name: string; part: number } | null>(null);
@@ -182,7 +183,7 @@ export function ArtPicker({
                   key={name}
                   picture={picture}
                   language={language}
-                  on={!draft.coverImage && !uploaded && draft.art === name}
+                  on={!draft.coverImage && !uploaded && art === name}
                   onPick={() => pick({ art: name })}
                 >
                   {names[name] ?? name}
