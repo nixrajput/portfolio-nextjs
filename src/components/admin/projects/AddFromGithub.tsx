@@ -276,8 +276,8 @@ function Dialog({ onClose }: { onClose: () => void }) {
           {offers?.repos.length ? (
             <>
               <p className="hint">
-                New projects are hidden at first. Those with a drawing of their own are chosen
-                already.
+                Those with a drawing come first and are chosen already. The others follow. In both
+                groups, the last changed one is on top. New projects are hidden at first.
               </p>
               <ul className="offers" aria-label="Repositories">
                 {offers.repos.map((r) => (

@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { db } from "@/db/client";
 import { projects } from "@/db/schema";
 import { artList } from "@/lib/art/read";
-import { listUserRepos } from "@/lib/github";
+import { listPublicRepos } from "@/lib/github";
 import { REPO_NAME } from "@/lib/limits";
 import { OWNER } from "@/lib/projects";
 import type { GithubRepo } from "@/lib/schemas";
@@ -19,7 +19,7 @@ export type Offer = {
   drawn: boolean;
 };
 export type GithubOffers = {
-  /** What can be added, the most recently changed first. */
+  /** What can be added: first those with a drawing, each group with the last changed first. */
   repos: Offer[];
   /** Projects without tags, with what GitHub has for them. */
   untagged: { repo: string; tags: string[] }[];
@@ -34,8 +34,7 @@ export async function GET() {
 
   let all: GithubRepo[];
   try {
-    // A token of the owner may see private ones, so only the mark "private: false" counts.
-    all = (await listUserRepos(OWNER)).filter((r) => r.private === false);
+    all = await listPublicRepos(OWNER);
   } catch (error) {
     console.error("The list of repositories failed:", error);
     return NextResponse.json({ error: "GitHub did not answer" }, { status: 502 });
@@ -61,7 +60,8 @@ export async function GET() {
         title: suggestTitle(r),
         tags: suggestTags(r),
         drawn: arts.includes(r.name),
-      })),
+      }))
+      .sort((a, b) => Number(b.drawn) - Number(a.drawn)),
     untagged: rows.flatMap(({ repo, tags }) => {
       const live = tags.length ? undefined : byName.get(repo.toLowerCase());
       const found = live ? suggestTags(live) : [];

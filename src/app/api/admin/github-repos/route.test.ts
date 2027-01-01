@@ -46,18 +46,10 @@ it("needs a session, and asks nobody without one", async () => {
   expect(rows).not.toHaveBeenCalled();
 });
 
-it("sends the suggestions in the order of GitHub, and nothing else of its answer", async () => {
-  answer([repo("zz-tool"), repo("siphon")]);
+it("sends the suggestions, and nothing else of the answer of GitHub", async () => {
+  answer([repo("siphon"), repo("zz-tool")]);
   expect(await (await GET()).json()).toEqual({
     repos: [
-      {
-        repo: "zz-tool",
-        language: "Go",
-        description: "A tool",
-        title: "Zz Tool",
-        tags: ["CLI"],
-        drawn: false,
-      },
       {
         repo: "siphon",
         language: "Go",
@@ -66,11 +58,25 @@ it("sends the suggestions in the order of GitHub, and nothing else of its answer
         tags: ["CLI"],
         drawn: true,
       },
+      {
+        repo: "zz-tool",
+        language: "Go",
+        description: "A tool",
+        title: "Zz Tool",
+        tags: ["CLI"],
+        drawn: false,
+      },
     ],
     untagged: [],
   });
   expect(String(github.mock.calls[0]![0])).toContain("sort=pushed");
   expect(github.mock.calls[0]![1]).toMatchObject({ cache: "no-store" });
+});
+
+it("puts those with a drawing first, each group in the order of GitHub", async () => {
+  answer([repo("x"), repo("siphon"), repo("y"), repo("get_time_ago")]);
+  const { repos } = await (await GET()).json();
+  expect(repos.map((r: { repo: string }) => r.repo)).toEqual(["siphon", "get_time_ago", "x", "y"]);
 });
 
 it("leaves out private, archived and forked ones, and those that are projects already", async () => {

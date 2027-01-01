@@ -1,11 +1,13 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockAuth, rows, values, set, returning, transaction } = vi.hoisted(() => {
+const { mockAuth, github, rows, values, set, returning, store, transaction } = vi.hoisted(() => {
   const rows = vi.fn();
   const returning = vi.fn();
+  const store = vi.fn();
   const values = vi.fn((list: { repo: string }[]) => ({
-    onConflictDoNothing: () => ({ returning: async () => list.map(() => ({ id: 1 })) }),
+    onConflictDoNothing: () => ({ returning: async () => list.map(({ repo }) => ({ repo })) }),
+    onConflictDoUpdate: async ({ set }: { set: object }) => store(list, Object.keys(set)),
   }));
   const set = vi.fn(() => ({ where: () => ({ returning }) }));
   const tx = {
@@ -14,10 +16,11 @@ const { mockAuth, rows, values, set, returning, transaction } = vi.hoisted(() =>
     update: vi.fn(() => ({ set })),
   };
   const transaction = vi.fn((run: (t: typeof tx) => Promise<unknown>) => run(tx));
-  return { mockAuth: vi.fn(), rows, values, set, returning, transaction };
+  return { mockAuth: vi.fn(), github: vi.fn(), store, rows, values, set, returning, transaction };
 });
 vi.mock("@/auth", () => ({ auth: mockAuth }));
 vi.mock("@/db/client", () => ({ db: { transaction } }));
+vi.mock("@/lib/github", () => ({ listPublicRepos: github }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
 import { revalidatePath } from "next/cache";
@@ -30,6 +33,7 @@ beforeEach(() => {
   mockAuth.mockResolvedValue({ user: { name: "Admin" } });
   rows.mockResolvedValue([{ repo: "siphon", order: 7 }]);
   returning.mockResolvedValue([{ id: 1 }]);
+  github.mockResolvedValue([]);
 });
 
 describe("addProjects", () => {
@@ -38,6 +42,49 @@ describe("addProjects", () => {
     const result = await addProjects({ projects: [one("a")] });
     expect(result).toMatchObject({ ok: false, kind: "signed-out" });
     expect(transaction).not.toHaveBeenCalled();
+    expect(github).not.toHaveBeenCalled();
+  });
+
+  const live = (name: string) => ({
+    name,
+    stargazers_count: 4,
+    forks_count: 2,
+    language: "Go",
+    description: `About ${name}`,
+    homepage: "https://a.example",
+    topics: ["x"],
+  });
+
+  it("stores what GitHub says about the added ones only, as old and without a README", async () => {
+    github.mockResolvedValue([live("siphon"), live("a"), live("other")]);
+    await addProjects({ projects: [one("a"), one("siphon"), one("unknown")] });
+    expect(store.mock.calls).toEqual([
+      [
+        [
+          {
+            repo: "a",
+            stars: 4,
+            forks: 2,
+            language: "Go",
+            description: "About a",
+            homepage: "https://a.example",
+            readmeExcerpt: null,
+            fetchedAt: new Date(0),
+          },
+        ],
+        // The README of an older row stays.
+        ["stars", "forks", "language", "description", "homepage", "fetchedAt"],
+      ],
+    ]);
+  });
+
+  it("adds them also when GitHub does not answer", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    github.mockRejectedValue(new Error("down"));
+    expect(await addProjects({ projects: [one("a")] })).toEqual({ ok: true, count: 1 });
+    expect(store).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("adds them hidden, after the last one, whatever else the browser sends", async () => {
