@@ -62,15 +62,16 @@ test("the same address twice gets the hint, no address does not", async () => {
 
 test("hidden projects count, but are no top picks", async () => {
   fill(schema.projects, [
-    project(1, { featured: true, art: "none" }),
+    project(1, { featured: true, art: "siphon" }),
     project(2, { featured: true, hidden: true }),
     project(3, { coverImage: "/cover.webp" }),
+    project(4, { repo: "siphon" }),
   ]);
   const { picks, bare, bareCount, tally } = await loadDashboard();
   expect(picks.map((p) => p.repo)).toEqual(["repo-1"]);
   expect(bare.map((p) => [p.repo, p.hidden])).toEqual([["repo-2", true]]);
   expect(bareCount).toBe(1);
-  expect(tally[0]).toMatchObject({ n: 3, sub: "1 hidden" });
+  expect(tally[0]).toMatchObject({ n: 4, sub: "1 hidden" });
 });
 
 test("a hidden section is not called visible", async () => {

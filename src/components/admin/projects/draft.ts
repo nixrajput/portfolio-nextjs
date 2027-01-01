@@ -1,4 +1,4 @@
-import { apart, fillIn, kindOf, nameIn, type ArtKind, type Picture } from "@/lib/art/kind";
+import { apart, artOf, fillIn, kindOf, nameIn, type ArtKind, type Picture } from "@/lib/art/kind";
 import type { Drawings } from "@/lib/art/read";
 import type { AdminProject } from "@/lib/admin-projects";
 import { REPO_NAME } from "@/lib/limits";
@@ -136,7 +136,8 @@ export function viewOfDraft(
     description: input.customBlurb ?? project?.about ?? null,
   };
   const source = { ...input, ...known, kind: draft.kind, art: draft.art, artSvg: null };
-  const svg = draft.artSvg === undefined ? stored : draft.artSvg || arts[draft.art ?? ""];
+  const art = artOf(source, Object.keys(arts));
+  const svg = draft.artSvg === undefined ? stored : draft.artSvg || (art && arts[art]);
   const kind = kindOf({ ...source, coverImage: null });
   const picture: Picture = draft.coverImage
     ? { type: "cover", src: draft.coverImage }

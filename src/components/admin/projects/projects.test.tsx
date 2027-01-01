@@ -368,6 +368,19 @@ describe("the editor", () => {
     document.documentElement.classList.remove("live");
   });
 
+  it("marks the drawing that shows by itself, and a picked kind takes the mark away", async () => {
+    edit({ ...ALPHA, art: null });
+    expect(button(/^Alpha/)).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(".look-side .art #me-alpha")).not.toBeNull();
+    await click("Drawing by kind");
+    await userEvent.click(screen.getAllByRole("button", { name: "API" }).at(-1)!);
+    expect(document.querySelector(".look-side .art > #me-api")).not.toBeNull();
+    await click("Our art");
+    expect(button(/^Alpha/)).toHaveAttribute("aria-pressed", "false");
+    await save();
+    expect(sent()[1]).toEqual({ kind: "api" });
+  });
+
   it("a choice clears the fields that would win over it", async () => {
     const full = { coverImage: "https://nixrajput.com/a.png", uploaded: true, art: "beta" };
     edit({ ...ALPHA, ...full, picture: { type: "cover", src: full.coverImage } });

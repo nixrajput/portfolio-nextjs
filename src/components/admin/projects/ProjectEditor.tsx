@@ -359,7 +359,7 @@ export function ProjectEditor({
             name="kind"
             label="Kind"
             group
-            hint="It decides the drawing while the project has no own picture. Not set: the site chooses one from the texts."
+            hint="It decides the drawing while the project has no own picture. Not set: the site takes the drawing made for this repository, else one that fits the texts."
           >
             <Segment
               className="kinds"

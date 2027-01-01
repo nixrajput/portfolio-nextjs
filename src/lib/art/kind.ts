@@ -40,6 +40,13 @@ const NAMED_BY_REPO: ArtKind[] = ["cli", "package", "api", "database"];
 export const nameIn = (kind: ArtKind, p: { repo: string; title: string }) =>
   NAMED_BY_REPO.includes(kind) ? p.repo : p.title;
 
+/**
+ * The name of the file in public/art that a project shows, out of "names": the picked one, else the
+ * one named after the repository. A picked kind wins over the latter.
+ */
+export const artOf = (p: Pick<ArtSource, "repo" | "art" | "kind">, names: string[]) =>
+  [p.art, p.kind === null ? p.repo : null].find((name) => name && names.includes(name)) ?? null;
+
 /** The picked kind, or else a guess from the project's own words. Null gives the plain tile. */
 export function kindOf(p: ArtSource): ArtKind | null {
   if (p.kind !== null) return ART_KINDS.find((kind) => kind === p.kind) ?? null;

@@ -11,8 +11,8 @@ import {
   socialLinks,
   taglines,
 } from "@/db/schema";
-import type { Picture } from "@/lib/art/kind";
-import { artMarkup } from "@/lib/art/read";
+import { artOf, type Picture } from "@/lib/art/kind";
+import { artList, artMarkup } from "@/lib/art/read";
 import { getStoredProjects, type MergedProject } from "@/lib/projects";
 import { getWords, type Word } from "@/lib/testimonials/words";
 
@@ -83,7 +83,8 @@ export async function loadDashboard(): Promise<DashboardData> {
     n,
     sub,
   });
-  const bare = projects.filter((p) => !p.coverImage && !p.artSvg && !p.art);
+  const arts = await artList();
+  const bare = projects.filter((p) => !p.coverImage && !p.artSvg && !artOf(p, arts));
   const picks = projects.filter((p) => p.featured && !p.hidden).slice(0, 8);
 
   return {
